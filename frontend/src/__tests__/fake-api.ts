@@ -5,6 +5,7 @@
  */
 import { vi } from 'vitest'
 import type { Match } from '../api/matches'
+import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
 import type { Shipment, ShipmentSummary } from '../api/shipments'
 import type { Trip, TripSummary } from '../api/trips'
@@ -210,6 +211,20 @@ export const match: Match = {
   },
 }
 
+/** Oferta pendiente del transportista (otra empresa) sobre la coincidencia. */
+export const offer: Offer = {
+  id: 'offer-1',
+  matchId: match.id,
+  madeByOrgId: 'org-2',
+  madeByUserId: 'user-2',
+  madeByMe: false,
+  amountCents: 30000,
+  conditions: 'Descarga con transpaleta',
+  status: 'pending',
+  expiresAt: '2026-12-03T09:00:00Z',
+  createdAt: '2026-12-01T09:00:00Z',
+}
+
 const api = `/api/organizations/${ORG}`
 const routes: Record<string, unknown> = {
   '/actuator/health': { status: 'UP' },
@@ -221,6 +236,7 @@ const routes: Record<string, unknown> = {
   [`${api}/shipments`]: [shipmentSummary],
   [`${api}/shipments/${shipment.id}`]: shipment,
   [`${api}/shipments/${shipment.id}/matches`]: [match],
+  [`${api}/matches/${match.id}/offers`]: [offer],
 }
 
 const json = (status: number, body: unknown) => ({
@@ -229,13 +245,22 @@ const json = (status: number, body: unknown) => ({
   json: async () => body,
 })
 
-/** Sustituye `fetch` por la API falsa. Las altas (POST) devuelven el viaje o la mercancía. */
+/**
+ * Sustituye `fetch` por la API falsa. Las altas (POST) devuelven el viaje, la mercancía o la
+ * oferta; las acciones sobre una oferta la devuelven con el estado nuevo.
+ */
 export function installFakeApi() {
   const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<ReturnType<typeof json>>>(
     async (url, init) => {
       const path = url.split('?')[0]!
       if (init?.method === 'POST') {
         if (path.endsWith('/matches/search')) return json(200, [match])
+        if (path.endsWith('/offers')) return json(201, { ...offer, id: 'offer-2', madeByMe: true })
+        if (path.includes('/offers/')) {
+          const status = { accept: 'accepted', reject: 'rejected', withdraw: 'withdrawn' }
+          const verb = path.split('/').pop() as keyof typeof status
+          return json(200, { ...offer, status: status[verb] })
+        }
         if (path.includes('/trips')) return json(201, trip)
         if (path.includes('/shipments')) return json(201, shipment)
       }

@@ -87,6 +87,12 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   del backend, hasta tener el proveedor de rutas.
 - **Coincidencia**: se abre como `/coincidencias/:id?viaje=…` (transportista) o `?envio=…`
   (cargador) y se busca en la lista de ese viaje o mercancía.
+- **Negociación** (`api/offers.ts`, E8-2): la pantalla Coincidencia lee el historial de ofertas y
+  ofrece lo que permite la API según la oferta pendiente. Sin oferta pendiente, «Enviar oferta»
+  (naranja); con una de la otra parte, «Aceptar» (naranja, pide una segunda pulsación para
+  confirmar), «Contraofertar» y «Rechazar»; con una propia, solo «Retirar». El importe se escribe
+  en euros y viaja en céntimos; la justificación va en `conditions`. Los errores `422` del
+  backend (oferta caducada, coincidencia cerrada…) se muestran tal cual.
 
 ## Endpoints que faltan para el frontend
 
@@ -96,7 +102,6 @@ Las filas marcadas «API lista» ya están en el backend (detalle en [api.md](ap
 | --- | --- | --- |
 | Saber la empresa del usuario | API lista: `GET /api/me` con sus membresías | Se elige de la lista |
 | Abrir una coincidencia por enlace | API lista: `GET /api/organizations/{orgId}/matches/{matchId}` | Se busca en las del viaje o mercancía |
-| Negociar (aceptar, contraofertar, rechazar) | API lista: ofertas (E8-2) | Botones con aviso |
 | Mapa con la recogida real | API lista: `pickupLocation`/`dropoffLocation` en `MatchResponse.shipment` | Marcador en el centro del tramo |
 | Inicio del transportista | API lista: `GET /api/organizations/{orgId}/matches` | Una llamada por viaje abierto |
 | Operación en curso y «Entrega» | Reservas, seguimiento, fotos y firma (E9-E11) | Datos de ejemplo / siguiente parada |

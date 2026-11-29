@@ -59,6 +59,42 @@ describe('pantallas', () => {
     wrapper.unmount()
   })
 
+  it('Coincidencia muestra la oferta de la otra parte y la acepta tras confirmar', async () => {
+    const wrapper = await open('/coincidencias/match-1?envio=shp-1')
+    expect(wrapper.find('.pricing-head').text()).toContain('Oferta del transportista')
+    expect(wrapper.find('.pricing-head').text()).toContain('300')
+    expect(wrapper.find('.history').text()).toContain('Pendiente')
+
+    const accept = wrapper.find('.counter-actions .btn-primary')
+    await accept.trigger('click')
+    expect(accept.text()).toContain('Confirmar')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+
+    await accept.trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/matches/match-1/offers/offer-1/accept',
+    ])
+    wrapper.unmount()
+  })
+
+  it('Coincidencia envía una contraoferta con importe en céntimos y condiciones', async () => {
+    const wrapper = await open('/coincidencias/match-1?envio=shp-1')
+    await wrapper.find('.counter input[type="number"]').setValue(285)
+    await wrapper.find('.counter input:not([type])').setValue('Carga a primera hora')
+    await wrapper.find('form.counter').trigger('submit')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/organizations/org-1/matches/match-1/offers'])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toEqual({
+      amountCents: 28500,
+      conditions: 'Carga a primera hora',
+    })
+    wrapper.unmount()
+  })
+
   it('Publicar viaje envía las paradas con coordenadas y publica', async () => {
     const wrapper = await open('/viajes/nuevo')
     const inputs = wrapper.findAll('input[list="places"]')

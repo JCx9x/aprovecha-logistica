@@ -1,5 +1,5 @@
 /** Cliente HTTP mínimo para la API. Los errores llegan como RFC 9457 (problem+json). */
-import { authEnabled, clearSession, getIdToken, startLogin } from '../auth/cognito'
+import { authEnabled, clearSession, getIdToken, startLogin } from '../auth/oidc'
 
 export class ApiError extends Error {
   constructor(
@@ -13,7 +13,7 @@ export class ApiError extends Error {
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
 /**
- * Con Cognito activo (ver auth/cognito.ts) cada petición lleva el token de ID; si la API
+ * Con el login activo (ver auth/oidc.ts) cada petición lleva el token de ID; si la API
  * responde 401, la sesión ha caducado: se borra y se vuelve al login.
  */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

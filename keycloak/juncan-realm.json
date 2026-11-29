@@ -1,0 +1,83 @@
+{
+  "realm": "juncan",
+  "displayName": "JunCan (desarrollo)",
+  "enabled": true,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "verifyEmail": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["es", "en"],
+  "defaultLocale": "es",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 28800,
+  "groups": [{ "name": "operators", "path": "/operators" }],
+  "clients": [
+    {
+      "clientId": "juncan-web",
+      "name": "JunCan web",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:5173",
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "defaultClientScopes": ["web-origins", "profile", "roles", "email", "basic"],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "transportista@juncan.local",
+      "email": "transportista@juncan.local",
+      "emailVerified": true,
+      "firstName": "Tomás",
+      "lastName": "Transportista",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "juncan", "temporary": false }]
+    },
+    {
+      "username": "cargador@juncan.local",
+      "email": "cargador@juncan.local",
+      "emailVerified": true,
+      "firstName": "Carla",
+      "lastName": "Cargadora",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "juncan", "temporary": false }]
+    },
+    {
+      "username": "operador@juncan.local",
+      "email": "operador@juncan.local",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Operadora",
+      "enabled": true,
+      "groups": ["/operators"],
+      "credentials": [{ "type": "password", "value": "juncan", "temporary": false }]
+    }
+  ]
+}

@@ -10,7 +10,7 @@ Punto de entrada para personas y agentes. Las reglas comunes para agentes están
 | [arquitectura.md](arquitectura.md) | Visión general, stack, módulos, seguridad y configuración |
 | [backend.md](backend.md) | Estructura y convenciones Java/Spring, tests |
 | [api.md](api.md) | Endpoints REST implementados y formatos comunes |
-| [autenticacion.md](autenticacion.md) | Cognito: cómo se valida el token, permisos por empresa, crear el user pool y probar |
+| [autenticacion.md](autenticacion.md) | Cognito (y Keycloak en desarrollo): cómo se valida el token, permisos por empresa, crear el user pool y probar |
 | [base-de-datos.md](base-de-datos.md) | Migraciones Flyway, unidades, PostGIS y conceptos clave |
 | [frontend.md](frontend.md) | Estructura y convenciones Vue |
 | [diseno/](diseno/README.md) | Maquetas de Stitch de las pantallas del MVP |

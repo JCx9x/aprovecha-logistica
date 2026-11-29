@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { handleCallback } from '@/auth/cognito'
+import { handleCallback } from '@/auth/oidc'
 import { useSessionStore } from '@/stores/session'
 
-// Vuelta del login de Cognito: canjea el código por los tokens y abre la página pedida.
+// Vuelta del login (Cognito o Keycloak): canjea el código por los tokens y abre la página pedida.
 const router = useRouter()
 const session = useSessionStore()
 const error = ref('')

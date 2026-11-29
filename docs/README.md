@@ -1,0 +1,26 @@
+# Documentación
+
+Punto de entrada para personas y agentes. Las reglas comunes para agentes están en
+[`AGENTS.md`](../AGENTS.md) (Claude Code las carga desde [`CLAUDE.md`](../CLAUDE.md)).
+
+## Técnica
+
+| Documento | Contenido |
+| --- | --- |
+| [arquitectura.md](arquitectura.md) | Visión general, stack, módulos, seguridad y configuración |
+| [backend.md](backend.md) | Estructura y convenciones Java/Spring, tests |
+| [base-de-datos.md](base-de-datos.md) | Migraciones Flyway, unidades, PostGIS y conceptos clave |
+| [frontend.md](frontend.md) | Estructura y convenciones Vue |
+| [flujo-de-trabajo.md](flujo-de-trabajo.md) | Ramas, commits, PR y cómo mantener esta documentación |
+
+## Producto
+
+| Documento | Contenido |
+| --- | --- |
+| [producto/vision-y-alcance.md](producto/vision-y-alcance.md) | Qué es la plataforma, alcance del MVP y riesgos |
+| [producto/modelo-de-datos.md](producto/modelo-de-datos.md) | Entidades, estados, diagrama ER, capacidad por tramos y matching |
+| [producto/schema_borrador.sql](producto/schema_borrador.sql) | Esquema SQL borrador (27 tablas, PostgreSQL 16 + PostGIS) |
+| [producto/backlog.md](producto/backlog.md) | Epics e historias por fases con prioridad MoSCoW |
+| [producto/decisiones-abiertas.md](producto/decisiones-abiertas.md) | Decisiones pendientes y propuesta por defecto |
+| [producto/diseno-ui.md](producto/diseno-ui.md) | Principios visuales, paleta y pantallas |
+| [producto/analisis-viabilidad.md](producto/analisis-viabilidad.md) | Mercado, competencia, modelo de negocio, marco legal y riesgos |

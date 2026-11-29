@@ -1,36 +1,86 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import App from '@/App.vue'
 import router from '@/router'
+import { installFakeApi } from '@/__tests__/fake-api'
 
-// Cada pantalla de las maquetas (docs/diseno/) debe montarse sin errores con los datos de ejemplo.
+// Cada pantalla de las maquetas (docs/diseno/) se monta con datos de la API (falsa).
 const screens: [string, string][] = [
   ['/', 'Panel de aprovechamiento logístico'],
   ['/viajes/nuevo', 'Publicar viaje'],
   ['/envios/nuevo', 'Publicar mercancía'],
-  ['/viajes/demo', 'Detalle del viaje'],
+  ['/viajes/trip-1', 'Detalle del viaje · Albacete → Cádiz'],
   ['/mapa', 'Mapa de oportunidades de carga'],
-  ['/coincidencias/CO-4820', 'Coincidencia #CO-4820'],
+  ['/coincidencias/match-1?viaje=trip-1', 'Coincidencia · Valdepeñas → Córdoba'],
+  ['/coincidencias/match-1?envio=shp-1', 'Coincidencia · Valdepeñas → Córdoba'],
   ['/operaciones/demo', 'Operación en curso'],
+  ['/viajes', 'Mis viajes'],
+  ['/envios', 'Mis envíos'],
 ]
 
-describe('pantallas', () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => [] }))
+let pinia: Pinia
+let fetchMock: ReturnType<typeof installFakeApi>
 
+async function open(path: string) {
+  await router.push(path)
+  await router.isReady()
+  const wrapper = mount(App, { global: { plugins: [router, pinia] } })
+  await flushPromises()
+  return wrapper
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  fetchMock = installFakeApi()
+})
+
+describe('pantallas', () => {
   it.each(screens)('%s muestra «%s»', async (path, title) => {
-    await router.push(path)
-    await router.isReady()
-    const wrapper = mount(App, { global: { plugins: [router] } })
-    await flushPromises()
+    const wrapper = await open(path)
     expect(wrapper.find('h1').text()).toContain(title)
     wrapper.unmount()
   })
 
   it.each(screens)('%s reserva el naranja para una sola acción principal', async (path) => {
-    await router.push(path)
-    const wrapper = mount(App, { global: { plugins: [router] } })
-    await flushPromises()
+    const wrapper = await open(path)
     expect(wrapper.findAll('.btn-primary').length).toBeLessThanOrEqual(1)
+    wrapper.unmount()
+  })
+
+  it('Inicio muestra la empresa, el viaje activo y sus coincidencias', async () => {
+    const wrapper = await open('/')
+    expect(wrapper.find('.company').text()).toContain('Transportes Ejemplo S.L.')
+    expect(wrapper.findAll('.slot.free')).toHaveLength(12)
+    expect(wrapper.findAll('.slot.occ')).toHaveLength(21)
+    expect(wrapper.find('.opportunity').text()).toContain('Valdepeñas')
+    wrapper.unmount()
+  })
+
+  it('Publicar viaje envía las paradas con coordenadas y publica', async () => {
+    const wrapper = await open('/viajes/nuevo')
+    const inputs = wrapper.findAll('input[list="places"]')
+    await inputs[0]!.setValue('Albacete')
+    await inputs[1]!.setValue('cadiz')
+    await wrapper.find('input[type="datetime-local"]').setValue('2026-12-10T07:00')
+    for (let i = 0; i < 4; i++) await wrapper.find('.summary-actions .btn-dark').trigger('click')
+    await wrapper.find('.summary-actions .btn-primary').trigger('click')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/trips',
+      '/api/organizations/org-1/trips/trip-1/publish',
+    ])
+    const body = JSON.parse(posts[0]![1]!.body as string)
+    expect(body.vehicleId).toBe('veh-1')
+    expect(body.stops).toEqual([
+      { location: { lat: 38.9943, lon: -1.8585 }, address: 'Albacete' },
+      { location: { lat: 36.5271, lon: -6.2886 }, address: 'cadiz' },
+    ])
+    expect(router.currentRoute.value.path).toBe('/viajes/trip-1')
     wrapper.unmount()
   })
 })

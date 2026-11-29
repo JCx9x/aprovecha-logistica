@@ -14,8 +14,9 @@ cámara o las notificaciones push.
 - Es el mismo patrón que tendrá el backoffice (segunda app Vue que reutiliza código de la web).
 
 Lo que se reutiliza no se copia: la app importa directamente de `frontend/src` con el alias
-`@web` (cliente de API, componentes como `CapacityBar`, `TrailerGrid`, `AppIcon` o `BrandLogo`, datos de
-ejemplo de `demo/data.ts` y paleta en `assets/main.css`). El diseño sigue las maquetas móviles de
+`@web` (cliente de API, empresa activa en `stores/session.ts`, `composables/useTrip.ts`,
+`utils/trip.ts`, componentes como `CapacityBar`, `TrailerGrid`, `AppIcon` o `BrandLogo` y paleta
+en `assets/main.css`). El diseño sigue las maquetas móviles de
 [diseno/movil/](diseno/README.md#maquetas-móviles).
 
 ## Estructura
@@ -109,11 +110,21 @@ Mientras no estén configurados, el botón «Activar avisos» informa de que no 
 El token se recibe en `src/native/push.ts`; falta el endpoint del backend que lo guarde
 (historia E10-2).
 
+## Datos
+
+- «Mi viaje» muestra el viaje activo de la empresa (en ruta o, si no hay, el próximo publicado):
+  planta del tráiler del tramo en curso, capacidad por tramo y paradas pendientes con lo que se
+  recoge o entrega en cada una (`src/stop-activity.ts`). Hasta el login del conductor, la empresa
+  se elige en la propia pantalla si hay varias.
+- «Entrega» se centra en la siguiente parada y el progreso por paradas del viaje. GPS, fotos y
+  firma siguen sin enviarse a la API.
+
 ## Pendiente
 
 - Enviar posiciones a la API (E11-2), subir fotos a S3 con URL prefirmada (E11-3) y guardar el
   token push: dependen de endpoints que aún no existen.
-- Login con Cognito en la app (INF-3).
+- Login con Cognito en la app (INF-3) y viaje asignado al conductor (`driverId`, E1-5).
+- Marcar llegada y salida de cada parada: falta el endpoint.
 - Funcionar sin cobertura y sincronizar después (E11-3).
 - Iconos, pantalla de arranque y firma para las tiendas.
 

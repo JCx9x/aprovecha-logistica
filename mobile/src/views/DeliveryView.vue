@@ -1,15 +1,38 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from '@web/components/AppIcon.vue'
 import OfficialSeal from '@web/components/OfficialSeal.vue'
-import { opportunities, operationSteps } from '@web/demo/data'
+import { useTrip } from '@web/composables/useTrip'
+import { tripStatusLabel } from '@web/api/trips'
+import { formatTime, nextStop } from '@web/utils/trip'
+import { stopActivity } from '@/stop-activity'
 
 import { takeDeliveryNotePhoto } from '@/native/camera'
 import type { LocationPing } from '@/native/location-ping'
 import { openLocationSettings, startTracking, TrackingPermissionError } from '@/native/tracking'
 
-// Operación de ejemplo hasta conectar la API de reservas.
-const op = opportunities[0]!
+// Siguiente parada del viaje activo. TODO(E10): la operación (reserva) cuando exista su API.
+const { trip, loading, error } = useTrip()
+const next = computed(() => (trip.value ? nextStop(trip.value) : undefined))
+const steps = computed(() => {
+  const t = trip.value
+  if (!t) return []
+  return t.stops.map((s) => ({
+    id: s.id,
+    label: s.address,
+    detail: s.arrivedAt
+      ? `Llegada ${formatTime(s.arrivedAt)} h`
+      : s.windowStart
+        ? `Ventana desde ${formatTime(s.windowStart)} h`
+        : stopActivity(t, s),
+    state:
+      s.arrivedAt || (s.kind === 'origin' && t.status === 'in_progress')
+        ? 'done'
+        : s.id === next.value?.id
+          ? 'current'
+          : 'pending',
+  }))
+})
 
 // --- Seguimiento GPS (E11-1). TODO(E11-2): enviar las posiciones a la API.
 let stopTracking: (() => Promise<void>) | null = null
@@ -65,7 +88,9 @@ function notAvailable(what: string) {
 <template>
   <section class="card head">
     <div class="head-top">
-      <span class="badge badge-info badge-dot">En tránsito</span>
+      <span class="badge badge-info badge-dot">{{
+        trip ? tripStatusLabel[trip.status] : 'Sin viaje'
+      }}</span>
       <button
         type="button"
         class="btn btn-danger-soft small-btn"
@@ -74,14 +99,17 @@ function notAvailable(what: string) {
         <AppIcon name="alert" :size="16" /> Abrir incidencia
       </button>
     </div>
-    <h1>{{ op.origin }} → {{ op.destination }}</h1>
-    <p class="muted small">{{ op.pallets }} palés · {{ op.goods }}</p>
+    <h1>{{ next ? next.address : 'Sin paradas pendientes' }}</h1>
+    <p v-if="trip && next" class="muted small">{{ stopActivity(trip, next) }}</p>
+    <p v-else-if="loading" class="muted small">Cargando…</p>
+    <p v-else-if="error" class="error small" role="alert">{{ error }}</p>
+    <p v-else class="muted small">No hay ningún viaje en ruta o publicado.</p>
   </section>
 
-  <section class="card">
-    <h2>Progreso de la operación</h2>
+  <section v-if="steps.length" class="card">
+    <h2>Progreso del viaje</h2>
     <ol class="steps">
-      <li v-for="(s, i) in operationSteps" :key="s.label" :class="s.state">
+      <li v-for="(s, i) in steps" :key="s.id" :class="s.state">
         <span class="dot">
           <AppIcon v-if="s.state === 'done'" name="check" :size="14" />
           <AppIcon v-else-if="s.state === 'current'" name="truck" :size="14" />
@@ -97,7 +125,7 @@ function notAvailable(what: string) {
   <section class="card stack-sm">
     <h2>Seguimiento GPS</h2>
     <p v-if="!tracking" class="muted">
-      Solo se comparte tu ubicación durante esta operación, desde la recogida hasta la entrega.
+      Solo se comparte tu ubicación durante el viaje, desde la recogida hasta la entrega.
     </p>
     <p v-else class="status-active" role="status">
       <span class="live" aria-hidden="true" /> Seguimiento activo
@@ -147,7 +175,7 @@ function notAvailable(what: string) {
       <p class="small">
         <strong>Firma del receptor</strong> · <span class="muted">Pendiente</span>
       </p>
-      <p class="small muted">{{ op.destination }}</p>
+      <p class="small muted">{{ next?.address ?? 'Sin parada pendiente' }}</p>
       <button
         type="button"
         class="btn btn-secondary btn-block"

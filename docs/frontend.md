@@ -4,13 +4,15 @@
 
 ```
 frontend/src/
+├── __tests__/    # fake-api.ts: API falsa con la forma de los DTO para los tests de pantallas
 ├── api/          # cliente HTTP y funciones por recurso (tipos TS que reflejan los DTO)
 ├── assets/       # main.css con la paleta y estilos base; brand/ con la marca y el sello de JunCan
 ├── components/   # componentes reutilizables (+ __tests__/ con Vitest); iconos en AppIcon.vue
-├── demo/         # datos de ejemplo de las pantallas hasta que exista la API (se irá vaciando)
+├── composables/  # useTrip: viaje activo (o uno concreto) de la empresa con su vehículo
+├── demo/         # datos de ejemplo de lo que aún no tiene API (hoy solo «Operación en curso»)
 ├── router/       # rutas (vistas cargadas de forma diferida salvo la de inicio)
-├── stores/       # Pinia (estado compartido entre vistas)
-├── utils/        # formateo de importes (céntimos), pesos, distancias y duraciones
+├── stores/       # Pinia: session.ts guarda la empresa activa
+├── utils/        # formateo, localidades (places.ts), lectura de viajes (trip.ts) y coincidencias
 └── views/        # una vista por pantalla (+ __tests__/ que montan cada una)
 ```
 
@@ -25,6 +27,10 @@ frontend/src/
 - En desarrollo, Vite reenvía `/api` y `/actuator` al backend (`http://localhost:8080`, o
   `API_PROXY_TARGET` en Docker Compose). En producción la base de la API se configura con
   `VITE_API_BASE_URL`.
+- Todas las pantallas leen de la API salvo «Operación en curso» (falta la API de reservas).
+  Cada vista espera a `useSessionStore().ensureLoaded()` y trabaja con la empresa activa.
+- Tests de pantallas: montan `App` con `installFakeApi()` de `src/__tests__/fake-api.ts`. Si
+  cambia un DTO, cambia el tipo de `src/api/` y el dato de la API falsa.
 - Comandos: `npm run dev`, `npm run build`, `npx vitest run`, `npm run lint`, `npm run format`.
 
 ## Diseño
@@ -45,6 +51,45 @@ conductor (`CapacityBar`, `TrailerGrid`, `AppIcon`, `BrandLogo`, `OfficialSeal`)
 ## Código compartido con la app móvil
 
 La app del conductor (`mobile/`, ver [movil.md](movil.md)) importa ficheros de `frontend/src`
-con el alias `@web` (hoy `assets/main.css` y `components/CapacityBar.vue`). En los ficheros que
+con el alias `@web` (estilos, componentes, `api/`, `stores/session.ts`, `composables/useTrip.ts`,
+`utils/` y la API falsa de los tests). En los ficheros que
 use la app, importa con rutas relativas y no con `@/`, y comprueba que `mobile/` sigue
 compilando si los cambias.
+
+## Empresa activa
+
+Hasta tener Cognito y membresías (INF-3, E2-1) la API no sabe a qué empresa pertenece el
+usuario. La web lista las empresas (`GET /api/organizations`), usa la elegida en la cabecera o en
+«Empresas y vehículos» y la recuerda en `localStorage` (`juncan.orgId`). Según su tipo, Inicio
+muestra el lado transportista (coincidencias de sus viajes abiertos) o el cargador (camiones para
+sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único sitio que cambia.
+
+## Cómo se traducen los formularios a la API
+
+- **Lugares**: la API pide cada parada con su posición. Sin geocodificador (decisión abierta del
+  proveedor de mapas), los campos de lugar ofrecen las localidades de `utils/places.ts` y aceptan
+  coordenadas «lat, lon». La dirección que se guarda es el texto escrito.
+- **Publicar viaje**: alta (`POST …/trips`) y `publish`; si se marca «En curso», también `start`.
+  Los palés y kg ya cargados son una carga propia de origen a destino con el volumen
+  proporcional a las posiciones del vehículo. La flexibilidad en horas va a `departureFlexMin`.
+- **Publicar mercancía**: una línea de palés; alta, `publish` y búsqueda de coincidencias, y lleva
+  a «Mis envíos». La flexibilidad en días amplía la ventana de recogida por los dos lados y el
+  final de la de entrega. La trampilla y las observaciones van en `notes`.
+- **Distancias por tramo**: en línea recta entre paradas («aprox.»), igual que la ruta provisional
+  del backend, hasta tener el proveedor de rutas.
+- **Coincidencia**: se abre como `/coincidencias/:id?viaje=…` (transportista) o `?envio=…`
+  (cargador) y se busca en la lista de ese viaje o mercancía.
+
+## Endpoints que faltan para el frontend
+
+| Para | Falta | Hoy |
+| --- | --- | --- |
+| Saber la empresa del usuario | `GET /api/me` con sus membresías (E2-1) | Se elige de la lista |
+| Abrir una coincidencia por enlace | `GET /api/organizations/{orgId}/matches/{matchId}` | Se busca en las del viaje o mercancía |
+| Negociar (aceptar, contraofertar, rechazar) | Ofertas (E8-2), en desarrollo | Botones con aviso |
+| Mapa con la recogida real | Posición de recogida y entrega en `MatchResponse.shipment` | Marcador en el centro del tramo |
+| Inicio del transportista | Coincidencias de todos los viajes de la empresa en una llamada | Una llamada por viaje abierto |
+| Operación en curso y «Entrega» | Reservas, seguimiento, fotos y firma (E9-E11) | Datos de ejemplo / siguiente parada |
+| «Mi viaje» del conductor | Viajes asignados al conductor (`driverId`) | Viaje activo de la empresa |
+| Llegada a una parada | Marcar `arrivedAt`/`departedAt` de una parada | Solo lectura |
+| Distancias y tiempos por tramo | Longitud y duración de cada tramo en `LegResponse` | Línea recta en el navegador |

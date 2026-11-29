@@ -1,16 +1,20 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
-import { myCompany } from '@/demo/data'
+import { useSessionStore } from '@/stores/session'
+
+const session = useSessionStore()
+onMounted(() => session.ensureLoaded())
 
 // En móvil la navegación pasa a una barra inferior con icono y etiqueta corta
 // (maquetas móviles de docs/diseno/movil/).
 const links: { to: string; label: string; short: string; icon: IconName }[] = [
   { to: '/', label: 'Inicio', short: 'Inicio', icon: 'grid' },
   { to: '/mapa', label: 'Mapa', short: 'Mapa', icon: 'map' },
-  { to: '/viajes/demo', label: 'Mis viajes', short: 'Viajes', icon: 'truck' },
-  { to: '/operaciones/demo', label: 'Mis envíos', short: 'Envíos', icon: 'package' },
+  { to: '/viajes', label: 'Mis viajes', short: 'Viajes', icon: 'truck' },
+  { to: '/envios', label: 'Mis envíos', short: 'Envíos', icon: 'package' },
   { to: '/empresas', label: 'Empresas y vehículos', short: 'Empresa', icon: 'building' },
 ]
 </script>
@@ -29,8 +33,20 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
         </RouterLink>
       </nav>
       <div class="company">
-        <span class="company-name">{{ myCompany.name }}</span>
-        <span v-if="myCompany.verified" class="company-verified">
+        <select
+          v-if="session.organizations.length > 1"
+          class="company-select"
+          aria-label="Empresa con la que trabajas"
+          :value="session.orgId ?? ''"
+          @change="session.select(($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="o in session.organizations" :key="o.id" :value="o.id">
+            {{ o.legalName }}
+          </option>
+        </select>
+        <span v-else-if="session.org" class="company-name">{{ session.org.legalName }}</span>
+        <RouterLink v-else to="/empresas" class="company-name">Da de alta tu empresa</RouterLink>
+        <span v-if="session.org?.verification === 'verified'" class="company-verified">
           <AppIcon name="verified" :size="14" /> Verificado
         </span>
       </div>
@@ -42,7 +58,7 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
   <footer class="footer">
     <div class="footer-inner">
       <span><span class="status-dot" aria-hidden="true" /> e-CMR electrónico integrado</span>
-      <span class="muted">Datos de ejemplo hasta que la API de viajes esté disponible</span>
+      <span v-if="session.error" class="muted">Sin conexión con la API: {{ session.error }}</span>
     </div>
   </footer>
 </template>
@@ -111,6 +127,17 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
 }
 .company-name {
   font-weight: 600;
+  color: #fff;
+}
+.company-select {
+  max-width: 220px;
+  padding: 4px 8px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: var(--radius);
+  background: var(--color-primary-light);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
 }
 .company-verified {
   display: inline-flex;
@@ -157,7 +184,8 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
     min-height: 56px;
     justify-content: space-between;
   }
-  .company-name {
+  .company-name,
+  .company-select {
     max-width: 160px;
     overflow: hidden;
     text-overflow: ellipsis;

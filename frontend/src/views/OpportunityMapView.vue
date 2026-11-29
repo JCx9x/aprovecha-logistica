@@ -1,40 +1,117 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import OpportunityCard from '@/components/OpportunityCard.vue'
-import { activeTrip, opportunities } from '@/demo/data'
+import { useTrip } from '@/composables/useTrip'
+import { listTripMatches, type Match } from '@/api/matches'
+import { tripStatusLabel } from '@/api/trips'
+import { useSessionStore } from '@/stores/session'
 import { formatEuros, formatKm } from '@/utils/format'
+import { toOpportunity } from '@/utils/opportunity'
+import { legViews } from '@/utils/trip'
 
-const windows = ['Hoy', 'Mañana', '48 horas'] as const
+const route = useRoute()
+const session = useSessionStore()
+const { trip, vehicle, loading, error } = useTrip(
+  computed(() => (route.query.viaje as string | undefined) || undefined),
+)
+
+const matches = ref<Match[]>([])
+watch(trip, async (t) => {
+  matches.value =
+    t && session.orgId ? await listTripMatches(session.orgId, t.id).catch(() => []) : []
+})
+
+const legs = computed(() => (trip.value ? legViews(trip.value) : []))
+const legName = (i: number) => {
+  const l = legs.value.find((x) => x.idx === i)
+  return l ? `${l.from.address} → ${l.to.address}` : `Tramo ${i + 1}`
+}
+const opportunities = computed(() =>
+  matches.value
+    .filter((m) => m.status !== 'rejected' && m.status !== 'expired')
+    .map((m) => ({ ...toOpportunity(m, 'carrier', legName), legIdx: m.fromLegIdx })),
+)
+
+const HOUR_MS = 60 * 60 * 1000
+const windows = [
+  { label: 'Hoy', hours: 24 },
+  { label: 'Mañana', hours: 48 },
+  { label: '7 días', hours: 24 * 7 },
+  { label: 'Todas', hours: Infinity },
+]
 const palletRanges = [
   { label: '1-4', min: 1, max: 4 },
   { label: '5-8', min: 5, max: 8 },
   { label: '9-12', min: 9, max: 12 },
-  { label: 'Todos', min: 1, max: 33 },
+  { label: 'Todos', min: 1, max: 99 },
 ]
 
-const windowSel = ref<(typeof windows)[number]>('Hoy')
+const windowSel = ref(windows.length - 1)
 const rangeSel = ref(palletRanges.length - 1)
-const maxDetourKm = ref(25)
+const maxDetourKm = ref(60)
 
 const filtered = computed(() => {
   const r = palletRanges[rangeSel.value]!
-  return opportunities.filter(
-    (o) => o.pallets >= r.min && o.pallets <= r.max && o.detourM <= maxDetourKm.value * 1000,
+  const limit = Date.now() + windows[windowSel.value]!.hours * HOUR_MS
+  return opportunities.value.filter(
+    (o) =>
+      o.pallets >= r.min &&
+      o.pallets <= r.max &&
+      o.detourM <= maxDetourKm.value * 1000 &&
+      new Date(o.pickupFrom).getTime() <= limit,
   )
 })
 
-// Posiciones esquemáticas de las cargas sobre la ruta (coordenadas del SVG).
-const markers = [
-  { id: 'CO-4820', x: 300, y: 70 },
-  { id: 'CO-4821', x: 225, y: 175 },
-  { id: 'CO-4822', x: 150, y: 270 },
-]
-const selectedId = ref<string>('CO-4820')
-const selected = computed(() => opportunities.find((o) => o.id === selectedId.value))
-const trip = activeTrip
-const totalPotential = computed(() => filtered.value.reduce((sum, o) => sum + o.priceCents, 0))
+// Mapa esquemático: las paradas proyectadas sobre el SVG y cada carga en el centro de su tramo
+// (la API no expone aún la posición de recogida al transportista).
+const W = 420
+const H = 340
+const PAD = 40
+const points = computed(() => {
+  const stops = trip.value?.stops ?? []
+  if (stops.length === 0) return []
+  const lats = stops.map((s) => s.location.lat)
+  const lons = stops.map((s) => s.location.lon)
+  const k = Math.cos((((Math.min(...lats) + Math.max(...lats)) / 2) * Math.PI) / 180)
+  const minX = Math.min(...lons) * k
+  const maxX = Math.max(...lons) * k
+  const minY = Math.min(...lats)
+  const maxY = Math.max(...lats)
+  const scale = Math.min((W - 2 * PAD) / (maxX - minX || 1), (H - 2 * PAD) / (maxY - minY || 1))
+  const offX = (W - (maxX - minX) * scale) / 2
+  const offY = (H - (maxY - minY) * scale) / 2
+  return stops.map((s) => ({
+    name: s.address,
+    x: Math.round(offX + (s.location.lon * k - minX) * scale),
+    y: Math.round(H - offY - (s.location.lat - minY) * scale),
+  }))
+})
+const routePath = computed(() =>
+  points.value.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' '),
+)
+const markers = computed(() =>
+  filtered.value.map((o, i) => {
+    const a = points.value[o.legIdx]
+    const b = points.value[o.legIdx + 1] ?? a
+    const t = 0.35 + ((i * 0.15) % 0.4)
+    return {
+      id: o.matchId,
+      x: a && b ? Math.round(a.x + (b.x - a.x) * t) : W / 2,
+      y: a && b ? Math.round(a.y + (b.y - a.y) * t) : H / 2,
+    }
+  }),
+)
+
+const selectedId = ref<string | null>(null)
+const selected = computed(
+  () => filtered.value.find((o) => o.matchId === selectedId.value) ?? filtered.value[0],
+)
+const totalPotential = computed(() =>
+  filtered.value.reduce((sum, o) => sum + (o.priceCents ?? 0), 0),
+)
+const currentLeg = computed(() => legs.value.find((l) => l.state === 'in_transit') ?? legs.value[0])
 </script>
 
 <template>
@@ -42,13 +119,19 @@ const totalPotential = computed(() => filtered.value.reduce((sum, o) => sum + o.
     <span class="head-icon"><AppIcon name="navigation" :size="20" /></span>
     <div>
       <h1>Mapa de oportunidades de carga</h1>
-      <p class="muted small">
-        {{ trip.vehicle }} · {{ trip.plate }} · {{ trip.legs[0]!.from }} →
-        {{ trip.legs.map((l) => l.to).join(' → ') }}
+      <p v-if="trip" class="muted small">
+        {{ vehicle?.plate ?? 'Tráiler' }} · {{ tripStatusLabel[trip.status] }} ·
+        {{ trip.stops.map((s) => s.address).join(' → ') }}
+      </p>
+      <p v-else-if="loading" class="muted small">Cargando…</p>
+      <p v-else-if="error" class="error small" role="alert">{{ error }}</p>
+      <p v-else class="muted small">
+        No tienes viajes abiertos.
+        <RouterLink to="/viajes/nuevo">Publica uno</RouterLink> para ver cargas en tu ruta.
       </p>
     </div>
-    <span class="badge badge-free badge-dot"
-      >{{ trip.legs[0]!.freePallets }} palés libres en el tramo actual</span
+    <span v-if="currentLeg" class="badge badge-free badge-dot"
+      >{{ currentLeg.freePositions }} palés libres en el tramo actual</span
     >
   </div>
 
@@ -60,16 +143,16 @@ const totalPotential = computed(() => filtered.value.reduce((sum, o) => sum + o.
           <span class="badge badge-info">{{ filtered.length }} coincidencias</span>
         </h2>
         <div class="field">
-          Ventana temporal
+          Recogida
           <div class="segmented" role="group" aria-label="Ventana temporal">
             <button
-              v-for="w in windows"
-              :key="w"
+              v-for="(w, i) in windows"
+              :key="w.label"
               type="button"
-              :aria-pressed="windowSel === w"
-              @click="windowSel = w"
+              :aria-pressed="windowSel === i"
+              @click="windowSel = i"
             >
-              {{ w }}
+              {{ w.label }}
             </button>
           </div>
         </div>
@@ -91,67 +174,87 @@ const totalPotential = computed(() => filtered.value.reduce((sum, o) => sum + o.
           <span class="range-head"
             >Desvío máximo <strong>+{{ maxDetourKm }} km</strong></span
           >
-          <input v-model.number="maxDetourKm" type="range" min="5" max="60" />
+          <input v-model.number="maxDetourKm" type="range" min="5" max="100" />
         </label>
       </section>
-
-      <OpportunityCard v-for="o in filtered" :key="o.id" :opportunity="o" compact />
+      <OpportunityCard v-for="o in filtered" :key="o.matchId" :opportunity="o" compact />
       <p v-if="filtered.length === 0" class="card muted">
-        No hay cargas con esos criterios. Amplía el desvío o el hueco.
+        {{
+          opportunities.length
+            ? 'No hay cargas con esos criterios. Amplía el desvío o el hueco.'
+            : 'Todavía no hay mercancías compatibles con este viaje.'
+        }}
       </p>
     </aside>
 
     <section class="stack">
       <div class="map card">
         <p class="gps small">
-          <span class="live" aria-hidden="true" /> GPS activo · A-4 P.K. 194 · 88 km/h
+          <span class="live" aria-hidden="true" /> Ruta provisional en línea recta entre paradas
         </p>
         <svg
-          viewBox="0 0 420 340"
+          :viewBox="`0 0 ${W} ${H}`"
           role="img"
           aria-label="Ruta esquemática con las cargas compatibles"
         >
           <path
-            d="M330 20 L300 70 L260 130 L225 175 L190 220 L150 270 L110 330"
+            :d="routePath"
             fill="none"
             stroke="var(--color-primary)"
             stroke-width="5"
             stroke-linecap="round"
+            stroke-linejoin="round"
           />
-          <circle cx="330" cy="20" r="6" fill="var(--color-primary)" />
+          <circle
+            v-for="p in points"
+            :key="`stop-${p.name}-${p.x}`"
+            :cx="p.x"
+            :cy="p.y"
+            r="6"
+            fill="var(--color-primary)"
+          />
           <g v-for="m in markers" :key="m.id">
             <circle
               :cx="m.x"
               :cy="m.y"
               r="9"
-              :fill="selectedId === m.id ? 'var(--color-accent)' : 'var(--color-primary-light)'"
+              :fill="
+                selected?.matchId === m.id ? 'var(--color-accent)' : 'var(--color-primary-light)'
+              "
               stroke="#fff"
               stroke-width="3"
               class="marker"
               tabindex="0"
               role="button"
-              :aria-label="`Ver carga ${m.id}`"
+              aria-label="Ver carga"
               @click="selectedId = m.id"
               @keydown.enter="selectedId = m.id"
             />
           </g>
-          <text x="345" y="24" class="map-label">Albacete</text>
-          <text x="240" y="178" class="map-label">Córdoba</text>
-          <text x="165" y="274" class="map-label">Sevilla</text>
-          <text x="125" y="334" class="map-label">Cádiz</text>
+          <text
+            v-for="p in points"
+            :key="`label-${p.name}-${p.x}`"
+            :x="p.x + 12"
+            :y="p.y + 4"
+            class="map-label"
+          >
+            {{ p.name }}
+          </text>
         </svg>
         <div v-if="selected" class="popup">
           <span class="badge badge-warning">Carga sugerida</span>
           <p class="popup-top">
             <strong>{{ selected.origin }} → {{ selected.destination }}</strong>
-            <strong>{{ formatEuros(selected.priceCents) }}</strong>
+            <strong>{{
+              selected.priceCents != null ? formatEuros(selected.priceCents) : 'A negociar'
+            }}</strong>
           </p>
           <p class="small muted">
             +{{ formatKm(selected.detourM) }} desvío · {{ selected.pallets }} palés ·
             {{ selected.window }}
           </p>
-          <RouterLink :to="`/coincidencias/${selected.id}`" class="btn btn-primary btn-block">
-            Aceptar y añadir a ruta
+          <RouterLink :to="selected.link" class="btn btn-primary btn-block">
+            Ver y negociar la carga
           </RouterLink>
         </div>
         <div class="map-legend small">
@@ -164,7 +267,7 @@ const totalPotential = computed(() => filtered.value.reduce((sum, o) => sum + o.
           <strong>+{{ formatEuros(totalPotential) }}</strong>
         </div>
       </div>
-      <div class="card express">
+      <div v-if="trip" class="card express">
         <AppIcon name="shield" :size="22" />
         <div>
           <h3>Aceptación exprés sin desvío documental</h3>
@@ -172,7 +275,7 @@ const totalPotential = computed(() => filtered.value.reduce((sum, o) => sum + o.
             e-CMR generado automáticamente al confirmar cualquier carga en el mapa.
           </p>
         </div>
-        <RouterLink to="/viajes/demo" class="btn btn-secondary">Optimizar paradas</RouterLink>
+        <RouterLink :to="`/viajes/${trip.id}`" class="btn btn-secondary">Ver el viaje</RouterLink>
       </div>
     </section>
   </div>

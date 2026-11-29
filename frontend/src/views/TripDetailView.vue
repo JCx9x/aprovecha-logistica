@@ -1,259 +1,320 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import TrailerGrid from '@/components/TrailerGrid.vue'
-import {
-  activeTrip,
-  confirmedLoads,
-  legStatusLabel,
-  opportunities,
-  TRAILER_PALLETS,
-  trailerSlots,
-} from '@/demo/data'
-import { formatDuration, formatEuros, formatKg, formatKm, formatM3 } from '@/utils/format'
+import { DEFAULT_PALLET_POSITIONS, useTrip } from '@/composables/useTrip'
+import { listTripMatches, type Match } from '@/api/matches'
+import { changeTripStatus, tripStatusLabel, type TripTransition } from '@/api/trips'
+import { useSessionStore } from '@/stores/session'
+import { formatEuros, formatKg, formatKm, formatM3 } from '@/utils/format'
+import { toOpportunity } from '@/utils/opportunity'
+import { formatDateTime, legStateLabel, legViews, trailerSlots } from '@/utils/trip'
 
-const trip = activeTrip
-const selectedLeg = ref(0)
-const leg = computed(() => trip.legs[selectedLeg.value]!)
+const props = defineProps<{ id: string }>()
+const session = useSessionStore()
+const { trip, vehicle, loading, error, reload } = useTrip(toRef(props, 'id'))
 
-// La maqueta solo detalla la estiba del tramo 1; para el resto se marcan libres las últimas
-// posiciones según la capacidad del tramo.
-const slots = computed(() => {
-  const occupiedCount = TRAILER_PALLETS - leg.value.freePallets
-  return trailerSlots.map((s, i) => ({
-    ...s,
-    load: i < occupiedCount ? (s.load ?? 'FL-874') : null,
-  }))
+const matches = ref<Match[]>([])
+watch(trip, async (t) => {
+  matches.value =
+    t && session.orgId ? await listTripMatches(session.orgId, t.id).catch(() => []) : []
 })
+
+const total = computed(() => vehicle.value?.palletPositions ?? DEFAULT_PALLET_POSITIONS)
+const legs = computed(() => (trip.value ? legViews(trip.value) : []))
+const selectedLeg = ref<number | null>(null)
+const leg = computed(
+  () =>
+    legs.value.find((l) => l.idx === selectedLeg.value) ??
+    legs.value.find((l) => l.state === 'in_transit') ??
+    legs.value[0],
+)
+const slots = computed(() =>
+  trip.value && leg.value ? trailerSlots(trip.value, leg.value.idx, total.value) : [],
+)
 const freePct = computed(() =>
-  ((leg.value.freePallets / TRAILER_PALLETS) * 100).toLocaleString('es-ES', {
+  (((leg.value?.freePositions ?? 0) / total.value) * 100).toLocaleString('es-ES', {
     maximumFractionDigits: 1,
   }),
 )
+const totalDistanceM = computed(
+  () => trip.value?.routeLengthM ?? legs.value.reduce((sum, l) => sum + l.distanceM, 0),
+)
 
-const totals = computed(() => ({
-  distanceM: trip.legs.reduce((sum, l) => sum + l.distanceM, 0),
-  potentialCents: trip.legs.reduce((sum, l) => sum + l.potentialCents, 0),
-}))
+const opportunities = computed(() =>
+  matches.value
+    .filter((m) => m.status !== 'rejected' && m.status !== 'expired')
+    .map((m) =>
+      toOpportunity(m, 'carrier', (i) => {
+        const l = legs.value.find((x) => x.idx === i)
+        return l ? `${l.from.address} → ${l.to.address}` : `Tramo ${i + 1}`
+      }),
+    ),
+)
+const legMatches = (idx: number) =>
+  matches.value.filter((m) => m.fromLegIdx <= idx && idx <= m.toLegIdx).length
+
+const stopName = (stopId: string) => trip.value?.stops.find((s) => s.id === stopId)?.address ?? '?'
+
+// Transiciones de estado disponibles (la principal, en naranja, es captar carga).
+const transitions = computed(() => {
+  const status = trip.value?.status
+  const list: { action: TripTransition; label: string }[] = []
+  if (status === 'draft') list.push({ action: 'publish', label: 'Publicar' })
+  if (status === 'published') list.push({ action: 'start', label: 'Iniciar viaje' })
+  if (status === 'in_progress') list.push({ action: 'complete', label: 'Completar viaje' })
+  if (status && status !== 'completed' && status !== 'cancelled')
+    list.push({ action: 'cancel', label: 'Cancelar' })
+  return list
+})
+const actionError = ref('')
+async function transition(action: TripTransition) {
+  actionError.value = ''
+  if (!session.orgId || !trip.value) return
+  try {
+    await changeTripStatus(session.orgId, trip.value.id, action)
+    await reload()
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : String(e)
+  }
+}
 </script>
 
 <template>
   <nav class="crumbs small" aria-label="Ruta de navegación">
-    <RouterLink to="/" class="back-link"
-      ><AppIcon name="arrow-left" :size="16" /> Volver a Inicio</RouterLink
+    <RouterLink to="/viajes" class="back-link"
+      ><AppIcon name="arrow-left" :size="16" /> Volver a Mis viajes</RouterLink
     >
-    <span class="muted">/ Viaje #{{ trip.ref }}</span>
   </nav>
-  <div class="page-head">
-    <div>
-      <h1>
-        Detalle del viaje · {{ trip.legs[0]!.from }} → {{ trip.legs[trip.legs.length - 1]!.to }}
-        <span class="badge badge-info badge-dot">En ruta</span>
-      </h1>
-      <p class="muted">
-        {{ trip.vehicle }} · Matrícula <strong>{{ trip.plate }}</strong> · Conductor:
-        <strong>{{ trip.driver }}</strong> · Salida: {{ trip.departure }} h
-      </p>
-    </div>
-    <div class="head-actions">
-      <button class="btn" type="button"><AppIcon name="route" :size="16" /> Gestionar ruta</button>
-      <RouterLink to="/mapa" class="btn btn-primary">
-        <AppIcon name="plus" :size="16" /> Captar carga libre
-      </RouterLink>
-    </div>
-  </div>
 
-  <section class="card block">
-    <div class="block-head">
-      <h2 class="eyebrow-title"><AppIcon name="route" /> Tramos del itinerario</h2>
-      <p class="muted small">Selecciona un tramo para ver la estiba del tráiler</p>
-    </div>
-    <div class="legs" role="tablist" aria-label="Tramos del viaje">
-      <button
-        v-for="(l, i) in trip.legs"
-        :key="l.from"
-        role="tab"
-        type="button"
-        class="leg"
-        :aria-selected="selectedLeg === i"
-        @click="selectedLeg = i"
-      >
-        <span class="leg-top">
-          <span class="eyebrow">Tramo {{ i + 1 }} · {{ legStatusLabel[l.status] }}</span>
-          <span class="badge badge-free">{{ l.freePallets }} palés libres</span>
-        </span>
-        <span class="strong leg-route">{{ l.from }} → {{ l.to }}</span>
-        <span class="leg-bottom small">
-          <span class="muted"
-            >{{ formatKm(l.distanceM) }} · {{ formatDuration(l.durationMin) }}</span
-          >
-          <span class="strong">+{{ formatEuros(l.potentialCents) }} potencial</span>
-        </span>
-      </button>
-    </div>
-  </section>
+  <template v-if="!trip">
+    <h1>Detalle del viaje</h1>
+    <p v-if="loading" class="muted">Cargando…</p>
+    <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-else class="card muted">
+      No encontramos este viaje en {{ session.org?.legalName ?? 'tu empresa' }}.
+    </p>
+  </template>
 
-  <section class="card block">
-    <div class="block-head">
+  <template v-else>
+    <div class="page-head">
       <div>
-        <h2>Planta de estiba · Semirremolque de lona 13,60 m</h2>
-        <p class="muted small">
-          Tramo {{ leg.from }} → {{ leg.to }} ({{ leg.freePallets }} palés libres /
-          {{ TRAILER_PALLETS - leg.freePallets }} ocupados)
+        <h1>
+          Detalle del viaje · {{ trip.stops[0]?.address }} →
+          {{ trip.stops[trip.stops.length - 1]?.address }}
+          <span class="badge badge-info badge-dot">{{ tripStatusLabel[trip.status] }}</span>
+        </h1>
+        <p class="muted">
+          Tráiler de lona · Matrícula <strong>{{ vehicle?.plate ?? '-' }}</strong> · Salida:
+          {{ formatDateTime(trip.departureAt) }} (±{{ trip.departureFlexMin }} min) · Desvío máx.:
+          {{ trip.maxDetourKm }} km / {{ trip.maxDetourMin }} min
         </p>
+        <p v-if="actionError" class="error small" role="alert">{{ actionError }}</p>
       </div>
-      <div class="dims small">
-        <span class="tag">L: 13,60 m</span><span class="tag">A: 2,45 m</span
-        ><span class="tag">H: 2,70 m</span>
-        <span class="badge badge-info">Carga disponible: {{ formatKg(leg.freeKg) }}</span>
+      <div class="head-actions">
+        <button
+          v-for="t in transitions"
+          :key="t.action"
+          class="btn"
+          :class="{ 'btn-link danger': t.action === 'cancel' }"
+          type="button"
+          @click="transition(t.action)"
+        >
+          {{ t.label }}
+        </button>
+        <RouterLink :to="`/mapa?viaje=${trip.id}`" class="btn btn-primary">
+          <AppIcon name="plus" :size="16" /> Captar carga libre
+        </RouterLink>
       </div>
     </div>
-    <div class="legend panel small">
-      <span
-        ><i class="sw free" /> Capacidad libre:
-        <strong>{{ leg.freePallets }} palés ({{ freePct }} %)</strong></span
-      >
-      <span
-        ><i class="sw occ" /> Capacidad ocupada:
-        <strong>{{ TRAILER_PALLETS - leg.freePallets }} palés</strong></span
-      >
-    </div>
-    <TrailerGrid :slots="slots" />
-  </section>
 
-  <section class="card block flush">
-    <div class="block-head padded">
-      <div>
-        <h2>Balance técnico y económico por tramo</h2>
-        <p class="muted small">Espacio libre y rentabilidad adicional por tramo</p>
+    <section class="card block">
+      <div class="block-head">
+        <h2 class="eyebrow-title"><AppIcon name="route" /> Tramos del itinerario</h2>
+        <p class="muted small">Selecciona un tramo para ver la estiba del tráiler</p>
       </div>
-      <span class="badge badge-info"
-        >Potencial total: +{{ formatEuros(totals.potentialCents) }}</span
-      >
-    </div>
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Tramo</th>
-            <th>Distancia y tiempo</th>
-            <th>Palés libres</th>
-            <th class="num">Peso libre</th>
-            <th class="num">Volumen libre</th>
-            <th class="num">M. lineales</th>
-            <th class="num">Potencial extra</th>
-            <th>Estado</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="l in trip.legs" :key="l.from">
-            <td class="strong">{{ l.from }} → {{ l.to }}</td>
-            <td>{{ formatKm(l.distanceM) }} · {{ formatDuration(l.durationMin) }}</td>
-            <td>
-              <span class="badge badge-free">{{ l.freePallets }} palés libres</span>
-            </td>
-            <td class="num">{{ formatKg(l.freeKg) }}</td>
-            <td class="num">{{ formatM3(l.freeM3) }}</td>
-            <td class="num">{{ l.freeLinearM.toLocaleString('es-ES') }} m</td>
-            <td class="num strong">+{{ formatEuros(l.potentialCents) }}</td>
-            <td>
-              <span class="badge" :class="{ 'badge-info': l.status === 'in_transit' }">{{
-                legStatusLabel[l.status]
-              }}</span>
-            </td>
-          </tr>
-        </tbody>
-        <tfoot>
-          <tr>
-            <td class="strong">Totales ruta ({{ formatKm(totals.distanceM) }})</td>
-            <td colspan="5"></td>
-            <td class="num strong">+{{ formatEuros(totals.potentialCents) }}</td>
-            <td>{{ trip.legs.length }} tramos</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  </section>
-
-  <div class="layout">
-    <section class="stack">
-      <h2 class="eyebrow-title">
-        <AppIcon name="layers" /> Manifiesto de cargas confirmadas ({{ confirmedLoads.length }})
-      </h2>
-      <article v-for="load in confirmedLoads" :key="load.ref" class="card manifest">
-        <div class="manifest-head">
-          <div>
-            <p class="small">
-              <span class="tag dark">Carga #{{ load.ref }}</span>
-              <span class="muted load-status">{{ load.status }}</span>
-            </p>
-            <h3>{{ load.route }}</h3>
-          </div>
-          <div class="right">
-            <p class="strong">{{ load.pallets }} palés</p>
-            <p class="muted small">{{ formatKg(load.weightKg) }}</p>
-          </div>
-        </div>
-        <div class="panel manifest-body small">
-          <div>
-            <p class="eyebrow">Mercancía y requisitos</p>
-            <p>{{ load.goods }}</p>
-          </div>
-          <div>
-            <p class="eyebrow">Hitos operativos</p>
-            <p v-for="m in load.milestones" :key="m.label" :class="{ muted: !m.done }">
-              <AppIcon :name="m.done ? 'check' : 'arrow-right'" :size="14" /> {{ m.label }}
-            </p>
-          </div>
-        </div>
-        <div class="manifest-foot small">
-          <span
-            >Cargador: <strong>{{ load.shipper }}</strong></span
-          >
-          <button class="btn" type="button"><AppIcon name="file" :size="16" /> Ver albarán</button>
-        </div>
-      </article>
+      <div class="legs" role="tablist" aria-label="Tramos del viaje">
+        <button
+          v-for="l in legs"
+          :key="l.idx"
+          role="tab"
+          type="button"
+          class="leg"
+          :aria-selected="leg?.idx === l.idx"
+          @click="selectedLeg = l.idx"
+        >
+          <span class="leg-top">
+            <span class="eyebrow">Tramo {{ l.idx + 1 }} · {{ legStateLabel[l.state] }}</span>
+            <span class="badge badge-free">{{ l.freePositions }} palés libres</span>
+          </span>
+          <span class="strong leg-route">{{ l.from.address }} → {{ l.to.address }}</span>
+          <span class="leg-bottom small">
+            <span class="muted">{{ formatKm(l.distanceM) }} aprox.</span>
+            <span class="strong">{{ legMatches(l.idx) }} coincidencias</span>
+          </span>
+        </button>
+      </div>
     </section>
 
-    <aside class="stack">
-      <h2 class="eyebrow-title"><AppIcon name="euro" /> Monetizar huecos libres</h2>
-      <section class="monetize">
-        <span class="badge badge-warning">Oportunidad inmediata</span>
-        <h3>{{ leg.freePallets }} palés libres en el tramo actual</h3>
-        <p class="small light">
-          Hay {{ opportunities.length }} cargadores con ofertas compatibles en tu corredor.
-        </p>
-        <RouterLink
-          v-for="o in opportunities.slice(0, 2)"
-          :key="o.id"
-          :to="`/coincidencias/${o.id}`"
-          class="mini-offer"
+    <section v-if="leg" class="card block">
+      <div class="block-head">
+        <div>
+          <h2>Planta de estiba · Semirremolque de lona</h2>
+          <p class="muted small">
+            Tramo {{ leg.from.address }} → {{ leg.to.address }} ({{ leg.freePositions }} palés
+            libres / {{ total - leg.freePositions }} ocupados)
+          </p>
+        </div>
+        <div v-if="vehicle" class="dims small">
+          <span class="tag">L: {{ (vehicle.innerLengthMm / 1000).toLocaleString('es-ES') }} m</span
+          ><span class="tag">A: {{ (vehicle.innerWidthMm / 1000).toLocaleString('es-ES') }} m</span
+          ><span class="tag"
+            >H: {{ (vehicle.innerHeightMm / 1000).toLocaleString('es-ES') }} m</span
+          >
+          <span class="badge badge-info">Carga disponible: {{ formatKg(leg.freeWeightKg) }}</span>
+        </div>
+      </div>
+      <div class="legend panel small">
+        <span
+          ><i class="sw free" /> Capacidad libre:
+          <strong>{{ leg.freePositions }} palés ({{ freePct }} %)</strong></span
         >
-          <span class="mini-top">
-            <span class="small strong link-color">{{ o.origin }} → {{ o.destination }}</span>
-            <strong>+{{ formatEuros(o.priceCents) }}</strong>
-          </span>
-          <span class="small">{{ o.pallets }} palés · {{ formatKg(o.weightKg) }}</span>
-          <span class="small muted">Desvío: {{ formatKm(o.detourM) }} ({{ o.detourMin }} min)</span>
-        </RouterLink>
-        <RouterLink to="/mapa" class="btn btn-secondary btn-block">
-          <AppIcon name="search" :size="16" /> Buscar cargas para huecos libres
-        </RouterLink>
+        <span
+          ><i class="sw occ" /> Capacidad ocupada:
+          <strong>{{ total - leg.freePositions }} palés</strong></span
+        >
+      </div>
+      <TrailerGrid :slots="slots" />
+    </section>
+
+    <section class="card block flush">
+      <div class="block-head padded">
+        <div>
+          <h2>Balance técnico por tramo</h2>
+          <p class="muted small">Espacio libre y coincidencias por tramo</p>
+        </div>
+        <span class="badge badge-info">{{ opportunities.length }} coincidencias</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Tramo</th>
+              <th>Distancia</th>
+              <th>Palés libres</th>
+              <th class="num">Peso libre</th>
+              <th class="num">Volumen libre</th>
+              <th class="num">M. lineales</th>
+              <th class="num">Coincidencias</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="l in legs" :key="l.idx">
+              <td class="strong">{{ l.from.address }} → {{ l.to.address }}</td>
+              <td>{{ formatKm(l.distanceM) }} aprox.</td>
+              <td>
+                <span class="badge badge-free">{{ l.freePositions }} palés libres</span>
+              </td>
+              <td class="num">{{ formatKg(l.freeWeightKg) }}</td>
+              <td class="num">{{ formatM3(l.freeVolumeM3) }}</td>
+              <td class="num">{{ l.freeLinearM.toLocaleString('es-ES') }} m</td>
+              <td class="num strong">{{ legMatches(l.idx) }}</td>
+              <td>
+                <span class="badge" :class="{ 'badge-info': l.state === 'in_transit' }">{{
+                  legStateLabel[l.state]
+                }}</span>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td class="strong">Totales ruta ({{ formatKm(totalDistanceM) }})</td>
+              <td colspan="5"></td>
+              <td class="num strong">{{ opportunities.length }}</td>
+              <td>{{ legs.length }} tramos</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <div class="layout">
+      <section class="stack">
+        <h2 class="eyebrow-title">
+          <AppIcon name="layers" /> Manifiesto de cargas ({{ trip.loads.length }})
+        </h2>
+        <article v-for="load in trip.loads" :key="load.id" class="card manifest">
+          <div class="manifest-head">
+            <div>
+              <p class="small">
+                <span class="tag dark">{{
+                  load.source === 'own' ? 'Carga propia' : 'Reserva JunCan'
+                }}</span>
+              </p>
+              <h3>{{ stopName(load.pickupStopId) }} → {{ stopName(load.dropoffStopId) }}</h3>
+            </div>
+            <div class="right">
+              <p class="strong">{{ load.palletPositions }} palés</p>
+              <p class="muted small">
+                {{ formatKg(load.weightKg) }} · {{ formatM3(Number(load.volumeM3)) }}
+              </p>
+            </div>
+          </div>
+        </article>
+        <p v-if="trip.loads.length === 0" class="card muted">
+          El tráiler sale vacío: toda la capacidad está libre.
+        </p>
       </section>
-      <section class="card">
-        <p class="eyebrow">Telemetría y conductor</p>
-        <p class="strong">{{ trip.driver }}</p>
-        <p class="muted small">{{ trip.vehicle }}</p>
-        <dl class="telemetry small">
-          <dt>Consumo medio</dt>
-          <dd>29,4 l / 100 km</dd>
-          <dt>Velocidad crucero</dt>
-          <dd>88 km/h</dd>
-        </dl>
-      </section>
-    </aside>
-  </div>
+
+      <aside class="stack">
+        <h2 class="eyebrow-title"><AppIcon name="euro" /> Monetizar huecos libres</h2>
+        <section class="monetize">
+          <span class="badge badge-warning">Oportunidad inmediata</span>
+          <h3 v-if="leg">{{ leg.freePositions }} palés libres en el tramo seleccionado</h3>
+          <p class="small light">
+            {{
+              opportunities.length
+                ? `Hay ${opportunities.length} mercancías compatibles con tu ruta.`
+                : 'Todavía no hay mercancías compatibles con tu ruta.'
+            }}
+          </p>
+          <RouterLink
+            v-for="o in opportunities.slice(0, 2)"
+            :key="o.matchId"
+            :to="o.link"
+            class="mini-offer"
+          >
+            <span class="mini-top">
+              <span class="small strong link-color">{{ o.origin }} → {{ o.destination }}</span>
+              <strong>{{
+                o.priceCents != null ? `+${formatEuros(o.priceCents)}` : 'A negociar'
+              }}</strong>
+            </span>
+            <span class="small">{{ o.pallets }} palés · {{ formatKg(o.weightKg) }}</span>
+            <span class="small muted">Desvío estimado: {{ formatKm(o.detourM) }}</span>
+          </RouterLink>
+          <RouterLink :to="`/mapa?viaje=${trip.id}`" class="btn btn-secondary btn-block">
+            <AppIcon name="search" :size="16" /> Ver cargas en el mapa
+          </RouterLink>
+        </section>
+        <section class="card">
+          <p class="eyebrow">Vehículo y conductor</p>
+          <p class="strong">{{ vehicle?.plate ?? 'Vehículo sin datos' }}</p>
+          <p class="muted small">
+            {{ trip.driverId ? 'Conductor asignado' : 'Sin conductor asignado' }}
+          </p>
+          <dl v-if="vehicle" class="telemetry small">
+            <dt>Carga útil</dt>
+            <dd>{{ formatKg(vehicle.payloadKg) }}</dd>
+            <dt>Volumen</dt>
+            <dd>{{ formatM3(Number(vehicle.volumeM3)) }}</dd>
+          </dl>
+        </section>
+      </aside>
+    </div>
+  </template>
 </template>
 
 <style scoped>
@@ -379,6 +440,9 @@ h1 {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+}
+.danger {
+  color: var(--color-error);
 }
 .right {
   text-align: right;

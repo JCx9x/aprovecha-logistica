@@ -7,6 +7,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: HomeView },
     { path: '/mapa', name: 'map', component: () => import('../views/OpportunityMapView.vue') },
+    { path: '/viajes', name: 'trips', component: () => import('../views/TripsView.vue') },
     {
       path: '/viajes/nuevo',
       name: 'publish-trip',
@@ -18,6 +19,7 @@ const router = createRouter({
       component: () => import('../views/TripDetailView.vue'),
       props: true,
     },
+    { path: '/envios', name: 'shipments', component: () => import('../views/ShipmentsView.vue') },
     {
       path: '/envios/nuevo',
       name: 'publish-shipment',

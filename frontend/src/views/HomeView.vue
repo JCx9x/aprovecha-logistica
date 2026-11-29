@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CapacityBar from '@/components/CapacityBar.vue'
 import OpportunityCard from '@/components/OpportunityCard.vue'
 import TrailerGrid from '@/components/TrailerGrid.vue'
-import { activeTrip, opportunities, TRAILER_PALLETS, trailerSlots } from '@/demo/data'
+import { DEFAULT_PALLET_POSITIONS, useTrip } from '@/composables/useTrip'
+import { listShipmentMatches, listTripMatches, type Match } from '@/api/matches'
+import { listShipments } from '@/api/shipments'
+import { tripStatusLabel } from '@/api/trips'
+import { useSessionStore } from '@/stores/session'
 import { formatKg } from '@/utils/format'
+import { toOpportunity } from '@/utils/opportunity'
+import { formatDateTime, legViews, nextStop, trailerSlots } from '@/utils/trip'
 
 const apiStatus = ref<'cargando' | 'UP' | 'sin conexión'>('cargando')
 
@@ -19,17 +25,69 @@ onMounted(async () => {
   }
 })
 
+const session = useSessionStore()
+const { trips, trip, vehicle, loading, error } = useTrip()
+
+// Oportunidades: como transportista, las coincidencias de mis viajes abiertos; como cargador
+// (y si no tengo viajes), las de mis mercancías publicadas.
+const matches = ref<Match[]>([])
+const side = ref<'carrier' | 'shipper'>('carrier')
+const matchesError = ref('')
+
+async function loadMatches() {
+  matchesError.value = ''
+  matches.value = []
+  const orgId = session.orgId
+  if (!orgId) return
+  try {
+    const openTrips = trips.value.filter(
+      (t) => t.status === 'published' || t.status === 'in_progress',
+    )
+    if (session.isCarrier && openTrips.length) {
+      side.value = 'carrier'
+      matches.value = (await Promise.all(openTrips.map((t) => listTripMatches(orgId, t.id)))).flat()
+    } else if (session.isShipper) {
+      side.value = 'shipper'
+      const shipments = (await listShipments(orgId)).filter(
+        (s) => s.status === 'open' || s.status === 'matched',
+      )
+      matches.value = (
+        await Promise.all(shipments.map((s) => listShipmentMatches(orgId, s.id)))
+      ).flat()
+    }
+  } catch (e) {
+    matchesError.value = e instanceof Error ? e.message : String(e)
+  }
+}
+watch(trips, loadMatches)
+
+const opportunities = computed(() =>
+  matches.value
+    .filter((m) => m.status !== 'rejected' && m.status !== 'expired')
+    .map((m) => toOpportunity(m, side.value)),
+)
+
 const sort = ref<'price' | 'detour'>('price')
 const sortedOpportunities = computed(() =>
-  [...opportunities].sort((a, b) =>
-    sort.value === 'price' ? b.priceCents - a.priceCents : a.detourM - b.detourM,
+  [...opportunities.value].sort((a, b) =>
+    sort.value === 'price' ? (b.priceCents ?? -1) - (a.priceCents ?? -1) : a.detourM - b.detourM,
   ),
 )
 
-const trip = activeTrip
-const minFree = Math.min(...trip.legs.map((l) => l.freePallets))
-const minFreeKg = Math.min(...trip.legs.map((l) => l.freeKg))
-const stops = [trip.legs[0]!.from, ...trip.legs.map((l) => l.to)]
+const openTripCount = computed(
+  () => trips.value.filter((t) => t.status === 'published' || t.status === 'in_progress').length,
+)
+
+const total = computed(() => vehicle.value?.palletPositions ?? DEFAULT_PALLET_POSITIONS)
+const legs = computed(() => (trip.value ? legViews(trip.value) : []))
+const currentLeg = computed(() => legs.value.find((l) => l.state === 'in_transit') ?? legs.value[0])
+const slots = computed(() =>
+  trip.value && currentLeg.value ? trailerSlots(trip.value, currentLeg.value.idx, total.value) : [],
+)
+const minFree = computed(() => Math.min(...legs.value.map((l) => l.freePositions)))
+const minFreeKg = computed(() => Math.min(...legs.value.map((l) => l.freeWeightKg)))
+const stops = computed(() => trip.value?.stops.map((s) => s.address) ?? [])
+const next = computed(() => (trip.value ? nextStop(trip.value) : undefined))
 </script>
 
 <template>
@@ -41,12 +99,12 @@ const stops = [trip.legs[0]!.from, ...trip.legs.map((l) => l.to)]
     </div>
     <dl class="kpis panel">
       <div>
-        <dt class="muted small">Aprovechamiento medio</dt>
-        <dd>78,4 %</dd>
+        <dt class="muted small">Viajes abiertos</dt>
+        <dd>{{ openTripCount }}</dd>
       </div>
       <div>
-        <dt class="muted small">Espacio recuperado</dt>
-        <dd>32 palés</dd>
+        <dt class="muted small">Coincidencias</dt>
+        <dd>{{ opportunities.length }}</dd>
       </div>
     </dl>
   </section>
@@ -97,11 +155,15 @@ const stops = [trip.legs[0]!.from, ...trip.legs.map((l) => l.to)]
       <div class="list-head card">
         <div>
           <h2 id="opps-title">
-            Oportunidades en tu ruta
-            <span class="badge badge-free">{{ opportunities.length }} cargas compatibles hoy</span>
+            {{ side === 'carrier' ? 'Oportunidades en tu ruta' : 'Camiones para tus cargas' }}
+            <span class="badge badge-free">{{ opportunities.length }} coincidencias</span>
           </h2>
           <p class="muted small">
-            Mercancías paletizadas que encajan en los tramos y capacidad libre de tu flota.
+            {{
+              side === 'carrier'
+                ? 'Mercancías paletizadas que encajan en los tramos y capacidad libre de tu flota.'
+                : 'Viajes publicados con hueco suficiente en el trayecto de tus mercancías.'
+            }}
           </p>
         </div>
         <div class="segmented" role="group" aria-label="Ordenar oportunidades">
@@ -109,19 +171,31 @@ const stops = [trip.legs[0]!.from, ...trip.legs.map((l) => l.to)]
           <button :aria-pressed="sort === 'detour'" @click="sort = 'detour'">Menor desvío</button>
         </div>
       </div>
-      <OpportunityCard v-for="o in sortedOpportunities" :key="o.id" :opportunity="o" />
+      <p v-if="matchesError" class="card error" role="alert">{{ matchesError }}</p>
+      <OpportunityCard
+        v-for="o in sortedOpportunities"
+        :key="o.matchId"
+        :opportunity="o"
+        :side="side"
+      />
+      <p v-if="!matchesError && opportunities.length === 0" class="card muted">
+        Todavía no hay coincidencias. Aparecen cuando un cargador publica mercancía compatible con
+        un viaje publicado y lanza la búsqueda.
+      </p>
     </section>
 
     <aside class="stack">
-      <section class="card trip">
+      <section v-if="trip" class="card trip">
         <div class="trip-head">
           <div>
             <p class="small">
-              <span class="badge badge-info badge-dot">En curso</span>
-              <span class="muted"> Viaje #{{ trip.ref }}</span>
+              <span class="badge badge-info badge-dot">{{ tripStatusLabel[trip.status] }}</span>
+              <span class="muted"> Salida {{ formatDateTime(trip.departureAt) }}</span>
             </p>
             <h2>Mi viaje activo</h2>
-            <p class="small strong link-color">{{ trip.vehicle }} · {{ trip.plate }}</p>
+            <p class="small strong link-color">
+              Tráiler de lona · {{ vehicle?.plate ?? 'vehículo sin datos' }}
+            </p>
           </div>
           <span class="action-icon"><AppIcon name="truck" :size="20" /></span>
         </div>
@@ -129,14 +203,14 @@ const stops = [trip.legs[0]!.from, ...trip.legs.map((l) => l.to)]
           <span class="muted">Ruta planificada:</span>
           <p class="strong">{{ stops.join(' › ') }}</p>
         </div>
-        <TrailerGrid :slots="trailerSlots" compact />
-        <p class="eyebrow">Capacidad por tramos ({{ TRAILER_PALLETS }} palés)</p>
+        <TrailerGrid :slots="slots" compact />
+        <p class="eyebrow">Capacidad por tramos ({{ total }} palés)</p>
         <CapacityBar
-          v-for="(leg, i) in trip.legs"
-          :key="leg.from"
-          :label="`${i + 1}. ${leg.from} → ${leg.to}`"
-          :free="leg.freePallets"
-          :total="TRAILER_PALLETS"
+          v-for="leg in legs"
+          :key="leg.idx"
+          :label="`${leg.idx + 1}. ${leg.from.address} → ${leg.to.address}`"
+          :free="leg.freePositions"
+          :total="total"
         />
         <div class="panel trip-totals">
           <div>
@@ -148,32 +222,53 @@ const stops = [trip.legs[0]!.from, ...trip.legs.map((l) => l.to)]
             <strong>{{ formatKg(minFreeKg) }}</strong>
           </div>
         </div>
-        <div class="next-stop small">
+        <div v-if="next" class="next-stop small">
           <AppIcon name="navigation" :size="18" />
           <div>
             <p class="eyebrow">Siguiente hito</p>
-            <p class="strong">Próxima parada: {{ trip.legs[0]!.to }}</p>
-            <p class="muted">Llegada estimada hoy a las 16:45 h</p>
+            <p class="strong">Próxima parada: {{ next.address }}</p>
+            <p class="muted">
+              {{
+                next.windowStart
+                  ? `Ventana desde ${formatDateTime(next.windowStart)}`
+                  : 'Sin ventana horaria'
+              }}
+            </p>
           </div>
         </div>
         <div class="trip-actions">
-          <RouterLink to="/viajes/demo" class="btn">
+          <RouterLink :to="`/viajes/${trip.id}`" class="btn">
             <AppIcon name="map-pin" :size="16" /> Ver detalle
           </RouterLink>
-          <RouterLink to="/mapa" class="btn btn-secondary">
+          <RouterLink :to="`/mapa?viaje=${trip.id}`" class="btn btn-secondary">
             <AppIcon name="map" :size="16" /> Ver en mapa
           </RouterLink>
         </div>
+      </section>
+      <section v-else class="card trip">
+        <h2>Mi viaje activo</h2>
+        <p v-if="loading" class="muted">Cargando…</p>
+        <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+        <p v-else-if="!session.org" class="muted">
+          Da de alta tu empresa en <RouterLink to="/empresas">Empresas y vehículos</RouterLink>
+          para empezar.
+        </p>
+        <p v-else-if="!session.isCarrier" class="muted">
+          {{ session.org.legalName }} es cargador: publica mercancía para ver camiones compatibles.
+        </p>
+        <p v-else class="muted">
+          No tienes viajes abiertos. Publica uno para ofrecer tu capacidad libre.
+        </p>
       </section>
     </aside>
   </div>
 
   <section class="shortcuts">
-    <RouterLink to="/empresas" class="card shortcut">
+    <RouterLink to="/viajes" class="card shortcut">
       <AppIcon name="route" :size="22" />
       <div>
-        <h3>Rutas guardadas</h3>
-        <p class="muted small">Tus corredores frecuentes con alertas de carga.</p>
+        <h3>Mis viajes</h3>
+        <p class="muted small">Viajes publicados, en ruta y borradores.</p>
       </div>
     </RouterLink>
     <RouterLink to="/empresas" class="card shortcut">

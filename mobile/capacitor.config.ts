@@ -6,8 +6,8 @@ const devServerUrl = process.env.CAP_SERVER_URL
 
 const config: CapacitorConfig = {
   // Identificador en las tiendas: no se puede cambiar tras publicar (ver decisiones abiertas).
-  appId: 'es.aprovechalogistica.conductor',
-  appName: 'Aprovecha Conductor',
+  appId: 'es.juncan.conductor',
+  appName: 'JunCan Conductor',
   webDir: 'dist',
   server: devServerUrl ? { url: devServerUrl, cleartext: true } : undefined,
   android: {

@@ -19,8 +19,7 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
     <div class="topbar-inner">
       <RouterLink to="/" class="brand">
         <span class="brand-icon"><AppIcon name="truck" :size="20" /></span>
-        <!-- TODO: nombre y logotipo pendientes (docs/producto/decisiones-abiertas.md) -->
-        [Nombre]
+        JunCan
       </RouterLink>
       <nav class="main-nav" aria-label="Principal">
         <RouterLink v-for="link in links" :key="link.to" :to="link.to">

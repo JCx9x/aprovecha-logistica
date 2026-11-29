@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "es.aprovechalogistica.conductor"
+    namespace = "es.juncan.conductor"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "es.aprovechalogistica.conductor"
+        applicationId "es.juncan.conductor"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

@@ -27,8 +27,8 @@ de `frontend/src/demo/data.ts`.
 
 ## Dónde nos apartamos de la maqueta (y por qué)
 
-- **Nombre y logotipo**: Stitch usa «FleteLibre» como marca de relleno; la web mantiene
-  `[Nombre]` hasta que se decida (ver decisiones abiertas). Empresas y personas de las maquetas
+- **Nombre y logotipo**: Stitch usa «FleteLibre» como marca de relleno; la web y la app usan
+  el nombre definitivo, **JunCan** (logotipo todavía pendiente). Empresas y personas de las maquetas
   se sustituyen por nombres ficticios «… Ejemplo S.L.».
 - **Verde = capacidad libre, siempre** (AGENTS.md, regla 6). En «Publicar viaje» la maqueta pinta
   el espacio libre en azul y en «Publicar mercancía» pinta en verde los palés que ocupará la

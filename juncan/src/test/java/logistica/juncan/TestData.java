@@ -38,4 +38,17 @@ final class TestData {
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.id");
     }
+
+    /** 3 europalés y 1 palé americano de Córdoba a Sevilla el 10/12/2026. */
+    static String shipmentCordobaSevilla() {
+        return """
+                {"pickup":{"location":{"lat":37.8882,"lon":-4.7794},"address":"Córdoba",
+                           "from":"2026-12-10T08:00:00Z","to":"2026-12-10T12:00:00Z"},
+                 "dropoff":{"location":{"lat":37.3891,"lon":-5.9845},"address":"Sevilla",
+                            "from":"2026-12-10T14:00:00Z","to":"2026-12-10T20:00:00Z"},
+                 "items":[{"quantity":3,"heightMm":1500,"weightKg":1800},
+                          {"pallet":"american","quantity":1,"heightMm":1200,"weightKg":700,"stackable":true}],
+                 "targetPriceCents":18000,"notes":"Muelle 3"}
+                """;
+    }
 }

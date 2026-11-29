@@ -1,9 +1,11 @@
 package logistica.juncan.matching;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -16,6 +18,11 @@ public interface MatchRepository extends JpaRepository<Match, UUID> {
     List<Match> findByTrip(@Param("tripId") UUID tripId);
 
     Optional<Match> findByTripIdAndShipmentId(UUID tripId, UUID shipmentId);
+
+    /** Bloquea la coincidencia mientras se negocia, para no tener dos ofertas pendientes a la vez. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Match m where m.id = :id")
+    Optional<Match> findByIdForUpdate(@Param("id") UUID id);
 
     /**
      * Candidatos para una mercancía: prefiltro espacial de {@code candidate_trips} (ruta cerca de

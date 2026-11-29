@@ -78,6 +78,21 @@ public class Match {
         return m;
     }
 
+    /** Una oferta abre la negociación; aceptarla la cierra. */
+    void startNegotiation() {
+        if (status == MatchStatus.SUGGESTED || status == MatchStatus.CONTACTED) {
+            status = MatchStatus.NEGOTIATING;
+        }
+    }
+
+    void accept() {
+        status = MatchStatus.ACCEPTED;
+    }
+
+    boolean isClosed() {
+        return status == MatchStatus.ACCEPTED || status == MatchStatus.REJECTED || status == MatchStatus.EXPIRED;
+    }
+
     public UUID getId() { return id; }
     public UUID getTripId() { return tripId; }
     public UUID getShipmentId() { return shipmentId; }

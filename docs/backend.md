@@ -75,6 +75,11 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
   `shared.GeoPoint` (`{"lat", "lon"}`), que también construye puntos y líneas JTS. Las
   consultas espaciales complejas (prefiltro de matching) se hacen en SQL nativo (función
   `candidate_trips`).
+- **Negociación concurrente**: las operaciones sobre ofertas bloquean la coincidencia
+  (`MatchRepository.findByIdForUpdate`, `PESSIMISTIC_WRITE`) y la migración `V2` añade un índice
+  único parcial para que nunca haya dos ofertas `pending` en la misma coincidencia. La caducidad
+  se aplica de forma perezosa (`OfferRepository.expirePending`) hasta que exista la tarea
+  programada.
 - **Capacidad y reservas**: la capacidad por tramo se regenera en la misma transacción que
   cambia paradas o cargas, y la confirmación de reserva bloquea el viaje
   (`SELECT … FOR UPDATE`). Detalle en [producto/modelo-de-datos.md](producto/modelo-de-datos.md).

@@ -23,7 +23,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       ? Object.fromEntries(init.headers.entries())
       : Array.isArray(init.headers)
         ? Object.fromEntries(init.headers)
-        : { ...(init.headers ?? {}) }
+        : { ...init.headers }
   const hasContentType = Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')
   if (!(init.body instanceof FormData) && !hasContentType) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`

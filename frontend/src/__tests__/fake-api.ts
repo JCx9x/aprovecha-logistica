@@ -4,6 +4,7 @@
  * Albacete → Córdoba → Sevilla → Cádiz y una coincidencia.
  */
 import { vi } from 'vitest'
+import type { Booking } from '../api/bookings'
 import type { Match } from '../api/matches'
 import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
@@ -225,6 +226,57 @@ export const offer: Offer = {
   createdAt: '2026-12-01T09:00:00Z',
 }
 
+/** Reserva de la coincidencia, con la recogida ya hecha (el conductor salió de Valdepeñas). */
+export const booking: Booking = {
+  id: 'booking-1',
+  matchId: match.id,
+  offerId: offer.id,
+  status: 'confirmed',
+  myRole: 'shipper',
+  priceCents: 30000,
+  platformFeeCents: 0,
+  termsVersion: 'borrador-2026-11',
+  confirmedAt: '2026-12-01T09:52:00Z',
+  carrier: { orgId: 'org-2', legalName: 'Camiones Ejemplo S.L.' },
+  shipper: { orgId: ORG, legalName: organization.legalName },
+  trip: {
+    id: trip.id,
+    status: 'in_progress',
+    departureAt: trip.departureAt,
+    vehiclePlate: vehicle.plate,
+    driverName: 'Manuel R.',
+  },
+  shipment: {
+    id: shipment.id,
+    totalPositions: 4,
+    totalWeightKg: 2400,
+    totalVolumeM3: 6.14,
+    notes: 'Muelle 3',
+  },
+  pickup: {
+    ...stop('s-p', 1.5, 'pickup', 'Valdepeñas', 38.7622, -3.3844),
+    stopId: 's-p',
+    windowStart: shipment.pickup.from,
+    windowEnd: shipment.pickup.to,
+    arrivedAt: '2026-12-10T08:30:00Z',
+    departedAt: '2026-12-10T08:55:00Z',
+  },
+  dropoff: {
+    ...stop('s-d', 1.75, 'dropoff', 'Córdoba', 37.8882, -4.7794),
+    stopId: 's-d',
+    windowStart: shipment.dropoff.from,
+    windowEnd: shipment.dropoff.to,
+  },
+  events: [
+    {
+      fromStatus: null,
+      toStatus: 'confirmed',
+      note: 'Oferta aceptada',
+      createdAt: '2026-12-01T09:52:00Z',
+    },
+  ],
+}
+
 const api = `/api/organizations/${ORG}`
 const routes: Record<string, unknown> = {
   '/actuator/health': { status: 'UP' },
@@ -237,6 +289,8 @@ const routes: Record<string, unknown> = {
   [`${api}/shipments/${shipment.id}`]: shipment,
   [`${api}/shipments/${shipment.id}/matches`]: [match],
   [`${api}/matches/${match.id}/offers`]: [offer],
+  [`${api}/bookings`]: [booking],
+  [`${api}/bookings/${booking.id}`]: booking,
 }
 
 const json = (status: number, body: unknown) => ({

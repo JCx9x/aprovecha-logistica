@@ -14,7 +14,7 @@ const screens: [string, string][] = [
   ['/mapa', 'Mapa de oportunidades de carga'],
   ['/coincidencias/match-1?viaje=trip-1', 'Coincidencia · Valdepeñas → Córdoba'],
   ['/coincidencias/match-1?envio=shp-1', 'Coincidencia · Valdepeñas → Córdoba'],
-  ['/operaciones/demo', 'Operación en curso'],
+  ['/operaciones/booking-1', 'Operación en curso · Valdepeñas → Córdoba'],
   ['/viajes', 'Mis viajes'],
   ['/envios', 'Mis envíos'],
 ]
@@ -76,6 +76,23 @@ describe('pantallas', () => {
     expect(posts.map(([url]) => url)).toEqual([
       '/api/organizations/org-1/matches/match-1/offers/offer-1/accept',
     ])
+    wrapper.unmount()
+  })
+
+  it('Operación en curso sigue la reserva: recogida hecha y en tránsito', async () => {
+    const wrapper = await open('/operaciones/booking-1')
+    const steps = wrapper.findAll('.timeline li')
+    expect(steps.map((s) => s.classes().find((c) => c !== 'strong'))).toEqual([
+      'done',
+      'pending',
+      'done',
+      'current',
+      'pending',
+    ])
+    expect(wrapper.find('.head .badge').text()).toBe('En tránsito')
+    expect(wrapper.find('.facts').text()).toContain('Camiones Ejemplo S.L.')
+    expect(wrapper.find('.facts').text()).toContain('Manuel R.')
+    expect(wrapper.find('.payment').text()).toContain('300')
     wrapper.unmount()
   })
 

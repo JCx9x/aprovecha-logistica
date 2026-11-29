@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { DEFAULT_PALLET_POSITIONS, useTrip } from '@/composables/useTrip'
 import { listShipmentMatches, listTripMatches, matchStatusLabel, type Match } from '@/api/matches'
+import { listBookings } from '@/api/bookings'
 import {
   acceptOffer,
   listOffers,
@@ -77,9 +78,15 @@ const pallets = computed(() => shipment.value?.totalPositions ?? 0)
 const price = computed(() => shipment.value?.targetPriceCents ?? null)
 
 const offers = ref<Offer[]>([])
+/** Reserva que nació al aceptar (E9), para enlazar con «Operación en curso». */
+const bookingId = ref<string | null>(null)
 async function loadOffers() {
   const orgId = session.orgId
   offers.value = orgId && match.value ? await listOffers(orgId, match.value.id) : []
+  bookingId.value =
+    orgId && match.value?.status === 'accepted'
+      ? ((await listBookings(orgId, { matchId: match.value.id }))[0]?.id ?? null)
+      : null
 }
 watch(match, () => loadOffers().catch((e) => (actionError.value = errorText(e))))
 
@@ -288,6 +295,16 @@ function withdraw() {
                 <span class="price">{{ formatEuros(acceptedOffer.amountCents) }}</span>
                 <span class="muted small"> (IVA no incl.)</span>
               </p>
+              <p class="small muted">
+                Reserva creada: sigue la recogida y la entrega en la operación.
+              </p>
+              <RouterLink
+                v-if="bookingId"
+                :to="`/operaciones/${bookingId}`"
+                class="btn btn-primary"
+              >
+                <AppIcon name="truck" :size="16" /> Ver la operación
+              </RouterLink>
             </div>
             <div v-else-if="theirPending">
               <p class="small strong">

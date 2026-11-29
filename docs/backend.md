@@ -14,7 +14,8 @@ juncan/src/main/java/logistica/juncan/
 ├── fleet/           # módulo: vehículos (úsalo como ejemplo)
 ├── trips/           # módulo: viajes, paradas, cargas a bordo y tramos (TripCapacityService)
 ├── shipments/       # módulo: mercancías y sus líneas (ShipmentTotals)
-└── <modulo>/        # un paquete por dominio: matching, bookings, ...
+├── matching/        # módulo: coincidencias viaje × mercancía (MatchingService)
+└── <modulo>/        # un paquete por dominio: bookings, payments, ...
 juncan/src/main/resources/
 ├── application.properties
 ├── application-local.properties   # perfil local (seguridad desactivada)

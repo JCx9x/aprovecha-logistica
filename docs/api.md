@@ -99,3 +99,23 @@ Alta de mercancía:
   (`ceil(cantidad × largo × ancho / 0,96 m²)` por línea, sin doble apilado), kg y m³.
 - `warnings`: avisos en español si supera un tráiler de lona estándar (33 posiciones,
   24.000 kg o 89,96 m³). No impiden publicar.
+
+## Coincidencias (E7-1, E7-2)
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `POST` | `/api/organizations/{orgId}/shipments/{shipmentId}/matches/search[?radiusKm=30]` | Busca viajes compatibles, guarda las coincidencias nuevas y devuelve todas las de la mercancía |
+| `GET` | `/api/organizations/{orgId}/shipments/{shipmentId}/matches` | Coincidencias de una mercancía (lado cargador) |
+| `GET` | `/api/organizations/{orgId}/trips/{tripId}/matches` | Coincidencias de un viaje (lado transportista) |
+
+- La búsqueda exige mercancía `open` o `matched` (si no, `422`) y la pasa a `matched` cuando hay
+  al menos una coincidencia. `radiusKm` entre 1 y 100.
+- Un viaje es compatible si está `published` o `in_progress`, es de otra empresa, su ruta pasa a
+  menos de `radiusKm` de la recogida y de la entrega en ese orden, sale a tiempo para la ventana
+  de recogida, el desvío estimado no supera su `maxDetourKm` y los tramos afectados
+  (`fromLegIdx..toLegIdx`) tienen posiciones, kg y m³ libres suficientes.
+- Las coincidencias nuevas se crean `auto`/`suggested`; las existentes no se modifican.
+- `detourM` es una **estimación** (ida y vuelta en línea recta desde la ruta) y `score` va de 100
+  (sin desvío) a 0 (desvío máximo del transportista). Ordenadas por `score`.
+- Cada coincidencia incluye `trip` y `shipment` con los datos operativos de la otra parte (sin
+  contacto).

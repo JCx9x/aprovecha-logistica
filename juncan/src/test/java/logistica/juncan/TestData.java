@@ -51,4 +51,32 @@ final class TestData {
                  "targetPriceCents":18000,"notes":"Muelle 3"}
                 """;
     }
+
+    /** Alta (y publicación opcional) de un viaje; devuelve su id. */
+    static String trip(MockMvc mvc, String orgId, String json, boolean publish) throws Exception {
+        String body = mvc.perform(post("/api/organizations/{orgId}/trips", orgId).with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+        if (publish) {
+            mvc.perform(post("/api/organizations/{orgId}/trips/{id}/publish", orgId, id).with(jwt()))
+                    .andExpect(status().isOk());
+        }
+        return id;
+    }
+
+    /** Alta (y publicación opcional) de una mercancía; devuelve su id. */
+    static String shipment(MockMvc mvc, String orgId, String json, boolean publish) throws Exception {
+        String body = mvc.perform(post("/api/organizations/{orgId}/shipments", orgId).with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+        if (publish) {
+            mvc.perform(post("/api/organizations/{orgId}/shipments/{id}/publish", orgId, id).with(jwt()))
+                    .andExpect(status().isOk());
+        }
+        return id;
+    }
 }

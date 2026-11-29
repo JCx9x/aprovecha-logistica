@@ -1,5 +1,6 @@
 package logistica.juncan.trips;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,9 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     @EntityGraph(attributePaths = "stops")
     List<Trip> findByOrgIdAndStatusOrderByDepartureAtDesc(UUID orgId, TripStatus status);
+
+    @EntityGraph(attributePaths = "stops")
+    List<Trip> findByIdIn(Collection<UUID> ids);
 
     @EntityGraph(attributePaths = {"stops", "loads"})
     Optional<Trip> findByIdAndOrgId(UUID id, UUID orgId);

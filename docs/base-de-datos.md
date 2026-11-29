@@ -40,8 +40,10 @@ plural y `snake_case`.
 - **Tramos (`trip_legs`)**: los regenera `TripCapacityService` en Java (no hay trigger, aunque
   el comentario de `V1` lo diga) en la misma transacción que cambia paradas o cargas.
 - **Matching**: `candidate_trips(shipment, radio_m)` hace el prefiltro espacial (la ruta pasa
-  cerca de recogida y entrega, en el orden correcto y en fecha). Después, el servicio Java
-  comprueba la capacidad en los tramos afectados y pide el desvío real a Amazon Location.
+  cerca de recogida y entrega, en el orden correcto y en fecha). La consulta nativa
+  `MatchRepository.findCandidates` añade los tramos afectados (comparando `ST_LineLocatePoint` de
+  paradas, recogida y entrega), el desvío estimado y la capacidad mínima libre en esos tramos.
+  Falta pedir el desvío real a Amazon Location para los mejores candidatos.
 - **Reserva**: en el MVP, 1 envío = 1 reserva (`bookings.shipment_id` único).
 - **GPS**: `location_pings` está particionada por mes; solo se registra dentro de una
   `tracking_session` con consentimiento y fecha de purga.

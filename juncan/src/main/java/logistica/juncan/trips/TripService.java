@@ -2,6 +2,7 @@ package logistica.juncan.trips;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.fleet.Vehicle;
@@ -50,6 +51,11 @@ public class TripService {
         return status == null
                 ? trips.findByOrgIdOrderByDepartureAtDesc(orgId)
                 : trips.findByOrgIdAndStatusOrderByDepartureAtDesc(orgId, status);
+    }
+
+    /** Viajes con sus paradas, para mostrarlos desde otros módulos (p. ej. en una coincidencia). */
+    public List<Trip> findByIds(Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : trips.findByIdIn(ids);
     }
 
     public TripDetails get(UUID orgId, UUID tripId) {

@@ -21,8 +21,11 @@ docker compose up --build
 - API: http://localhost:8080 (salud en http://localhost:8080/actuator/health)
 - PostgreSQL + PostGIS: `localhost:5432`, base `logistica`, usuario y contraseña `logistica`
 
-El backend arranca con el perfil `local` (API abierta, sin Cognito) y Flyway aplica las
-migraciones de `juncan/src/main/resources/db/migration` al arrancar.
+El backend arranca con el perfil `local` (API abierta, sin login) y Flyway aplica las
+migraciones de `juncan/src/main/resources/db/migration` al arrancar. Para probar el login sin
+AWS, con Keycloak y usuarios de prueba:
+`docker compose -f docker-compose.yml -f docker-compose.auth.yml up --build` (ver
+[docs/autenticacion.md](docs/autenticacion.md#login-en-desarrollo-con-keycloak)).
 
 Comandos útiles:
 

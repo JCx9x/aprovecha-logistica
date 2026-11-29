@@ -58,15 +58,16 @@ compilando si los cambias.
 
 ## Inicio de sesión
 
-Con `VITE_COGNITO_DOMAIN` y `VITE_COGNITO_CLIENT_ID` definidas, la web exige sesión de Cognito:
-`auth/cognito.ts` (login con PKCE, tokens y renovación), `views/LoginView.vue` (`/entrar`),
+Con `VITE_AUTH_URL` y `VITE_AUTH_CLIENT_ID` definidas, la web exige sesión de Cognito o, en
+desarrollo, de Keycloak (`VITE_AUTH_PROVIDER=keycloak`): `auth/oidc.ts` (login con PKCE, tokens
+y renovación), `views/LoginView.vue` (`/entrar`),
 `views/AuthCallbackView.vue` (`/auth/callback`) y el guardia del router. Las rutas con
 `meta.public` no piden sesión ni muestran la navegación. Sin esas variables todo sigue abierto.
 Detalle en [autenticacion.md](autenticacion.md#configurar-la-web).
 
 ## Empresa activa
 
-La web lista las empresas del usuario (`GET /api/organizations`; con Cognito, solo aquellas de
+La web lista las empresas del usuario (`GET /api/organizations`; con login, solo aquellas de
 las que es miembro), usa la elegida en la cabecera o en «Empresas y vehículos» y la recuerda en
 `localStorage` (`juncan.orgId`). Según su tipo, Inicio
 muestra el lado transportista (coincidencias de sus viajes abiertos) o el cargador (camiones para

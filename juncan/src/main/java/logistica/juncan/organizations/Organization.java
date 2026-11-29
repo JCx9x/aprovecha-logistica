@@ -68,4 +68,9 @@ public class Organization {
     public String getTransportLicence() { return transportLicence; }
     public VerificationStatus getVerification() { return verification; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+
+    /** Actualiza el estado agregado a partir de la revisión de sus documentos. */
+    public void updateVerification(VerificationStatus verification) {
+        this.verification = verification;
+    }
 }

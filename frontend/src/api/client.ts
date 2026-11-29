@@ -1,5 +1,5 @@
 /** Cliente HTTP mínimo para la API. Los errores llegan como RFC 9457 (problem+json). */
-import { authEnabled, clearSession, getIdToken, startLogin } from '../auth/cognito'
+import { authEnabled, clearSession, getIdToken, startLogin } from '../auth/oidc'
 
 export class ApiError extends Error {
   constructor(
@@ -13,18 +13,23 @@ export class ApiError extends Error {
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
 /**
- * Con Cognito activo (ver auth/cognito.ts) cada petición lleva el token de ID; si la API
+ * Con el login activo (ver auth/oidc.ts) cada petición lleva el token de ID; si la API
  * responde 401, la sesión ha caducado: se borra y se vuelve al login.
  */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = authEnabled ? await getIdToken() : null
+  const headers: Record<string, string> =
+    init.headers instanceof Headers
+      ? Object.fromEntries(init.headers.entries())
+      : Array.isArray(init.headers)
+        ? Object.fromEntries(init.headers)
+        : { ...init.headers }
+  const hasContentType = Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')
+  if (!(init.body instanceof FormData) && !hasContentType) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
   const response = await fetch(BASE_URL + path, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
+    headers,
   })
   if (response.status === 401 && authEnabled) {
     clearSession()

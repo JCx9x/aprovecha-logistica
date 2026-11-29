@@ -19,7 +19,7 @@ Referencia rápida de los endpoints implementados. Convenciones (rutas, errores,
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
-| `GET` | `/api/me` | Usuario del token (`id`, `email`, `fullName`, `locale`) y `memberships`: `orgId`, `legalName`, `kind`, `verification` y `role` (`owner`, `dispatcher`, `driver`, `shipper_user`) |
+| `GET` | `/api/me` | Usuario del token (`id`, `email`, `fullName`, `locale`, `operator`) y `memberships`: `orgId`, `legalName`, `kind`, `verification` y `role` (`owner`, `dispatcher`, `driver`, `shipper_user`) |
 | `GET` | `/api/me/trips` | «Mi viaje»: viajes `published` o `in_progress` asignados al usuario como conductor, con el mismo formato que el detalle de viaje |
 
 El usuario se da de alta en `users` en su primera petición (ver
@@ -35,6 +35,21 @@ El usuario se da de alta en `users` en su primera petición (ver
 | `GET` | `/api/organizations/{orgId}/members` | Miembros: `userId`, `fullName`, `email`, `role` |
 | `GET` | `/api/organizations/{orgId}/vehicles` | Vehículos de la empresa |
 | `POST` | `/api/organizations/{orgId}/vehicles` | Alta de vehículo (valores por defecto de lona 13,60 m) |
+
+## Verificación de empresas transportistas
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/organizations/{orgId}/verification-documents` | Lista los documentos aportados y su estado |
+| `POST` | `/api/organizations/{orgId}/verification-documents` | Sube un documento multipart (`file`, `docType`, `expiresOn` opcional) |
+| `GET` | `/api/operator/verification-documents[?status=pending]` | El operador lista documentos para revisar |
+| `POST` | `/api/operator/verification-documents/{documentId}/approve` | Aprueba un documento pendiente |
+| `POST` | `/api/operator/verification-documents/{documentId}/reject` | Rechaza un documento con `{"reason":"…"}` |
+
+`docType` admite `tax_id` (CIF/NIF), `transport_licence` (tarjeta de transporte) y
+`goods_insurance` (seguro de mercancías). Una empresa transportista pasa a `verified` cuando sus
+tres documentos más recientes están aprobados. Los endpoints anidados respetan la pertenencia a
+la empresa; los endpoints bajo `/api/operator` requieren el grupo de Cognito `operators`.
 
 ## Viajes (E3-2, E6-2)
 

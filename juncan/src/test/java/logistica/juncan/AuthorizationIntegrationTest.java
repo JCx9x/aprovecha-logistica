@@ -85,6 +85,16 @@ class AuthorizationIntegrationTest {
     }
 
     @Test
+    void operadorConGruposDeKeycloak() throws Exception {
+        JwtRequestPostProcessor operator = jwt().jwt(j -> j.subject("kc-op-" + UUID.randomUUID())
+                .claim("groups", List.of("operators")));
+        mvc.perform(get("/api/organizations/{id}/trips", orgId).with(operator)).andExpect(status().isOk());
+        JwtRequestPostProcessor other = jwt().jwt(j -> j.subject("kc-" + UUID.randomUUID())
+                .claim("groups", List.of("otros")));
+        mvc.perform(get("/api/organizations/{id}/trips", orgId).with(other)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void elTokenActualizaEmailYNombre() throws Exception {
         String sub = "sin-email-" + UUID.randomUUID();
         mvc.perform(get("/api/me").with(jwt().jwt(j -> j.subject(sub))))

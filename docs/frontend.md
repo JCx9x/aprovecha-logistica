@@ -24,7 +24,6 @@ frontend/src/
   `API_PROXY_TARGET` en Docker Compose). En producción la base de la API se configura con
   `VITE_API_BASE_URL`.
 - Comandos: `npm run dev`, `npm run build`, `npx vitest run`, `npm run lint`, `npm run format`.
-- Formato con Prettier (`npm run format`) y lint con `npm run lint`.
 
 ## Diseño
 

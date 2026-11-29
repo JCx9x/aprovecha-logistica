@@ -28,6 +28,7 @@ Contexto de producto en [docs/producto/](docs/producto/).
   - [docs/backend.md](docs/backend.md): estructura y convenciones Java/Spring.
   - [docs/base-de-datos.md](docs/base-de-datos.md): migraciones, unidades y PostGIS.
   - [docs/frontend.md](docs/frontend.md): estructura, paleta y convenciones Vue.
+  - [docs/diseno/](docs/diseno/README.md): maquetas de Stitch de las pantallas y su vista Vue.
   - [docs/flujo-de-trabajo.md](docs/flujo-de-trabajo.md): ramas, commits, PR y checklist.
   - [docs/producto/](docs/producto/): modelo de datos, backlog, decisiones abiertas y viabilidad.
 

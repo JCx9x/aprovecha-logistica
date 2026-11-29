@@ -1,29 +1,38 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-/** Barra de capacidad de un tramo: verde = libre, gris = ocupado. */
-const props = defineProps<{ label: string; free: number; total: number }>()
+/** Barra de capacidad de un tramo: gris = ocupado, verde = libre (siempre a la derecha). */
+const props = defineProps<{ label: string; free: number; total: number; unit?: string }>()
 
-const freePct = computed(() =>
-  props.total > 0 ? Math.max(0, Math.min(100, (props.free / props.total) * 100)) : 0,
-)
+const clampedFree = computed(() => Math.max(0, Math.min(props.total, props.free)))
+const occupied = computed(() => props.total - clampedFree.value)
+const freePct = computed(() => (props.total > 0 ? (clampedFree.value / props.total) * 100 : 0))
 </script>
 
 <template>
   <div class="capacity">
     <div class="capacity-head">
-      <span>{{ label }}</span>
-      <strong>{{ free }} / {{ total }} libres</strong>
+      <span class="capacity-label">{{ label }}</span>
+      <strong class="free-text">{{ clampedFree }} / {{ total }} libres</strong>
     </div>
     <div
       class="capacity-bar"
       role="meter"
-      :aria-valuenow="free"
+      :aria-valuenow="clampedFree"
       aria-valuemin="0"
       :aria-valuemax="total"
-      :aria-label="`${label}: ${free} de ${total} posiciones libres`"
+      :aria-label="`${label}: ${clampedFree} de ${total} ${unit ?? 'posiciones'} libres`"
     >
-      <div class="capacity-free" :style="{ width: `${freePct}%` }" />
+      <div v-if="occupied > 0" class="capacity-occupied" :style="{ width: `${100 - freePct}%` }">
+        <span v-if="100 - freePct >= 18">{{ occupied }} ocup.</span>
+      </div>
+      <div v-if="clampedFree > 0" class="capacity-free" :style="{ width: `${freePct}%` }">
+        <span v-if="freePct >= 18">{{ clampedFree }} libres</span>
+      </div>
+    </div>
+    <div class="capacity-foot muted small">
+      <span>{{ occupied }} {{ unit ?? 'palés' }} en curso</span>
+      <span>{{ clampedFree }} posiciones disponibles</span>
     </div>
   </div>
 </template>
@@ -32,17 +41,41 @@ const freePct = computed(() =>
 .capacity-head {
   display: flex;
   justify-content: space-between;
-  font-size: 0.9rem;
+  gap: 8px;
+  font-size: 13px;
   margin-bottom: 4px;
 }
+.capacity-label {
+  font-weight: 600;
+  color: var(--color-primary);
+}
 .capacity-bar {
-  height: 10px;
-  border-radius: 5px;
-  background: var(--color-occupied);
+  display: flex;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--color-surface-alt);
   overflow: hidden;
 }
+.capacity-occupied,
 .capacity-free {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 100%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.capacity-occupied {
+  background: var(--color-occupied);
+}
+.capacity-free {
   background: var(--color-free);
+}
+.capacity-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
 }
 </style>

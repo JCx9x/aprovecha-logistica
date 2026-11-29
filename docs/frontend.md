@@ -6,10 +6,12 @@
 frontend/src/
 ├── api/          # cliente HTTP y funciones por recurso (tipos TS que reflejan los DTO)
 ├── assets/       # main.css con la paleta y estilos base
-├── components/   # componentes reutilizables (+ __tests__/ con Vitest)
+├── components/   # componentes reutilizables (+ __tests__/ con Vitest); iconos en AppIcon.vue
+├── demo/         # datos de ejemplo de las pantallas hasta que exista la API (se irá vaciando)
 ├── router/       # rutas (vistas cargadas de forma diferida salvo la de inicio)
 ├── stores/       # Pinia (estado compartido entre vistas)
-└── views/        # una vista por pantalla
+├── utils/        # formateo de importes (céntimos), pesos, distancias y duraciones
+└── views/        # una vista por pantalla (+ __tests__/ que montan cada una)
 ```
 
 ## Convenciones
@@ -27,8 +29,11 @@ frontend/src/
 
 ## Diseño
 
-Paleta, estilo y pantallas en [producto/diseno-ui.md](producto/diseno-ui.md). La paleta se
-define como variables CSS en `src/assets/main.css`; usa siempre las variables, no los valores
-hexadecimales sueltos.
+Paleta, estilo y pantallas en [producto/diseno-ui.md](producto/diseno-ui.md); maquetas de Stitch
+y correspondencia pantalla → vista en [diseno/](diseno/README.md). La paleta se define como
+variables CSS en `src/assets/main.css`, junto con las clases base (`.card`, `.panel`, `.btn`,
+`.btn-primary`, `.btn-secondary`, `.badge`, `.segmented`, `.field`, `.table`…); usa siempre las
+variables y clases, no valores hexadecimales sueltos. Importes con `formatEuros(céntimos)` de
+`src/utils/format.ts`. Una sola `.btn-primary` (naranja) por pantalla: un test lo comprueba.
 
 Debe funcionar en móvil: el conductor usa la web desde el teléfono hasta tener la app.

@@ -59,6 +59,18 @@ public class ShipmentService {
         }
     }
 
+    /**
+     * Se aceptó una oferta y nace la reserva: {@code open/matched → booked}. Devuelve la mercancía
+     * para que la reserva copie recogida, entrega y totales.
+     */
+    @Transactional
+    public Shipment markBooked(UUID shipmentId) {
+        Shipment shipment = shipments.findById(shipmentId)
+                .orElseThrow(() -> new NotFoundException("Mercancía", shipmentId));
+        shipment.changeStatus(ShipmentStatus.BOOKED);
+        return shipment;
+    }
+
     @Transactional
     public Shipment create(UUID orgId, CreateShipmentRequest request) {
         if (organizations.get(orgId).getKind() == OrgKind.CARRIER) {

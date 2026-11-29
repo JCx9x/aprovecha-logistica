@@ -15,7 +15,8 @@ juncan/src/main/java/logistica/juncan/
 ├── fleet/           # módulo: vehículos (úsalo como ejemplo)
 ├── trips/           # módulo: viajes, paradas, cargas a bordo y tramos (TripCapacityService)
 ├── shipments/       # módulo: mercancías y sus líneas (ShipmentTotals)
-├── matching/        # módulo: coincidencias viaje × mercancía (MatchingService)
+├── matching/        # módulo: coincidencias viaje × mercancía (MatchingService) y ofertas
+├── bookings/        # módulo: reservas (BookingService.confirm al aceptar una oferta)
 └── <modulo>/        # un paquete por dominio: bookings, payments, ...
 juncan/src/main/resources/
 ├── application.properties
@@ -89,7 +90,9 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
   programada.
 - **Capacidad y reservas**: la capacidad por tramo se regenera en la misma transacción que
   cambia paradas o cargas, y la confirmación de reserva bloquea el viaje
-  (`SELECT … FOR UPDATE`). Detalle en [producto/modelo-de-datos.md](producto/modelo-de-datos.md).
+  (`TripService.addBookingLoad`: `refresh` con `PESSIMISTIC_WRITE`, que relee paradas y cargas).
+  Las consultas de viajes solo traen `stops` en el join: traer también `loads` duplica las
+  paradas; las cargas se inicializan aparte en el servicio. Detalle en [producto/modelo-de-datos.md](producto/modelo-de-datos.md).
 
 ## Tests
 

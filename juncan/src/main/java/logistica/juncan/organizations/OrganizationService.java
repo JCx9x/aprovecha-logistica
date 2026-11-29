@@ -4,6 +4,7 @@ import logistica.juncan.organizations.OrganizationDtos.CreateOrganizationRequest
 import logistica.juncan.shared.NotFoundException;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,6 +89,11 @@ public class OrganizationService {
                 .map(m -> new MemberView(users.findById(m.getUserId()).orElseThrow(), m.getRole()))
                 .sorted((a, b) -> a.user().getFullName().compareToIgnoreCase(b.user().getFullName()))
                 .toList();
+    }
+
+    /** Usuario por id, para mostrar su nombre desde otros módulos (p. ej. el conductor de una reserva). */
+    public Optional<User> findUser(UUID userId) {
+        return users.findById(userId);
     }
 
     public boolean isMember(UUID orgId, UUID userId) {

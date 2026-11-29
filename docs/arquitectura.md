@@ -100,6 +100,7 @@ desarrollo local. Si añades una variable, documéntala aquí.
 | `APP_SECURITY_ENABLED` | `false` solo en local |
 | `APP_CORS_ORIGINS` | Orígenes permitidos, separados por comas |
 | `API_PROXY_TARGET` | (frontend, compose) destino del proxy de Vite, p. ej. `http://backend:8080` |
+| `VITE_COGNITO_DOMAIN` / `VITE_COGNITO_CLIENT_ID` | (frontend, al compilar) login con Cognito; sin ellas la web no pide login (ver [autenticacion.md](autenticacion.md#configurar-la-web)) |
 | `VITE_API_BASE_URL` | (frontend y app móvil, al compilar) base absoluta de la API; en la app nativa, obligatoria y HTTPS |
 | `VITE_PUSH_ENABLED` | (app móvil, al compilar) `true` cuando Firebase y APNs están configurados |
 | `CAP_SERVER_URL` | (app móvil, solo desarrollo) URL del Vite del portátil para recarga en caliente en el móvil |

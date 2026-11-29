@@ -56,11 +56,19 @@ con el alias `@web` (estilos, componentes, `api/`, `stores/session.ts`, `composa
 use la app, importa con rutas relativas y no con `@/`, y comprueba que `mobile/` sigue
 compilando si los cambias.
 
+## Inicio de sesión
+
+Con `VITE_COGNITO_DOMAIN` y `VITE_COGNITO_CLIENT_ID` definidas, la web exige sesión de Cognito:
+`auth/cognito.ts` (login con PKCE, tokens y renovación), `views/LoginView.vue` (`/entrar`),
+`views/AuthCallbackView.vue` (`/auth/callback`) y el guardia del router. Las rutas con
+`meta.public` no piden sesión ni muestran la navegación. Sin esas variables todo sigue abierto.
+Detalle en [autenticacion.md](autenticacion.md#configurar-la-web).
+
 ## Empresa activa
 
-Hasta tener Cognito y membresías (INF-3, E2-1) la API no sabe a qué empresa pertenece el
-usuario. La web lista las empresas (`GET /api/organizations`), usa la elegida en la cabecera o en
-«Empresas y vehículos» y la recuerda en `localStorage` (`juncan.orgId`). Según su tipo, Inicio
+La web lista las empresas del usuario (`GET /api/organizations`; con Cognito, solo aquellas de
+las que es miembro), usa la elegida en la cabecera o en «Empresas y vehículos» y la recuerda en
+`localStorage` (`juncan.orgId`). Según su tipo, Inicio
 muestra el lado transportista (coincidencias de sus viajes abiertos) o el cargador (camiones para
 sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único sitio que cambia.
 

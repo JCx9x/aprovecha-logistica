@@ -103,6 +103,46 @@ COGNITO_CLIENT_ID=<client-id> ./mvnw spring-boot:run
 Con `docker compose`, cambia en el servicio `backend` `SPRING_PROFILES_ACTIVE` (quita `local`) y
 añade esas variables.
 
+## Configurar la web
+
+La web hace el login con el flujo *authorization code* + PKCE contra el dominio de Cognito, sin
+librerías (`frontend/src/auth/cognito.ts`):
+
+- `/entrar`: botones «Iniciar sesión» y «Crear cuenta», que llevan a las páginas de Cognito
+  (`/oauth2/authorize` y `/signup`). El registro pide email, nombre y contraseña y envía un código
+  de verificación por email.
+- `/auth/callback`: canjea el código por los tokens (`/oauth2/token`), los guarda en
+  `localStorage` (`juncan.auth`) y vuelve a la pantalla que se pidió.
+- `api/client.ts` añade `Authorization: Bearer <token de ID>` y lo renueva con el *refresh token*
+  antes de que caduque. Si la API responde `401`, borra la sesión y vuelve al login.
+- El router manda a `/entrar` cualquier pantalla sin sesión. «Cerrar sesión», en la cabecera,
+  cierra también la sesión de Cognito (`/logout`).
+- Tras entrar, el usuario sin empresa ve «Da de alta tu empresa»; al crearla queda como `owner`.
+
+Variables, al compilar (Vite las lee del entorno o de un `.env.local`/`.env.production.local`, que
+no se suben al repositorio):
+
+| Variable | Valor |
+| --- | --- |
+| `VITE_COGNITO_DOMAIN` | `https://juncan-pruebas.auth.<región>.amazoncognito.com` (dominio del paso 2) |
+| `VITE_COGNITO_CLIENT_ID` | id del cliente `juncan-web` |
+| `VITE_COGNITO_REDIRECT_URI` | opcional; por defecto `<origen>/auth/callback` (tiene que estar en las *callback URLs* del cliente) |
+
+Sin `VITE_COGNITO_DOMAIN` ni `VITE_COGNITO_CLIENT_ID`, la web no pide login y funciona contra el
+backend con el perfil `local`, como en `docker compose`. Para probar el login en local:
+
+```bash
+cd frontend
+VITE_COGNITO_DOMAIN=https://juncan-pruebas.auth.eu-west-3.amazoncognito.com \
+VITE_COGNITO_CLIENT_ID=<client-id> npm run dev
+```
+
+con el backend arrancado con `COGNITO_ISSUER_URI` y `COGNITO_CLIENT_ID` (sección anterior).
+
+La app del conductor (`mobile/`) todavía no tiene login: en la app nativa hace falta abrir
+Cognito en el navegador del sistema y volver con un enlace profundo (`juncan://auth/callback`).
+Queda pendiente.
+
 ## Probar con curl
 
 Crea un usuario de prueba (o regístrate desde la web) y pide un token. El flujo `USER_SRP_AUTH`

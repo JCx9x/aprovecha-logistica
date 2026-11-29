@@ -22,6 +22,16 @@ public class MatchController {
         this.service = service;
     }
 
+    @GetMapping("/matches")
+    public List<MatchResponse> list(@PathVariable UUID orgId, @RequestParam(required = false) MatchStatus status) {
+        return service.findByOrganization(orgId, status).stream().map(MatchResponse::from).toList();
+    }
+
+    @GetMapping("/matches/{matchId}")
+    public MatchResponse get(@PathVariable UUID orgId, @PathVariable UUID matchId) {
+        return MatchResponse.from(service.get(orgId, matchId));
+    }
+
     /** Busca viajes compatibles con la mercancía y devuelve todas sus coincidencias. */
     @PostMapping("/shipments/{shipmentId}/matches/search")
     public List<MatchResponse> search(@PathVariable UUID orgId, @PathVariable UUID shipmentId,

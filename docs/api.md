@@ -13,13 +13,24 @@ Referencia rápida de los endpoints implementados. Convenciones (rutas, errores,
   otra empresa, `409` duplicado o referencia inválida, `422` regla de negocio incumplida (el
   motivo va en `detail`).
 
+## Usuario actual
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/me` | Usuario del token (`id`, `email`, `fullName`, `locale`) y `memberships`: `orgId`, `legalName`, `kind`, `verification` y `role` (`owner`, `dispatcher`, `driver`, `shipper_user`) |
+| `GET` | `/api/me/trips` | «Mi viaje»: viajes `published` o `in_progress` asignados al usuario como conductor, con el mismo formato que el detalle de viaje |
+
+El usuario se da de alta en `users` en su primera petición (ver
+[arquitectura.md](arquitectura.md#seguridad)).
+
 ## Empresas y vehículos
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
 | `GET` | `/api/organizations` | Lista empresas |
-| `POST` | `/api/organizations` | Alta de empresa |
+| `POST` | `/api/organizations` | Alta de empresa; quien la crea queda como `owner` |
 | `GET` | `/api/organizations/{orgId}` | Detalle |
+| `GET` | `/api/organizations/{orgId}/members` | Miembros: `userId`, `fullName`, `email`, `role` |
 | `GET` | `/api/organizations/{orgId}/vehicles` | Vehículos de la empresa |
 | `POST` | `/api/organizations/{orgId}/vehicles` | Alta de vehículo (valores por defecto de lona 13,60 m) |
 
@@ -30,6 +41,9 @@ Referencia rápida de los endpoints implementados. Convenciones (rutas, errores,
 | `GET` | `/api/organizations/{orgId}/trips[?status=]` | Resumen de los viajes de la empresa |
 | `POST` | `/api/organizations/{orgId}/trips` | Alta de viaje en `draft` con paradas y cargas propias |
 | `GET` | `/api/organizations/{orgId}/trips/{tripId}` | Detalle con paradas, cargas y tramos |
+| `PUT` | `/api/organizations/{orgId}/trips/{tripId}/driver` | Asigna conductor `{"driverId": "…"}` o lo quita con `null`; tiene que ser miembro de la empresa (`422`) |
+| `POST` | `/api/organizations/{orgId}/trips/{tripId}/stops/{stopId}/arrive` | Marca `arrivedAt` de la parada (viaje `in_progress`) |
+| `POST` | `/api/organizations/{orgId}/trips/{tripId}/stops/{stopId}/depart` | Marca `departedAt` (exige la llegada) |
 | `POST` | `/api/organizations/{orgId}/trips/{tripId}/publish` | `draft → published` |
 | `POST` | `/api/organizations/{orgId}/trips/{tripId}/start` | `published → in_progress` |
 | `POST` | `/api/organizations/{orgId}/trips/{tripId}/complete` | `in_progress → completed` |
@@ -42,6 +56,7 @@ Alta de viaje:
   "vehicleId": "…",
   "departureAt": "2026-12-10T06:00:00Z",
   "departureFlexMin": 30, "maxDetourKm": 40, "maxDetourMin": 45, "priceFloorCents": 15000,
+  "driverId": "…",
   "stops": [
     {"location": {"lat": 38.9943, "lon": -1.8585}, "address": "Albacete"},
     {"location": {"lat": 37.8882, "lon": -4.7794}, "address": "Córdoba"},
@@ -60,6 +75,9 @@ Alta de viaje:
 - `ownLoads` referencia paradas por su posición en `stops` (0 = origen). Opcional.
 - La respuesta incluye `legs`: capacidad libre de cada tramo (`freePositions`, `freeWeightKg`,
   `freeVolumeM3`). Si una carga no cabe en algún tramo, `422`.
+- `driverId` es opcional y tiene que ser miembro de la empresa.
+- Llegada y salida de paradas: con la hora del servidor, una sola vez cada una y en orden
+  (llegada antes que salida); si no, `422`. Parada de otro viaje, `404`.
 - `routeLengthM` sale de la ruta provisional (ver [base-de-datos.md](base-de-datos.md#rutas)).
 
 ## Mercancías (E4-1, E4-2)
@@ -105,6 +123,8 @@ Alta de mercancía:
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
 | `POST` | `/api/organizations/{orgId}/shipments/{shipmentId}/matches/search[?radiusKm=30]` | Busca viajes compatibles, guarda las coincidencias nuevas y devuelve todas las de la mercancía |
+| `GET` | `/api/organizations/{orgId}/matches[?status=]` | Coincidencias de todos los viajes y mercancías de la empresa, de la más reciente a la más antigua |
+| `GET` | `/api/organizations/{orgId}/matches/{matchId}` | Detalle de una coincidencia (solo para las dos partes; si no, `404`) |
 | `GET` | `/api/organizations/{orgId}/shipments/{shipmentId}/matches` | Coincidencias de una mercancía (lado cargador) |
 | `GET` | `/api/organizations/{orgId}/trips/{tripId}/matches` | Coincidencias de un viaje (lado transportista) |
 
@@ -118,7 +138,7 @@ Alta de mercancía:
 - `detourM` es una **estimación** (ida y vuelta en línea recta desde la ruta) y `score` va de 100
   (sin desvío) a 0 (desvío máximo del transportista). Ordenadas por `score`.
 - Cada coincidencia incluye `trip` y `shipment` con los datos operativos de la otra parte (sin
-  contacto).
+  contacto). `shipment` lleva también `pickupLocation` y `dropoffLocation` (`{"lat", "lon"}`).
 
 ## Ofertas y negociación (E8-2)
 

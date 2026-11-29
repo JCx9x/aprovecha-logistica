@@ -22,6 +22,9 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     List<Trip> findByIdIn(Collection<UUID> ids);
 
     @EntityGraph(attributePaths = {"stops", "loads"})
+    List<Trip> findByDriverIdAndStatusInOrderByDepartureAt(UUID driverId, Collection<TripStatus> statuses);
+
+    @EntityGraph(attributePaths = {"stops", "loads"})
     Optional<Trip> findByIdAndOrgId(UUID id, UUID orgId);
 
     /** Longitud geodésica de la ruta en metros, calculada por PostGIS. */

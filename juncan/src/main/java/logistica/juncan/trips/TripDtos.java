@@ -31,8 +31,13 @@ public final class TripDtos {
             @Positive Integer maxDetourKm,
             @Positive Integer maxDetourMin,
             @Positive Integer priceFloorCents,
+            UUID driverId,
             @NotNull @Size(min = 2, max = 25) List<@NotNull @Valid StopRequest> stops,
             List<@NotNull @Valid OwnLoadRequest> ownLoads) {
+    }
+
+    /** Asignar conductor (miembro de la empresa) o quitarlo con {@code null}. */
+    public record AssignDriverRequest(UUID driverId) {
     }
 
     public record StopRequest(

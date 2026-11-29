@@ -19,6 +19,17 @@ public interface MatchRepository extends JpaRepository<Match, UUID> {
 
     Optional<Match> findByTripIdAndShipmentId(UUID tripId, UUID shipmentId);
 
+    /** Coincidencias en las que la empresa es parte, por su viaje o por su mercancía. */
+    @Query(value = """
+            select m.* from matches m
+            join trips t on t.id = m.trip_id
+            join shipments s on s.id = m.shipment_id
+            where (t.org_id = :orgId or s.org_id = :orgId)
+              and (cast(:status as text) is null or m.status = cast(cast(:status as text) as match_status))
+            order by m.created_at desc
+            """, nativeQuery = true)
+    List<Match> findByParty(@Param("orgId") UUID orgId, @Param("status") String status);
+
     /** Bloquea la coincidencia mientras se negocia, para no tener dos ofertas pendientes a la vez. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Match m where m.id = :id")

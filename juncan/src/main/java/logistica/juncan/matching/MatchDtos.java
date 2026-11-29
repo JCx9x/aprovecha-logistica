@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import logistica.juncan.shared.GeoPoint;
 import logistica.juncan.shipments.Shipment;
 import logistica.juncan.trips.Trip;
 import logistica.juncan.trips.TripStatus;
@@ -58,9 +59,11 @@ public final class MatchDtos {
             UUID id,
             UUID orgId,
             String pickupAddress,
+            GeoPoint pickupLocation,
             OffsetDateTime pickupFrom,
             OffsetDateTime pickupTo,
             String dropoffAddress,
+            GeoPoint dropoffLocation,
             OffsetDateTime dropoffFrom,
             OffsetDateTime dropoffTo,
             int totalPositions,
@@ -69,8 +72,9 @@ public final class MatchDtos {
             Integer targetPriceCents) {
 
         static ShipmentInfo from(Shipment s) {
-            return new ShipmentInfo(s.getId(), s.getOrgId(), s.getPickupAddress(), s.getPickupFrom(),
-                    s.getPickupTo(), s.getDropoffAddress(), s.getDropoffFrom(), s.getDropoffTo(),
+            return new ShipmentInfo(s.getId(), s.getOrgId(), s.getPickupAddress(),
+                    GeoPoint.from(s.getPickupLocation()), s.getPickupFrom(), s.getPickupTo(), s.getDropoffAddress(),
+                    GeoPoint.from(s.getDropoffLocation()), s.getDropoffFrom(), s.getDropoffTo(),
                     s.getTotalPositions(), s.getTotalWeightKg(), s.getTotalVolumeM3(), s.getTargetPriceCents());
         }
     }

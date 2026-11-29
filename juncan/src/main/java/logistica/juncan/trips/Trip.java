@@ -109,6 +109,11 @@ public class Trip {
         return load;
     }
 
+    /** Conductor asignado (miembro de la empresa) o {@code null} para quitarlo. */
+    public void assignDriver(UUID driverId) {
+        this.driverId = driverId;
+    }
+
     public void setRoute(LineString route) {
         this.route = route;
     }

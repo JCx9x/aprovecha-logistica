@@ -3,6 +3,7 @@ package logistica.juncan.trips;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import logistica.juncan.trips.TripDtos.AssignDriverRequest;
 import logistica.juncan.trips.TripDtos.CreateTripRequest;
 import logistica.juncan.trips.TripDtos.TripResponse;
 import logistica.juncan.trips.TripDtos.TripSummaryResponse;
@@ -10,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,6 +43,22 @@ public class TripController {
     @ResponseStatus(HttpStatus.CREATED)
     public TripResponse create(@PathVariable UUID orgId, @Valid @RequestBody CreateTripRequest request) {
         return TripResponse.from(service.create(orgId, request));
+    }
+
+    @PutMapping("/{tripId}/driver")
+    public TripResponse assignDriver(@PathVariable UUID orgId, @PathVariable UUID tripId,
+            @RequestBody AssignDriverRequest request) {
+        return TripResponse.from(service.assignDriver(orgId, tripId, request.driverId()));
+    }
+
+    @PostMapping("/{tripId}/stops/{stopId}/arrive")
+    public TripResponse arrive(@PathVariable UUID orgId, @PathVariable UUID tripId, @PathVariable UUID stopId) {
+        return TripResponse.from(service.markStop(orgId, tripId, stopId, true));
+    }
+
+    @PostMapping("/{tripId}/stops/{stopId}/depart")
+    public TripResponse depart(@PathVariable UUID orgId, @PathVariable UUID tripId, @PathVariable UUID stopId) {
+        return TripResponse.from(service.markStop(orgId, tripId, stopId, false));
     }
 
     @PostMapping("/{tripId}/publish")

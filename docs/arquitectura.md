@@ -81,8 +81,9 @@ mercancías → matching y precio → reserva y pago → seguimiento.
   abierta mientras no exista el user pool. **Nunca** se usa en un entorno desplegado.
 - La autorización por empresa (quién ve qué) se resuelve en los servicios a partir del `sub` del
   JWT → `users.cognito_sub` → `memberships`.
-- Hoy (hasta E2-1) `CurrentUserService` ya da de alta en `users` al usuario del token, pero
-  todavía no se comprueban las membresías: las rutas se filtran solo por el `orgId` de la URL.
+- Hoy (hasta E2-1) `CurrentUserService` ya da de alta en `users` al usuario del token y quien crea
+  una empresa queda como `owner` en `memberships` (`GET /api/me` las devuelve), pero todavía no se
+  comprueban las membresías: las rutas se filtran solo por el `orgId` de la URL.
 
 ## Configuración
 

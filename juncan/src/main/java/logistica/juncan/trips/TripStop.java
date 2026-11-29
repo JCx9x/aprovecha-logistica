@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import logistica.juncan.shared.BusinessRuleException;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.locationtech.jts.geom.Point;
@@ -73,6 +74,25 @@ public class TripStop {
         this.address = address;
         this.windowStart = windowStart;
         this.windowEnd = windowEnd;
+    }
+
+    /** El conductor marca la llegada a la parada. */
+    public void arrive(OffsetDateTime at) {
+        if (arrivedAt != null) {
+            throw new BusinessRuleException("Ya se marcó la llegada a %s".formatted(address));
+        }
+        arrivedAt = at;
+    }
+
+    /** El conductor marca la salida de la parada; exige haber marcado la llegada. */
+    public void depart(OffsetDateTime at) {
+        if (arrivedAt == null) {
+            throw new BusinessRuleException("Marca primero la llegada a %s".formatted(address));
+        }
+        if (departedAt != null) {
+            throw new BusinessRuleException("Ya se marcó la salida de %s".formatted(address));
+        }
+        departedAt = at;
     }
 
     public UUID getId() { return id; }

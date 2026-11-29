@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public final class OrganizationDtos {
@@ -32,6 +33,31 @@ public final class OrganizationDtos {
         static OrganizationResponse from(Organization o) {
             return new OrganizationResponse(o.getId(), o.getKind(), o.getLegalName(), o.getTaxId(),
                     o.getCountryCode(), o.getTransportLicence(), o.getVerification(), o.getCreatedAt());
+        }
+    }
+
+    /** Usuario actual y sus empresas (GET /api/me). */
+    public record MeResponse(UUID id, String email, String fullName, String locale, List<MembershipResponse> memberships) {
+
+        static MeResponse from(User u, List<OrganizationService.MembershipView> memberships) {
+            return new MeResponse(u.getId(), u.getEmail(), u.getFullName(), u.getLocale(),
+                    memberships.stream().map(MembershipResponse::from).toList());
+        }
+    }
+
+    public record MembershipResponse(UUID orgId, String legalName, OrgKind kind, VerificationStatus verification,
+            MemberRole role) {
+
+        static MembershipResponse from(OrganizationService.MembershipView m) {
+            Organization o = m.organization();
+            return new MembershipResponse(o.getId(), o.getLegalName(), o.getKind(), o.getVerification(), m.role());
+        }
+    }
+
+    public record MemberResponse(UUID userId, String fullName, String email, MemberRole role) {
+
+        static MemberResponse from(OrganizationService.MemberView m) {
+            return new MemberResponse(m.user().getId(), m.user().getFullName(), m.user().getEmail(), m.role());
         }
     }
 }

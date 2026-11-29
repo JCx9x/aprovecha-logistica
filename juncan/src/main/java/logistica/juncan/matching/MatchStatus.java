@@ -23,4 +23,11 @@ public enum MatchStatus {
     public String value() {
         return value;
     }
+
+    public static MatchStatus fromValue(String value) {
+        for (MatchStatus s : values()) {
+            if (s.value.equals(value)) return s;
+        }
+        throw new IllegalArgumentException("Estado de coincidencia desconocido: " + value);
+    }
 }

@@ -81,6 +81,31 @@ class MatchingApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.trip.id == '" + tripId + "')]").exists());
 
+        String matchId = (String) match.get("id");
+        assertThat(JsonPath.<Double>read(match, "$.shipment.pickupLocation.lat")).isEqualTo(37.8882);
+        assertThat(JsonPath.<Double>read(match, "$.shipment.dropoffLocation.lon")).isEqualTo(-5.9845);
+
+        // Detalle y listado de la empresa, para cada parte; un tercero no la ve
+        mvc.perform(get("/api/organizations/{orgId}/matches/{id}", carrier, matchId).with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trip.id").value(tripId));
+        mvc.perform(get("/api/organizations/{orgId}/matches/{id}", shipper, matchId).with(jwt()))
+                .andExpect(status().isOk());
+        String other = TestData.organization(mvc, "carrier");
+        mvc.perform(get("/api/organizations/{orgId}/matches/{id}", other, matchId).with(jwt()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/organizations/{orgId}/matches", carrier).with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(matchId));
+        // El cargador puede tener coincidencias con viajes de otros tests (BD compartida)
+        mvc.perform(get("/api/organizations/{orgId}/matches", shipper).param("status", "suggested").with(jwt()))
+                .andExpect(jsonPath("$[?(@.id == '" + matchId + "')]").exists());
+        mvc.perform(get("/api/organizations/{orgId}/matches", shipper).param("status", "accepted").with(jwt()))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/organizations/{orgId}/matches", other).with(jwt()))
+                .andExpect(jsonPath("$.length()").value(0));
+
         // El transportista la ve desde su viaje, con los datos de la mercancía
         mvc.perform(get("/api/organizations/{orgId}/trips/{id}/matches", carrier, tripId).with(jwt()))
                 .andExpect(status().isOk())

@@ -1,6 +1,7 @@
 package logistica.juncan.organizations;
 
 import logistica.juncan.organizations.OrganizationDtos.CreateOrganizationRequest;
+import logistica.juncan.organizations.OrganizationDtos.MemberResponse;
 import logistica.juncan.organizations.OrganizationDtos.OrganizationResponse;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -32,6 +33,11 @@ public class OrganizationController {
     @GetMapping("/{id}")
     public OrganizationResponse get(@PathVariable UUID id) {
         return OrganizationResponse.from(service.get(id));
+    }
+
+    @GetMapping("/{id}/members")
+    public List<MemberResponse> members(@PathVariable UUID id) {
+        return service.members(id).stream().map(MemberResponse::from).toList();
     }
 
     @PostMapping

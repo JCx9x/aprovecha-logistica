@@ -1,12 +1,15 @@
 package logistica.juncan.trips;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.fleet.Vehicle;
 import logistica.juncan.fleet.VehicleService;
+import logistica.juncan.organizations.CurrentUserService;
 import logistica.juncan.organizations.OrgKind;
 import logistica.juncan.organizations.Organization;
 import logistica.juncan.organizations.OrganizationService;
@@ -35,9 +38,12 @@ public class TripService {
     private final OrganizationService organizations;
     private final VehicleService vehicles;
     private final EntityManager entityManager;
+    private final CurrentUserService currentUser;
 
     public TripService(TripRepository trips, TripLegRepository legs, TripCapacityService capacity,
-            OrganizationService organizations, VehicleService vehicles, EntityManager entityManager) {
+            OrganizationService organizations, VehicleService vehicles, EntityManager entityManager,
+            CurrentUserService currentUser) {
+        this.currentUser = currentUser;
         this.trips = trips;
         this.legs = legs;
         this.capacity = capacity;
@@ -75,6 +81,10 @@ public class TripService {
         }
 
         Trip trip = new Trip(orgId, vehicle.getId(), request.departureAt());
+        if (request.driverId() != null) {
+            requireMember(orgId, request.driverId());
+            trip.assignDriver(request.driverId());
+        }
         trip.setPlanning(request.departureFlexMin(), request.maxDetourKm(), request.maxDetourMin(),
                 request.priceFloorCents());
 
@@ -118,6 +128,50 @@ public class TripService {
         Trip trip = load(orgId, tripId);
         trip.changeStatus(target);
         return new TripDetails(trip, legs.findByTripIdOrderByIdx(tripId));
+    }
+
+    @Transactional
+    public TripDetails assignDriver(UUID orgId, UUID tripId, UUID driverId) {
+        Trip trip = load(orgId, tripId);
+        if (driverId != null) {
+            requireMember(orgId, driverId);
+        }
+        trip.assignDriver(driverId);
+        return new TripDetails(trip, legs.findByTripIdOrderByIdx(tripId));
+    }
+
+    /** Viajes publicados o en curso asignados al usuario actual («Mi viaje»). */
+    @Transactional
+    public List<TripDetails> findForCurrentDriver() {
+        UUID userId = currentUser.currentUserId();
+        return trips.findByDriverIdAndStatusInOrderByDepartureAt(userId,
+                        List.of(TripStatus.PUBLISHED, TripStatus.IN_PROGRESS)).stream()
+                .map(t -> new TripDetails(t, legs.findByTripIdOrderByIdx(t.getId())))
+                .toList();
+    }
+
+    /** Llegada ({@code arrive}) o salida a una parada; el viaje tiene que estar en curso. */
+    @Transactional
+    public TripDetails markStop(UUID orgId, UUID tripId, UUID stopId, boolean arrival) {
+        Trip trip = load(orgId, tripId);
+        if (trip.getStatus() != TripStatus.IN_PROGRESS) {
+            throw new BusinessRuleException("Inicia el viaje antes de marcar paradas");
+        }
+        TripStop stop = trip.getStops().stream().filter(s -> s.getId().equals(stopId)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Parada", stopId));
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        if (arrival) {
+            stop.arrive(now);
+        } else {
+            stop.depart(now);
+        }
+        return new TripDetails(trip, legs.findByTripIdOrderByIdx(tripId));
+    }
+
+    private void requireMember(UUID orgId, UUID userId) {
+        if (!organizations.isMember(orgId, userId)) {
+            throw new BusinessRuleException("El conductor tiene que pertenecer a la empresa");
+        }
     }
 
     private Trip load(UUID orgId, UUID tripId) {

@@ -12,11 +12,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class OrganizationService {
 
+    /** Empresa del usuario con su rol en ella. */
+    public record MembershipView(Organization organization, MemberRole role) {
+    }
+
+    /** Miembro de una empresa. */
+    public record MemberView(User user, MemberRole role) {
+    }
+
     private final OrganizationRepository repository;
+    private final MembershipRepository memberships;
+    private final UserRepository users;
+    private final CurrentUserService currentUser;
     private final EntityManager entityManager;
 
-    public OrganizationService(OrganizationRepository repository, EntityManager entityManager) {
+    public OrganizationService(OrganizationRepository repository, MembershipRepository memberships,
+            UserRepository users, CurrentUserService currentUser, EntityManager entityManager) {
         this.repository = repository;
+        this.memberships = memberships;
+        this.users = users;
+        this.currentUser = currentUser;
         this.entityManager = entityManager;
     }
 
@@ -38,6 +53,35 @@ public class OrganizationService {
                 request.taxId(), request.countryCode(), request.transportLicence()));
         // created_at lo rellena la base de datos
         entityManager.refresh(org);
+        // Quien da de alta la empresa queda como propietario
+        memberships.save(new Membership(currentUser.currentUserId(), org.getId(), MemberRole.OWNER));
         return org;
+    }
+
+    /** Empresas del usuario actual con su rol (GET /api/me). */
+    @Transactional
+    public List<MembershipView> membershipsOfCurrentUser() {
+        UUID userId = currentUser.currentUserId();
+        return memberships.findByUserId(userId).stream()
+                .map(m -> new MembershipView(get(m.getOrgId()), m.getRole()))
+                .sorted((a, b) -> a.organization().getLegalName().compareToIgnoreCase(b.organization().getLegalName()))
+                .toList();
+    }
+
+    @Transactional
+    public User currentUser() {
+        return users.findById(currentUser.currentUserId()).orElseThrow();
+    }
+
+    public List<MemberView> members(UUID orgId) {
+        get(orgId);
+        return memberships.findByOrgId(orgId).stream()
+                .map(m -> new MemberView(users.findById(m.getUserId()).orElseThrow(), m.getRole()))
+                .sorted((a, b) -> a.user().getFullName().compareToIgnoreCase(b.user().getFullName()))
+                .toList();
+    }
+
+    public boolean isMember(UUID orgId, UUID userId) {
+        return memberships.existsByUserIdAndOrgId(userId, orgId);
     }
 }

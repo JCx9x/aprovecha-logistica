@@ -9,7 +9,9 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import logistica.juncan.matching.MatchRepository.Candidate;
+import logistica.juncan.organizations.OrganizationService;
 import logistica.juncan.shared.BusinessRuleException;
+import logistica.juncan.shared.NotFoundException;
 import logistica.juncan.shipments.Shipment;
 import logistica.juncan.shipments.ShipmentService;
 import logistica.juncan.shipments.ShipmentStatus;
@@ -38,9 +40,11 @@ public class MatchingService {
     private final ShipmentService shipments;
     private final TripService trips;
     private final EntityManager entityManager;
+    private final OrganizationService organizations;
 
     public MatchingService(MatchRepository matches, ShipmentService shipments, TripService trips,
-            EntityManager entityManager) {
+            EntityManager entityManager, OrganizationService organizations) {
+        this.organizations = organizations;
         this.matches = matches;
         this.shipments = shipments;
         this.trips = trips;
@@ -82,6 +86,22 @@ public class MatchingService {
     public List<MatchView> findByTrip(UUID orgId, UUID tripId) {
         trips.get(orgId, tripId);
         return views(matches.findByTrip(tripId));
+    }
+
+    /** Coincidencias de todos los viajes y mercancías de la empresa, de la más reciente a la más antigua. */
+    public List<MatchView> findByOrganization(UUID orgId, MatchStatus status) {
+        organizations.get(orgId);
+        return views(matches.findByParty(orgId, status == null ? null : status.value()));
+    }
+
+    /** Detalle de una coincidencia; para quien no es parte, no existe. */
+    public MatchView get(UUID orgId, UUID matchId) {
+        Match match = matches.findById(matchId).orElseThrow(() -> new NotFoundException("Coincidencia", matchId));
+        MatchView view = views(List.of(match)).getFirst();
+        if (!view.trip().getOrgId().equals(orgId) && !view.shipment().getOrgId().equals(orgId)) {
+            throw new NotFoundException("Coincidencia", matchId);
+        }
+        return view;
     }
 
     /** 100 sin desvío, 0 en el desvío máximo que acepta el transportista. */

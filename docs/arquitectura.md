@@ -16,9 +16,10 @@
   públicos y se referencian por id (`UUID`), sin relaciones JPA entre módulos.
 - **Frontend** separado (SPA en `frontend/`) que consume la API REST bajo `/api`.
 - **Backoffice del operador**: segunda app Vue con componentes compartidos (fase 2).
-- **App del conductor** (fase 5): Ionic Vue + Capacitor, porque una web no puede enviar el GPS
-  en segundo plano en iPhone. Hasta entonces el conductor marca "recogido/entregado" desde la
-  web en el móvil.
+- **App del conductor** (`mobile/`): Vue + Capacitor para iOS y Android, porque una web no puede
+  enviar el GPS en segundo plano en iPhone. Reutiliza código de `frontend/src` y consume la misma
+  API. Detalle en [movil.md](movil.md). Mientras no tenga las pantallas de la operación, el
+  conductor marca "recogido/entregado" desde la web en el móvil.
 - **Infraestructura como código**: AWS CDK en Java (pendiente, historias INF-1 a INF-3 del
   [backlog](producto/backlog.md)).
 
@@ -28,7 +29,7 @@
 | --- | --- | --- |
 | Web de cargador y transportista | Vue 3 + Vite + TypeScript, Pinia, Vue Router, MapLibre GL | MapLibre funciona con los mapas de Amazon Location |
 | Backoffice del operador | Segunda app Vue, componentes compartidos | Mismo código y mismo cliente de API |
-| App del conductor | Ionic Vue + Capacitor (iOS y Android) con plugin de GPS en segundo plano | Reutiliza Vue |
+| App del conductor | Vue 3 + Capacitor 8 (iOS y Android), `@capacitor-community/background-geolocation`, cámara y push oficiales | Reutiliza el código y la paleta de la web; sin Ionic para no mezclar dos sistemas de diseño |
 | Backend | Java 25, Spring Boot 4.2, Spring Data JPA (+ Hibernate Spatial cuando haga falta), Flyway | Monolito modular, no microservicios |
 | Base de datos | Amazon RDS for PostgreSQL 16 con PostGIS | PostGIS está soportado en RDS |
 | Autenticación | Amazon Cognito + Spring Security como *resource server* JWT | No guardamos contraseñas; los roles por empresa están en nuestra BD |
@@ -95,3 +96,6 @@ desarrollo local. Si añades una variable, documéntala aquí.
 | `APP_SECURITY_ENABLED` | `false` solo en local |
 | `APP_CORS_ORIGINS` | Orígenes permitidos, separados por comas |
 | `API_PROXY_TARGET` | (frontend, compose) destino del proxy de Vite, p. ej. `http://backend:8080` |
+| `VITE_API_BASE_URL` | (frontend y app móvil, al compilar) base absoluta de la API; en la app nativa, obligatoria y HTTPS |
+| `VITE_PUSH_ENABLED` | (app móvil, al compilar) `true` cuando Firebase y APNs están configurados |
+| `CAP_SERVER_URL` | (app móvil, solo desarrollo) URL del Vite del portátil para recarga en caliente en el móvil |

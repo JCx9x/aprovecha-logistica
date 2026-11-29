@@ -37,3 +37,24 @@ jobs:
       - run: npx oxlint . && npx eslint .
       - run: npm run build
       - run: npx vitest run
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            mobile/package-lock.json
+      # La app importa código de frontend/src, que necesita sus dependencias para compilar.
+      - run: npm ci --prefix ../frontend
+      - run: npm ci
+      - run: npx oxlint . && npx eslint .
+      - run: npm run build
+      - run: npx vitest run

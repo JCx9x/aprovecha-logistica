@@ -119,3 +119,29 @@ Alta de mercancía:
   (sin desvío) a 0 (desvío máximo del transportista). Ordenadas por `score`.
 - Cada coincidencia incluye `trip` y `shipment` con los datos operativos de la otra parte (sin
   contacto).
+
+## Ofertas y negociación (E8-2)
+
+Solo las dos empresas de la coincidencia (la del viaje y la de la mercancía) ven y hacen ofertas;
+para cualquier otra, la coincidencia no existe (`404`).
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/organizations/{orgId}/matches/{matchId}/offers` | Historial de ofertas, de la más antigua a la más reciente |
+| `POST` | `/api/organizations/{orgId}/matches/{matchId}/offers` | Oferta o contraoferta |
+| `POST` | `/api/organizations/{orgId}/matches/{matchId}/offers/{offerId}/accept` | La otra parte acepta: oferta `accepted` y coincidencia `accepted` |
+| `POST` | `/api/organizations/{orgId}/matches/{matchId}/offers/{offerId}/reject` | La otra parte la rechaza |
+| `POST` | `/api/organizations/{orgId}/matches/{matchId}/offers/{offerId}/withdraw` | Quien la hizo la retira |
+
+Oferta: `{"amountCents": 15000, "conditions": "Descarga con transpaleta", "expiresInHours": 48}`
+(`expiresInHours` opcional, de 1 a 168; 48 por defecto).
+
+- Como mucho **una oferta pendiente por coincidencia**. Si la pendiente es de la otra parte, la
+  nueva es una contraoferta y la anterior pasa a `countered`; si es tuya, `422` (retírala antes).
+- Solo se aceptan o rechazan ofertas `pending` de la otra parte. Las caducadas pasan a `expired`
+  al consultar o modificar la negociación.
+- La primera oferta pasa la coincidencia de `suggested` a `negotiating`. Con la coincidencia
+  cerrada (`accepted`, `rejected`, `expired`), el viaje fuera de `published`/`in_progress` o la
+  mercancía fuera de `open`/`matched`, `422`.
+- `madeByMe` indica si la oferta es de la empresa `orgId` de la ruta.
+- Aceptar **no crea todavía la reserva** ni el cobro: llegan con E9 (`confirmBooking`).

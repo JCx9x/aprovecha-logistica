@@ -16,6 +16,11 @@ El diseño del modelo (entidades, estados, capacidad por tramos, matching) está
   (27 tablas, enums, índices GiST y la función `candidate_trips`). El borrador es material de
   referencia: **la fuente de verdad del esquema son las migraciones**.
 
+La migración `V3__metadatos_verificacion_documentos.sql` añade a `verification_documents` el
+nombre original, tipo MIME, tamaño, fecha de alta, fecha de revisión y motivo de rechazo. El
+fichero no se guarda en PostgreSQL: `storage_path` apunta al adaptador de almacenamiento local o,
+en el futuro, a S3.
+
 ## Unidades y tipos
 
 | Magnitud | Tipo | Unidad |

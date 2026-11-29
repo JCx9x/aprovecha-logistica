@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
+import { getCurrentUser } from '@/api/organizations'
 import { useSessionStore } from '@/stores/session'
 import { authEnabled, currentUser, isLoggedIn, logout } from '@/auth/oidc'
 
@@ -11,8 +12,18 @@ const route = useRoute()
 // Login y vuelta del proveedor de identidad: sin navegación ni llamadas a la API.
 const isPublic = computed(() => Boolean(route.meta.public))
 const user = computed(() => (authEnabled && !isPublic.value ? currentUser() : null))
+const isOperator = ref(false)
 onMounted(() => {
   if (!authEnabled || isLoggedIn()) session.ensureLoaded()
+  if (!isPublic.value && (!authEnabled || isLoggedIn())) {
+    void getCurrentUser()
+      .then((me) => {
+        isOperator.value = me.operator
+      })
+      .catch(() => {
+        isOperator.value = false
+      })
+  }
 })
 
 // En móvil la navegación pasa a una barra inferior con icono y etiqueta corta
@@ -37,6 +48,11 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
           <AppIcon class="nav-icon" :name="link.icon" :size="22" />
           <span class="nav-label">{{ link.label }}</span>
           <span class="nav-short">{{ link.short }}</span>
+        </RouterLink>
+        <RouterLink v-if="isOperator" to="/operador/verificacion">
+          <AppIcon class="nav-icon" name="verified" :size="22" />
+          <span class="nav-label">Revisión</span>
+          <span class="nav-short">Revisión</span>
         </RouterLink>
       </nav>
       <div v-if="!isPublic" class="company">

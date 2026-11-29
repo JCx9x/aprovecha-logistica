@@ -21,6 +21,14 @@ export interface CreateOrganization {
   transportLicence?: string
 }
 
+export interface CurrentUser {
+  id: string
+  email: string
+  fullName: string
+  locale: string
+  operator: boolean
+}
+
 export const orgKindLabel: Record<OrgKind, string> = {
   carrier: 'Transportista',
   shipper: 'Cargador',
@@ -31,3 +39,5 @@ export const listOrganizations = () => request<Organization[]>('/api/organizatio
 
 export const createOrganization = (data: CreateOrganization) =>
   request<Organization>('/api/organizations', { method: 'POST', body: JSON.stringify(data) })
+
+export const getCurrentUser = () => request<CurrentUser>('/api/me')

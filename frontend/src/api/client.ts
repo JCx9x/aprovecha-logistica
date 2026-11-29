@@ -18,13 +18,18 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
  */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = authEnabled ? await getIdToken() : null
+  const headers: Record<string, string> =
+    init.headers instanceof Headers
+      ? Object.fromEntries(init.headers.entries())
+      : Array.isArray(init.headers)
+        ? Object.fromEntries(init.headers)
+        : { ...init.headers }
+  const hasContentType = Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')
+  if (!(init.body instanceof FormData) && !hasContentType) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
   const response = await fetch(BASE_URL + path, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
+    headers,
   })
   if (response.status === 401 && authEnabled) {
     clearSession()

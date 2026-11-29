@@ -93,4 +93,8 @@ public class OrganizationService {
     public boolean isMember(UUID orgId, UUID userId) {
         return memberships.existsByUserIdAndOrgId(userId, orgId);
     }
+
+    public boolean isOperator() {
+        return currentUser.isOperator();
+    }
 }

@@ -13,7 +13,8 @@ juncan/src/main/java/logistica/juncan/
 ├── organizations/   # módulo: empresas
 ├── fleet/           # módulo: vehículos (úsalo como ejemplo)
 ├── trips/           # módulo: viajes, paradas, cargas a bordo y tramos (TripCapacityService)
-└── <modulo>/        # un paquete por dominio: shipments, matching, ...
+├── shipments/       # módulo: mercancías y sus líneas (ShipmentTotals)
+└── <modulo>/        # un paquete por dominio: matching, bookings, ...
 juncan/src/main/resources/
 ├── application.properties
 ├── application-local.properties   # perfil local (seguridad desactivada)
@@ -60,6 +61,12 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
   exponen como acciones `POST /…/{id}/publish`, `/cancel`, etc.
 - **Rutas REST**: en plural y anidadas cuando hay pertenencia
   (`/api/organizations/{orgId}/vehicles`). JSON en camelCase.
+- **Usuario actual**: `organizations.CurrentUserService.currentUserId()` devuelve el id de
+  `users` del `sub` del JWT y lo da de alta la primera vez; con el perfil `local` usa un usuario
+  de desarrollo fijo (`cognito_sub = local-dev`).
+- **Rangos `tstzrange`**: campo `String` con `@ColumnTransformer(write = "?::tstzrange")` para
+  escribir el literal `[desde,hasta)` y `@Formula("lower(…)")` / `@Formula("upper(…)")` para
+  leer los extremos como `OffsetDateTime` (ver `Shipment`). Tras el alta, `refresh()`.
 - **Dinero** en céntimos (`int`/`long`), nunca `double`. Fechas como `Instant`/`OffsetDateTime`.
 - **Geometrías**: Hibernate Spatial (`hibernate-spatial`) con tipos JTS (`Point`, `LineString`) en
   SRID 4326; en la entidad, `@JdbcTypeCode(SqlTypes.GEOGRAPHY)` +

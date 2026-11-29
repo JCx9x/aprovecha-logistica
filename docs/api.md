@@ -61,3 +61,41 @@ Alta de viaje:
 - La respuesta incluye `legs`: capacidad libre de cada tramo (`freePositions`, `freeWeightKg`,
   `freeVolumeM3`). Si una carga no cabe en algún tramo, `422`.
 - `routeLengthM` sale de la ruta provisional (ver [base-de-datos.md](base-de-datos.md#rutas)).
+
+## Mercancías (E4-1, E4-2)
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/organizations/{orgId}/shipments[?status=]` | Resumen de las mercancías de la empresa |
+| `POST` | `/api/organizations/{orgId}/shipments` | Alta en `draft` con líneas, ventanas y precio orientativo |
+| `GET` | `/api/organizations/{orgId}/shipments/{shipmentId}` | Detalle con líneas y avisos |
+| `POST` | `/api/organizations/{orgId}/shipments/{shipmentId}/publish` | `draft → open` |
+| `POST` | `/api/organizations/{orgId}/shipments/{shipmentId}/cancel` | `draft`, `open` o `matched` `→ cancelled` |
+
+Alta de mercancía:
+
+```json
+{
+  "pickup":  {"location": {"lat": 37.8882, "lon": -4.7794}, "address": "Córdoba",
+              "from": "2026-12-10T08:00:00Z", "to": "2026-12-10T12:00:00Z"},
+  "dropoff": {"location": {"lat": 37.3891, "lon": -5.9845}, "address": "Sevilla",
+              "from": "2026-12-10T14:00:00Z", "to": "2026-12-10T20:00:00Z"},
+  "items": [
+    {"quantity": 3, "heightMm": 1500, "weightKg": 1800},
+    {"pallet": "american", "quantity": 1, "heightMm": 1200, "weightKg": 700, "stackable": true}
+  ],
+  "targetPriceCents": 18000,
+  "notes": "Muelle 3"
+}
+```
+
+- Solo empresas `shipper` o `both`. `createdBy` es el usuario del token (ver
+  [arquitectura.md](arquitectura.md#seguridad)).
+- Ventanas `[from, to)`: `to` posterior a `from`, y la entrega tiene que terminar después de que
+  empiece la recogida; si no, `422`.
+- Líneas: `pallet` por defecto `euro`. Largo y ancho por defecto 1.200 × 800 (europalé) o
+  1.200 × 1.000 (americano); con `other` son obligatorios. `weightKg` es el peso total de la línea.
+- Totales calculados por el backend: posiciones de suelo equivalentes a europalé
+  (`ceil(cantidad × largo × ancho / 0,96 m²)` por línea, sin doble apilado), kg y m³.
+- `warnings`: avisos en español si supera un tráiler de lona estándar (33 posiciones,
+  24.000 kg o 89,96 m³). No impiden publicar.

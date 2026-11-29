@@ -1,48 +1,52 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import AppIcon from '@web/components/AppIcon.vue'
+import AppIcon, { type IconName } from '@web/components/AppIcon.vue'
 import CapacityBar from '@web/components/CapacityBar.vue'
 import TrailerGrid from '@web/components/TrailerGrid.vue'
-import { activeTrip, TRAILER_PALLETS, trailerSlots } from '@web/demo/data'
-
+import { DEFAULT_PALLET_POSITIONS, useTrip } from '@web/composables/useTrip'
+import { tripStatusLabel, type TripStop } from '@web/api/trips'
+import { useSessionStore } from '@web/stores/session'
+import { formatDateTime, formatTime, legViews, nextStop, trailerSlots } from '@web/utils/trip'
 import { registerPush, type PushStatus } from '@/native/push'
+import { stopActivity } from '@/stop-activity'
 
-// Datos de ejemplo hasta conectar la API de viajes (historia E1-5).
-const trip = activeTrip
-const leg = trip.legs[0]!
-const occupied = TRAILER_PALLETS - leg.freePallets
-const stops = [
-  {
-    place: 'Valdepeñas',
-    detail: 'Pol. Ind. Entrecaminos · Recogida 4 palés',
-    time: '11:30',
-    state: 'Siguiente',
-    icon: 'package',
-  },
-  {
-    place: 'Córdoba',
-    detail: 'Pol. Ind. Las Quemadas · Entrega',
-    time: '15:15',
-    state: 'Estimado',
-    icon: 'map-pin',
-  },
-  {
-    place: 'Cádiz (Puerto)',
-    detail: 'Zona Franca · Descarga final',
-    time: '19:40',
-    state: 'Final de ruta',
-    icon: 'building',
-  },
-] as const
+const session = useSessionStore()
+// TODO(E1-5): el viaje asignado al conductor cuando haya login; hoy, el activo de la empresa.
+const { trip, vehicle, loading, error } = useTrip()
+
+const total = computed(() => vehicle.value?.palletPositions ?? DEFAULT_PALLET_POSITIONS)
+const legs = computed(() => (trip.value ? legViews(trip.value) : []))
+const leg = computed(() => legs.value.find((l) => l.state === 'in_transit') ?? legs.value[0])
+const slots = computed(() =>
+  trip.value && leg.value ? trailerSlots(trip.value, leg.value.idx, total.value) : [],
+)
+const free = computed(() => leg.value?.freePositions ?? total.value)
+const next = computed(() => (trip.value ? nextStop(trip.value) : undefined))
+
+const stopIcon = (s: TripStop): IconName =>
+  s.kind === 'destination' ? 'building' : s.kind === 'pickup' ? 'package' : 'map-pin'
+const stops = computed(() => {
+  const t = trip.value
+  if (!t) return []
+  return t.stops
+    .slice(1)
+    .filter((s) => !s.arrivedAt)
+    .map((s, i) => ({
+      id: s.id,
+      place: s.address,
+      detail: stopActivity(t, s),
+      time: s.windowStart ? formatTime(s.windowStart) : 'Sin hora',
+      state: s.kind === 'destination' ? 'Final de ruta' : i === 0 ? 'Siguiente' : 'Programada',
+      icon: stopIcon(s),
+    }))
+})
 
 // --- Avisos push (E10-2). TODO: enviar el token a la API cuando exista el endpoint.
 const pushStatus = ref<PushStatus | null>(null)
-
 async function enablePush() {
   pushStatus.value = await registerPush((token) => console.info('Token push', token))
 }
-
 const pushMessages: Record<PushStatus, string> = {
   granted: 'Avisos activados.',
   denied: 'Has rechazado los avisos. Puedes activarlos en los ajustes del teléfono.',
@@ -51,54 +55,65 @@ const pushMessages: Record<PushStatus, string> = {
 </script>
 
 <template>
-  <section class="card vehicle">
+  <section v-if="trip" class="card vehicle">
     <div class="vehicle-head">
-      <span class="plate">{{ trip.plate }}</span>
-      <h1>{{ trip.vehicle }}</h1>
-      <span class="badge badge-info badge-dot">En ruta</span>
+      <span class="plate">{{ vehicle?.plate ?? 'Sin matrícula' }}</span>
+      <h1>{{ trip.stops[0]?.address }} → {{ trip.stops[trip.stops.length - 1]?.address }}</h1>
+      <span class="badge badge-info badge-dot">{{ tripStatusLabel[trip.status] }}</span>
     </div>
     <p class="panel route">
-      <AppIcon name="map-pin" :size="16" />
-      <strong>{{ trip.legs[0]!.from }}</strong>
-      <AppIcon name="arrow-right" :size="14" />
-      <strong>{{ trip.legs[trip.legs.length - 1]!.to }}</strong>
-      <span class="muted small route-km">A-4 · km 198</span>
+      <AppIcon name="calendar" :size="16" />
+      <strong>Salida {{ formatDateTime(trip.departureAt) }}</strong>
+      <span class="muted small route-km">{{ trip.stops.length }} paradas</span>
     </p>
     <p class="cap-title small">
       <span>Capacidad en semirremolque</span>
-      <strong class="free-text">{{ leg.freePallets }} / {{ TRAILER_PALLETS }} libres</strong>
+      <strong class="free-text">{{ free }} / {{ total }} libres</strong>
     </p>
-    <TrailerGrid :slots="trailerSlots" compact />
+    <TrailerGrid :slots="slots" compact />
     <p class="legend small">
-      <span><i class="sw occ" /> {{ occupied }} ocupados</span>
-      <span class="free-text"><i class="sw free" /> {{ leg.freePallets }} libres</span>
+      <span><i class="sw occ" /> {{ total - free }} ocupados</span>
+      <span class="free-text"><i class="sw free" /> {{ free }} libres</span>
+    </p>
+  </section>
+  <section v-else class="card stack-sm">
+    <h1>Mi viaje</h1>
+    <p v-if="loading" class="muted">Cargando…</p>
+    <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-else-if="!session.org" class="muted">
+      No hay ninguna empresa dada de alta. Pide a tu oficina de tráfico que te dé acceso.
+    </p>
+    <p v-else class="muted">
+      {{ session.org.legalName }} no tiene viajes en ruta ni publicados ahora mismo.
     </p>
   </section>
 
-  <RouterLink to="/entrega" class="next card">
+  <RouterLink v-if="next" to="/entrega" class="next card">
     <span class="next-icon"><AppIcon name="navigation" :size="20" /></span>
     <span>
-      <span class="eyebrow">Siguiente parada · {{ stops[0].time }} h</span>
-      <strong class="next-place">Recogida: {{ stops[0].place }}</strong>
-      <span class="small muted">{{ stops[0].detail }}</span>
+      <span class="eyebrow"
+        >Siguiente parada{{ next.windowStart ? ` · ${formatTime(next.windowStart)} h` : '' }}</span
+      >
+      <strong class="next-place">{{ next.address }}</strong>
+      <span class="small muted">{{ trip ? stopActivity(trip, next) : '' }}</span>
     </span>
     <AppIcon name="arrow-right" />
   </RouterLink>
 
-  <section class="card stack-sm">
+  <section v-if="legs.length" class="card stack-sm">
     <h2>Capacidad por tramo</h2>
     <CapacityBar
-      v-for="l in trip.legs"
-      :key="l.from"
-      :label="`${l.from} → ${l.to}`"
-      :free="l.freePallets"
-      :total="TRAILER_PALLETS"
+      v-for="l in legs"
+      :key="l.idx"
+      :label="`${l.from.address} → ${l.to.address}`"
+      :free="l.freePositions"
+      :total="total"
     />
   </section>
 
-  <section class="stack-sm">
+  <section v-if="stops.length" class="stack-sm">
     <h2>Próximas paradas</h2>
-    <article v-for="s in stops" :key="s.place" class="card stop">
+    <article v-for="s in stops" :key="s.id" class="card stop">
       <span class="stop-icon"><AppIcon :name="s.icon" :size="18" /></span>
       <div class="stop-text">
         <strong>{{ s.place }}</strong>
@@ -109,6 +124,21 @@ const pushMessages: Record<PushStatus, string> = {
         <span class="small muted">{{ s.state }}</span>
       </div>
     </article>
+  </section>
+
+  <section v-if="session.organizations.length > 1" class="card stack-sm">
+    <h2>Empresa</h2>
+    <label class="field"
+      >Trabajas para
+      <select
+        :value="session.orgId ?? ''"
+        @change="session.select(($event.target as HTMLSelectElement).value)"
+      >
+        <option v-for="o in session.organizations" :key="o.id" :value="o.id">
+          {{ o.legalName }}
+        </option>
+      </select>
+    </label>
   </section>
 
   <section class="card stack-sm">

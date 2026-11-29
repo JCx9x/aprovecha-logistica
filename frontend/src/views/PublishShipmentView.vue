@@ -1,15 +1,26 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
-import { TRAILER_PALLETS } from '@/demo/data'
+import { DEFAULT_PALLET_POSITIONS } from '@/composables/useTrip'
+import { searchMatches } from '@/api/matches'
+import {
+  createShipment,
+  publishShipment,
+  type CreateShipment,
+  type PalletType,
+} from '@/api/shipments'
+import { useSessionStore } from '@/stores/session'
 import { formatEuros, formatM3 } from '@/utils/format'
+import { findPlace, knownPlaces } from '@/utils/places'
 
-const palletTypes = [
-  { id: 'eur', label: 'Europalé (EPAL)', detail: '120 × 80 cm estándar', w: 1.2, l: 0.8 },
-  { id: 'us', label: 'Palé americano', detail: '120 × 100 cm', w: 1.2, l: 1.0 },
+const TRAILER_PALLETS = DEFAULT_PALLET_POSITIONS
+
+const palletTypes: { id: PalletType; label: string; detail: string; w: number; l: number }[] = [
+  { id: 'euro', label: 'Europalé (EPAL)', detail: '120 × 80 cm estándar', w: 1.2, l: 0.8 },
+  { id: 'american', label: 'Palé americano', detail: '120 × 100 cm', w: 1.2, l: 1.0 },
   { id: 'other', label: 'Otro formato', detail: 'No estándar / jaula', w: 1.2, l: 1.0 },
-] as const
+]
 
 const flexOptions = [
   { value: 0, label: 'Fecha exacta' },
@@ -27,13 +38,15 @@ const form = reactive({
   deliveryFrom: '09:00',
   deliveryTo: '18:00',
   flexDays: 1,
-  palletType: 'eur' as (typeof palletTypes)[number]['id'],
+  palletType: 'euro' as PalletType,
   quantity: 4,
   heightCm: 160,
   weightKg: 2400,
+  priceEuros: null as number | null,
   stackable: true,
   fragile: false,
   tailLift: false,
+  notes: '',
 })
 
 const selectedType = computed(() => palletTypes.find((p) => p.id === form.palletType)!)
@@ -46,10 +59,80 @@ function changeQuantity(delta: number) {
   form.quantity = Math.max(1, Math.min(TRAILER_PALLETS, form.quantity + delta))
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+/** Fecha y hora locales del formulario → ISO en UTC, desplazada `days` días. */
+const at = (date: string, time: string, days = 0) =>
+  new Date(new Date(`${date}T${time}`).getTime() + days * DAY_MS).toISOString()
+
+const session = useSessionStore()
+const router = useRouter()
 const notice = ref('')
-function search() {
-  notice.value =
-    'Solicitud preparada. La búsqueda de viajes compatibles se activará con la API de emparejamiento.'
+const error = ref('')
+const sending = ref(false)
+
+/** Comprueba el formulario y devuelve el alta para la API, o un mensaje de error. */
+function buildRequest(): CreateShipment | string {
+  if (!session.orgId || !session.isShipper)
+    return 'Elige una empresa cargadora en la cabecera o en Empresas y vehículos.'
+  const pickup = findPlace(form.pickup)
+  const dropoff = findPlace(form.delivery)
+  if (!pickup || !dropoff)
+    return 'Elige la recogida y la entrega de la lista de localidades (o escribe «lat, lon»).'
+  if (!form.pickupDate) return 'Indica la fecha de recogida.'
+  const deliveryDate = form.deliveryDate || form.pickupDate
+  // La flexibilidad amplía la ventana de recogida tantos días como se elijan a cada lado.
+  const pickupWindow = {
+    from: at(form.pickupDate, form.pickupFrom, -form.flexDays),
+    to: at(form.pickupDate, form.pickupTo, form.flexDays),
+  }
+  const dropoffWindow = {
+    from: at(deliveryDate, form.deliveryFrom),
+    to: at(deliveryDate, form.deliveryTo, form.flexDays),
+  }
+  if (pickupWindow.to <= pickupWindow.from || dropoffWindow.to <= dropoffWindow.from)
+    return 'Revisa las horas: el final de cada ventana tiene que ser posterior al inicio.'
+  const notes = [form.tailLift ? 'Requiere plataforma elevadora (trampilla).' : '', form.notes]
+    .filter((n) => n.trim())
+    .join(' ')
+  return {
+    pickup: { location: pickup, address: form.pickup.trim(), ...pickupWindow },
+    dropoff: { location: dropoff, address: form.delivery.trim(), ...dropoffWindow },
+    items: [
+      {
+        pallet: form.palletType,
+        quantity: form.quantity,
+        ...(form.palletType === 'other' ? { lengthMm: 1200, widthMm: 1000 } : {}),
+        heightMm: form.heightCm * 10,
+        weightKg: form.weightKg,
+        stackable: form.stackable,
+        fragile: form.fragile,
+      },
+    ],
+    targetPriceCents: form.priceEuros ? Math.round(form.priceEuros * 100) : undefined,
+    notes: notes || undefined,
+  }
+}
+
+async function search() {
+  notice.value = ''
+  error.value = ''
+  const data = buildRequest()
+  if (typeof data === 'string') {
+    error.value = data
+    return
+  }
+  const orgId = session.orgId!
+  sending.value = true
+  try {
+    const shipment = await createShipment(orgId, data)
+    await publishShipment(orgId, shipment.id)
+    await searchMatches(orgId, shipment.id)
+    await router.push({ path: '/envios', query: { id: shipment.id } })
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    sending.value = false
+  }
 }
 </script>
 
@@ -73,12 +156,19 @@ function search() {
         <h2><span class="num">1</span> Puntos de recogida y entrega</h2>
         <label class="field"
           ><span><AppIcon name="building" :size="14" /> Punto de carga (almacén de origen)</span>
-          <input v-model="form.pickup" placeholder="Dirección o polígono de recogida" required />
+          <input v-model="form.pickup" list="places" placeholder="Ej.: Córdoba" required />
         </label>
         <label class="field"
           ><span><AppIcon name="map-pin" :size="14" /> Punto de descarga (destino final)</span>
-          <input v-model="form.delivery" placeholder="Dirección o polígono de entrega" required />
+          <input v-model="form.delivery" list="places" placeholder="Ej.: Sevilla" required />
         </label>
+        <datalist id="places">
+          <option v-for="p in knownPlaces" :key="p.name" :value="p.name" />
+        </datalist>
+        <p class="small muted">
+          Elige una localidad de la lista o escribe sus coordenadas («37.39, -5.98»). El detalle del
+          muelle va en las observaciones.
+        </p>
       </section>
 
       <section class="card section">
@@ -180,6 +270,16 @@ function search() {
           </div>
           <strong class="volume-value">{{ formatM3(volume) }}</strong>
         </div>
+        <div class="two-cols">
+          <label class="field"
+            >Precio orientativo (€, opcional)
+            <input v-model.number="form.priceEuros" type="number" min="1" step="1" />
+          </label>
+          <label class="field"
+            >Observaciones
+            <input v-model="form.notes" maxlength="1900" placeholder="Ej.: muelle 3, de 8 a 13 h" />
+          </label>
+        </div>
         <div class="checks">
           <label>
             <input v-model="form.stackable" type="checkbox" />
@@ -212,9 +312,12 @@ function search() {
 
     <aside class="stack side">
       <section class="availability">
-        <p class="eyebrow light">Disponibilidad en tiempo real</p>
-        <p><span class="big">7</span> camiones compatibles</p>
-        <p class="small light">Detectados con hueco suficiente hoy en tu corredor.</p>
+        <p class="eyebrow light">Búsqueda al publicar</p>
+        <p>Camiones con hueco en tu trayecto</p>
+        <p class="small light">
+          Al publicar buscamos viajes que pasan por la recogida y la entrega con capacidad libre
+          suficiente.
+        </p>
         <div class="occupancy">
           <p class="small">
             Ocupación estimada en tráiler:
@@ -227,7 +330,8 @@ function search() {
           {{ formatEuros(form.quantity * 6000) }} - {{ formatEuros(form.quantity * 7250) }}
         </p>
         <p v-if="notice" class="notice small" role="status">{{ notice }}</p>
-        <button type="submit" class="btn btn-primary btn-block">
+        <p v-if="error" class="notice small" role="alert">{{ error }}</p>
+        <button type="submit" class="btn btn-primary btn-block" :disabled="sending">
           Buscar transporte compatible <AppIcon name="arrow-right" :size="16" />
         </button>
         <p class="small light center">

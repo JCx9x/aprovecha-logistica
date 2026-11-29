@@ -2,7 +2,10 @@
 import { RouterLink, RouterView } from 'vue-router'
 import AppIcon, { type IconName } from '@web/components/AppIcon.vue'
 import BrandLogo from '@web/components/BrandLogo.vue'
-import { activeTrip } from '@web/demo/data'
+import { useSessionStore } from '@web/stores/session'
+
+const session = useSessionStore()
+session.ensureLoaded()
 
 // Navegación inferior de la app del conductor (maquetas en docs/diseno/movil/).
 const tabs: { to: string; label: string; icon: IconName }[] = [
@@ -16,7 +19,7 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
     <BrandLogo :size="36" :show-name="false" />
     <div>
       <p class="brand">JunCan <span class="role">Conductor</span></p>
-      <p class="sub">{{ activeTrip.plate }} · {{ activeTrip.driver }}</p>
+      <p class="sub">{{ session.org?.legalName ?? 'Sin empresa' }}</p>
     </div>
   </header>
   <main class="container">

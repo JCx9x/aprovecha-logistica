@@ -1,248 +1,280 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
-import { activeTrip, matchChat, myCompany, opportunities, TRAILER_PALLETS } from '@/demo/data'
-import { formatEuros, formatKg, formatKm } from '@/utils/format'
+import { DEFAULT_PALLET_POSITIONS, useTrip } from '@/composables/useTrip'
+import { listShipmentMatches, listTripMatches, matchStatusLabel, type Match } from '@/api/matches'
+import { tripStatusLabel } from '@/api/trips'
+import { useSessionStore } from '@/stores/session'
+import { formatEuros, formatKg, formatKm, formatM3 } from '@/utils/format'
+import { formatDateTime, legViews } from '@/utils/trip'
 
 const props = defineProps<{ id: string }>()
+const route = useRoute()
+const session = useSessionStore()
 
-const opportunity = computed(
-  () => opportunities.find((o) => o.id === props.id) ?? opportunities[0]!,
+// La API no tiene aún GET de una coincidencia: se busca en las del viaje (transportista) o en
+// las de la mercancía (cargador) que llegan en la URL.
+const tripId = computed(() => (route.query.viaje as string | undefined) || undefined)
+const shipmentId = computed(() => (route.query.envio as string | undefined) || undefined)
+const side = computed(() => (tripId.value ? 'carrier' : 'shipper'))
+
+const { trip, vehicle } = useTrip(tripId)
+const match = ref<Match | null>(null)
+const loading = ref(true)
+const error = ref('')
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    await session.ensureLoaded()
+    const orgId = session.orgId
+    let list: Match[] = []
+    if (orgId && tripId.value) list = await listTripMatches(orgId, tripId.value)
+    else if (orgId && shipmentId.value) list = await listShipmentMatches(orgId, shipmentId.value)
+    match.value = list.find((m) => m.id === props.id) ?? null
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    loading.value = false
+  }
+}
+watch(() => [props.id, tripId.value, shipmentId.value, session.orgId], load, { immediate: true })
+
+const shipment = computed(() => match.value?.shipment)
+const total = computed(() => vehicle.value?.palletPositions ?? DEFAULT_PALLET_POSITIONS)
+const affectedLegs = computed(() =>
+  trip.value && match.value
+    ? legViews(trip.value).filter(
+        (l) => l.idx >= match.value!.fromLegIdx && l.idx <= match.value!.toLegIdx,
+      )
+    : [],
 )
-const trip = activeTrip
-const leg = trip.legs[0]!
-
-// Desglose del precio recomendado (céntimos). Ejemplo hasta tener el motor de precios.
-const breakdown = computed(() => {
-  const total = opportunity.value.priceCents
-  const detour = 4500
-  const handling = 1500
-  const incentive = 3500
-  return [
-    {
-      label: 'Espacio',
-      detail: `${opportunity.value.pallets} palés`,
-      cents: total - detour - handling - incentive,
-    },
-    {
-      label: 'Compensación desvío',
-      detail: `+${formatKm(opportunity.value.detourM)}`,
-      cents: detour,
-    },
-    { label: 'Costes operacionales', detail: 'Maniobra en muelle', cents: handling },
-    { label: 'Incentivo anti-vacío', detail: 'Retorno aprovechado', cents: incentive },
-  ]
+const legLabel = computed(() => {
+  const legs = affectedLegs.value
+  if (legs.length) return `${legs[0]!.from.address} → ${legs[legs.length - 1]!.to.address}`
+  const m = match.value
+  return m ? `Tramos ${m.fromLegIdx + 1}-${m.toLegIdx + 1}` : ''
 })
+/** Capacidad libre garantizada: el mínimo de los tramos afectados. */
+const freePallets = computed(() =>
+  affectedLegs.value.length ? Math.min(...affectedLegs.value.map((l) => l.freePositions)) : 0,
+)
+const freeKg = computed(() =>
+  affectedLegs.value.length ? Math.min(...affectedLegs.value.map((l) => l.freeWeightKg)) : 0,
+)
+const pallets = computed(() => shipment.value?.totalPositions ?? 0)
+const price = computed(() => shipment.value?.targetPriceCents ?? null)
 
-const counterEuros = ref<number>(opportunity.value.priceCents / 100)
+const counterEuros = ref<number | null>(null)
+watch(price, (p) => (counterEuros.value = p != null ? p / 100 : null), { immediate: true })
 const suggestions = computed(() => {
-  const base = opportunity.value.priceCents / 100
-  return [base - 20, base, base + 20]
+  const base = price.value != null ? price.value / 100 : null
+  return base != null ? [base - 20, base, base + 20].filter((v) => v > 0) : []
 })
 const note = ref('')
-const status = ref<'pending' | 'accepted' | 'countered' | 'rejected'>('pending')
-const statusLabel = {
-  pending: 'Pendiente de confirmación',
-  accepted: 'Carga aceptada',
-  countered: 'Contraoferta enviada',
-  rejected: 'Rechazada',
-}
 
-const messages = ref([...matchChat])
-const draft = ref('')
-function send(text = draft.value) {
-  if (!text.trim()) return
-  messages.value.push({ mine: true, text, time: 'ahora' })
-  draft.value = ''
+// TODO(E8): ofertas, contraofertas y aceptación cuando exista la API de negociación.
+const notice = ref('')
+function notAvailable() {
+  notice.value =
+    'La negociación (ofertas, contraofertas y aceptación) se activará con la API de ofertas, que está en desarrollo.'
 }
 </script>
 
 <template>
-  <RouterLink to="/mapa" class="back-link"
-    ><AppIcon name="arrow-left" :size="16" /> Volver al mapa de oportunidades</RouterLink
+  <RouterLink
+    :to="side === 'carrier' ? `/mapa?viaje=${tripId}` : `/envios?id=${shipmentId}`"
+    class="back-link"
+    ><AppIcon name="arrow-left" :size="16" />
+    {{ side === 'carrier' ? 'Volver al mapa de oportunidades' : 'Volver a Mis envíos' }}</RouterLink
   >
 
-  <section class="card head">
-    <div>
-      <h1>
-        Coincidencia #{{ opportunity.id }} · {{ opportunity.origin }} →
-        {{ opportunity.destination }}
-      </h1>
-      <p class="badges">
-        <span
-          class="badge badge-dot"
-          :class="status === 'accepted' ? 'badge-info' : 'badge-warning'"
-          >{{ statusLabel[status] }}</span
-        >
-        <span v-if="opportunity.highlight" class="badge badge-info">{{
-          opportunity.highlight
-        }}</span>
-      </p>
-      <p class="muted small">
-        <AppIcon name="truck" :size="14" /> Transportista: <strong>{{ myCompany.name }}</strong> ·
-        <AppIcon name="building" :size="14" /> Cargador: <strong>Conservas Ejemplo S.L.</strong>
-      </p>
-    </div>
-    <div class="head-actions">
-      <button class="btn" type="button"><AppIcon name="share" :size="16" /> Compartir ficha</button>
-      <button class="btn" type="button"><AppIcon name="print" :size="16" /> Hoja de ruta</button>
-    </div>
-  </section>
+  <template v-if="!match || !shipment">
+    <h1>Coincidencia</h1>
+    <p v-if="loading" class="muted">Cargando…</p>
+    <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-else class="card muted">
+      No encontramos esta coincidencia. Ábrela desde el mapa, el detalle del viaje o Mis envíos.
+    </p>
+  </template>
 
-  <div class="layout">
-    <div class="stack">
-      <div class="two-cols">
-        <section class="card summary">
-          <h2><AppIcon name="truck" /> Tu camión en tránsito</h2>
-          <p class="muted small">{{ trip.vehicle }} · {{ trip.plate }}</p>
-          <dl class="kv small">
-            <dt>Tramo afectado</dt>
-            <dd class="link-color">{{ leg.from }} → {{ leg.to }}</dd>
-            <dt>Posición actual</dt>
-            <dd>A-4 P.K. 194</dd>
-            <dt>Peso disponible</dt>
-            <dd>{{ formatKg(leg.freeKg) }}</dd>
-          </dl>
-          <div class="panel small">
-            <p class="cap-head">
-              <span>Capacidad en semirremolque</span>
-              <strong>{{ leg.freePallets }} / {{ TRAILER_PALLETS }} libres</strong>
+  <template v-else>
+    <section class="card head">
+      <div>
+        <h1>Coincidencia · {{ shipment.pickupAddress }} → {{ shipment.dropoffAddress }}</h1>
+        <p class="badges">
+          <span
+            class="badge badge-dot"
+            :class="match.status === 'accepted' ? 'badge-info' : 'badge-warning'"
+            >{{ matchStatusLabel[match.status] }}</span
+          >
+          <span class="badge badge-info">Coincidencia {{ Math.round(Number(match.score)) }} %</span>
+        </p>
+        <p class="muted small">
+          <AppIcon name="truck" :size="14" /> Transportista:
+          <strong>{{
+            side === 'carrier' ? session.org?.legalName : 'Transportista de JunCan'
+          }}</strong>
+          · <AppIcon name="building" :size="14" /> Cargador:
+          <strong>{{ side === 'shipper' ? session.org?.legalName : 'Cargador de JunCan' }}</strong>
+          <span> (los datos de contacto se comparten al reservar)</span>
+        </p>
+      </div>
+    </section>
+
+    <div class="layout">
+      <div class="stack">
+        <div class="two-cols">
+          <section class="card summary">
+            <h2>
+              <AppIcon name="truck" /> {{ side === 'carrier' ? 'Tu camión' : 'Camión propuesto' }}
+            </h2>
+            <p class="muted small">
+              {{ match.trip.originAddress }} → {{ match.trip.destinationAddress }} ·
+              {{ tripStatusLabel[match.trip.status] }}
             </p>
-            <div class="cap-bar" aria-hidden="true">
-              <span class="occ" :style="{ flex: TRAILER_PALLETS - leg.freePallets }" />
-              <span class="this" :style="{ flex: opportunity.pallets }" />
-              <span class="free" :style="{ flex: leg.freePallets - opportunity.pallets }" />
+            <dl class="kv small">
+              <dt>Salida</dt>
+              <dd>{{ formatDateTime(match.trip.departureAt) }}</dd>
+              <dt>Tramo afectado</dt>
+              <dd class="link-color">{{ legLabel }}</dd>
+              <template v-if="side === 'carrier' && affectedLegs.length">
+                <dt>Peso disponible</dt>
+                <dd>{{ formatKg(freeKg) }}</dd>
+              </template>
+            </dl>
+            <div v-if="side === 'carrier' && affectedLegs.length" class="panel small">
+              <p class="cap-head">
+                <span>Capacidad en semirremolque</span>
+                <strong>{{ freePallets }} / {{ total }} libres</strong>
+              </p>
+              <div class="cap-bar" aria-hidden="true">
+                <span class="occ" :style="{ flex: total - freePallets }" />
+                <span class="this" :style="{ flex: pallets }" />
+                <span class="free" :style="{ flex: Math.max(0, freePallets - pallets) }" />
+              </div>
+              <p class="cap-legend muted">
+                <span><i class="sw occ" /> {{ total - freePallets }} cargados</span>
+                <span><i class="sw this" /> {{ pallets }} esta carga</span>
+                <span
+                  ><i class="sw free" /> {{ Math.max(0, freePallets - pallets) }} libres
+                  después</span
+                >
+              </p>
             </div>
-            <p class="cap-legend muted">
-              <span><i class="sw occ" /> {{ TRAILER_PALLETS - leg.freePallets }} cargados</span>
-              <span><i class="sw this" /> {{ opportunity.pallets }} esta carga</span>
-              <span
-                ><i class="sw free" /> {{ leg.freePallets - opportunity.pallets }} libres
-                después</span
-              >
-            </p>
+          </section>
+
+          <section class="card summary">
+            <h2><AppIcon name="package" /> Mercancía</h2>
+            <p class="muted small">Carga general paletizada</p>
+            <dl class="kv small">
+              <dt>Carga</dt>
+              <dd>{{ shipment.pickupAddress }}</dd>
+              <dt>Entrega</dt>
+              <dd>{{ shipment.dropoffAddress }}</dd>
+              <dt>Bultos</dt>
+              <dd>
+                {{ shipment.totalPositions }} palés · {{ formatKg(shipment.totalWeightKg) }} ·
+                {{ formatM3(Number(shipment.totalVolumeM3)) }}
+              </dd>
+              <dt>Recogida</dt>
+              <dd>
+                {{ formatDateTime(shipment.pickupFrom) }} - {{ formatDateTime(shipment.pickupTo) }}
+              </dd>
+              <dt>Entrega</dt>
+              <dd>
+                {{ formatDateTime(shipment.dropoffFrom) }} -
+                {{ formatDateTime(shipment.dropoffTo) }}
+              </dd>
+              <dt>Impacto en ruta</dt>
+              <dd class="link-color">+{{ formatKm(match.detourM ?? 0) }} (estimado)</dd>
+            </dl>
+          </section>
+        </div>
+
+        <section class="card pricing">
+          <div class="pricing-head">
+            <div>
+              <p class="small strong">
+                Precio orientativo del cargador
+                <span class="badge badge-info">Negociable</span>
+              </p>
+              <p v-if="price != null">
+                <span class="price">{{ formatEuros(price) }}</span>
+                <span v-if="pallets" class="muted small">
+                  ({{ formatEuros(Math.round(price / pallets)) }} / palé · IVA no incl.)</span
+                >
+              </p>
+              <p v-else class="strong">Sin precio orientativo: a negociar</p>
+            </div>
           </div>
-        </section>
-        <section class="card summary">
-          <h2><AppIcon name="package" /> Mercancía ofertada</h2>
-          <p class="muted small">Conservas Ejemplo S.L.</p>
-          <dl class="kv small">
-            <dt>Carga</dt>
-            <dd>{{ opportunity.origin }}</dd>
-            <dt>Entrega</dt>
-            <dd>{{ opportunity.destination }}</dd>
-            <dt>Bultos</dt>
-            <dd>{{ opportunity.pallets }} palés · {{ formatKg(opportunity.weightKg) }}</dd>
-            <dt>Tipología</dt>
-            <dd>{{ opportunity.goods }}</dd>
-            <dt>Ventana</dt>
-            <dd>{{ opportunity.window }}</dd>
-            <dt>Impacto en ruta</dt>
-            <dd class="link-color">
-              +{{ formatKm(opportunity.detourM) }} (+{{ opportunity.detourMin }} min)
-            </dd>
-          </dl>
+          <form class="counter panel" @submit.prevent="notAvailable">
+            <h3>Proponer contraoferta o ajustar importe</h3>
+            <div class="counter-grid">
+              <label class="field"
+                >Importe neto propuesto (€)
+                <input v-model.number="counterEuros" type="number" min="1" step="1" />
+              </label>
+              <label class="field"
+                >Justificación (opcional)
+                <input v-model="note" placeholder="Ej.: tiempo extra de amarre o carga urgente" />
+              </label>
+            </div>
+            <p v-if="suggestions.length" class="small suggestions">
+              Sugeridos:
+              <button
+                v-for="s in suggestions"
+                :key="s"
+                type="button"
+                class="tag"
+                @click="counterEuros = s"
+              >
+                {{ formatEuros(s * 100) }}
+              </button>
+            </p>
+            <p v-if="notice" class="small muted" role="status">{{ notice }}</p>
+            <div class="counter-actions">
+              <button type="button" class="btn btn-link danger" @click="notAvailable">
+                Rechazar sin penalización
+              </button>
+              <button type="submit" class="btn">
+                <AppIcon name="send" :size="16" /> Contraofertar
+              </button>
+              <button type="button" class="btn btn-primary" @click="notAvailable">
+                <AppIcon name="check-circle" :size="16" />
+                {{ price != null ? `Aceptar (${formatEuros(price)})` : 'Aceptar' }}
+              </button>
+            </div>
+          </form>
         </section>
       </div>
 
-      <section class="card pricing">
-        <div class="pricing-head">
+      <aside class="chat card">
+        <header class="chat-head">
+          <span class="avatar" aria-hidden="true"><AppIcon name="user" /></span>
           <div>
-            <p class="small strong">
-              Precio recomendado
-              <span class="badge badge-info">Editable</span>
-              <span class="badge badge-info">Negociable</span>
-              <span class="badge badge-info">Transparente</span>
-            </p>
-            <p>
-              <span class="price">{{ formatEuros(opportunity.priceCents) }}</span>
-              <span class="muted small">
-                ({{ formatEuros(opportunity.pricePerPalletCents) }} / palé · IVA no incl.)</span
-              >
-            </p>
+            <p class="strong">{{ side === 'carrier' ? 'Cargador · Tráfico' : 'Transportista' }}</p>
+            <p class="small light">Contacto visible tras la reserva</p>
           </div>
-        </div>
-        <div class="breakdown">
-          <div v-for="b in breakdown" :key="b.label" class="panel">
-            <p class="small muted">{{ b.label }}</p>
-            <p class="bd-row small">
-              <span>{{ b.detail }}</span>
-              <strong>+{{ formatEuros(b.cents) }}</strong>
-            </p>
-          </div>
-        </div>
-
-        <form class="counter panel" @submit.prevent="status = 'countered'">
-          <h3>Proponer contraoferta o ajustar importe</h3>
-          <div class="counter-grid">
-            <label class="field"
-              >Importe neto propuesto (€)
-              <input v-model.number="counterEuros" type="number" min="1" step="1" />
-            </label>
-            <label class="field"
-              >Justificación (opcional)
-              <input v-model="note" placeholder="Ej.: tiempo extra de amarre o carga urgente" />
-            </label>
-          </div>
-          <p class="small suggestions">
-            Sugeridos:
-            <button
-              v-for="s in suggestions"
-              :key="s"
-              type="button"
-              class="tag"
-              @click="counterEuros = s"
-            >
-              {{ formatEuros(s * 100) }}
-            </button>
-          </p>
-          <div class="counter-actions">
-            <button type="button" class="btn btn-link danger" @click="status = 'rejected'">
-              Rechazar sin penalización
-            </button>
-            <button type="submit" class="btn">
-              <AppIcon name="send" :size="16" /> Contraofertar
-            </button>
-            <button type="button" class="btn btn-primary" @click="status = 'accepted'">
-              <AppIcon name="check-circle" :size="16" /> Aceptar ({{
-                formatEuros(opportunity.priceCents)
-              }})
-            </button>
-          </div>
+        </header>
+        <ol class="messages">
+          <li class="small muted">
+            La mensajería con la otra parte se abrirá cuando haya reserva. Mientras, negocia el
+            precio con la contraoferta.
+          </li>
+        </ol>
+        <form class="composer" @submit.prevent>
+          <label class="visually-hidden" for="chat-input">Mensaje</label>
+          <input id="chat-input" placeholder="Disponible tras la reserva" disabled />
+          <button type="submit" class="btn btn-dark" aria-label="Enviar mensaje" disabled>
+            <AppIcon name="send" :size="16" />
+          </button>
         </form>
-      </section>
+      </aside>
     </div>
-
-    <aside class="chat card">
-      <header class="chat-head">
-        <span class="avatar" aria-hidden="true"><AppIcon name="user" /></span>
-        <div>
-          <p class="strong">Cargador · Tráfico</p>
-          <p class="small light">Conservas Ejemplo S.L.</p>
-        </div>
-      </header>
-      <ol class="messages">
-        <li v-for="(m, i) in messages" :key="i" :class="{ mine: m.mine }">
-          <p class="bubble">{{ m.text }}</p>
-          <span class="small muted">{{ m.time }} h · {{ m.mine ? 'Tú' : 'Cargador' }}</span>
-        </li>
-      </ol>
-      <div class="quick">
-        <button type="button" class="tag" @click="send('Llego en 20 min')">Llego en 20 min</button>
-        <button type="button" class="tag" @click="send('¿Hay muelle libre?')">
-          ¿Muelle libre?
-        </button>
-      </div>
-      <form class="composer" @submit.prevent="send()">
-        <label class="visually-hidden" for="chat-input">Mensaje</label>
-        <input id="chat-input" v-model="draft" placeholder="Escribe al cargador…" />
-        <button type="submit" class="btn btn-dark" aria-label="Enviar mensaje">
-          <AppIcon name="send" :size="16" />
-        </button>
-      </form>
-    </aside>
-  </div>
+  </template>
 </template>
 
 <style scoped>

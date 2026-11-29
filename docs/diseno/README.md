@@ -23,8 +23,10 @@ Logística B2B Tráiler») y exportada el 29/11/2026. Las reglas de diseño que 
 | Coincidencia | [coincidencia.jpg](capturas/coincidencia.jpg) | `MatchView.vue` | `/coincidencias/:id` |
 | Operación en curso | [operacion-en-curso.jpg](capturas/operacion-en-curso.jpg) | `OperationView.vue` | `/operaciones/:id` |
 
-Mientras no exista la API de viajes, cargas y emparejamiento, las vistas usan datos de ejemplo
-de `frontend/src/demo/data.ts`.
+Además hay dos vistas sin maqueta para llegar a los datos: `TripsView.vue` (`/viajes`, «Mis
+viajes») y `ShipmentsView.vue` (`/envios`, «Mis envíos», con los camiones compatibles de cada
+mercancía). Todas leen de la API salvo «Operación en curso», que sigue con datos de ejemplo de
+`frontend/src/demo/data.ts` hasta tener la API de reservas (ver [../frontend.md](../frontend.md)).
 
 ## Dónde nos apartamos de la maqueta (y por qué)
 
@@ -37,7 +39,7 @@ de `frontend/src/demo/data.ts`.
 - **Naranja solo para la acción principal** (una por pantalla). Las maquetas repiten botones
   naranjas «Aceptar carga» en las listas; en la web son botones secundarios (azul
   `--color-primary-light`) y el naranja queda para «Publicar viaje», «Buscar transporte
-  compatible», «Captar carga libre», «Aceptar y añadir a ruta» y «Aceptar». Un test lo comprueba.
+  compatible», «Captar carga libre», «Ver y negociar la carga» y «Aceptar». Un test lo comprueba.
 - **Texto oscuro sobre naranja**: DESIGN.md propone texto blanco, pero no llega al contraste AA.
 - **Mapas**: las maquetas usan mapas reales; la web muestra un esquema SVG hasta integrar el
   proveedor de mapas.

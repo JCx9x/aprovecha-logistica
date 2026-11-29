@@ -1,0 +1,249 @@
+/**
+ * API falsa para los tests de pantallas (web y app del conductor): responde a `fetch` con datos
+ * con la misma forma que los DTO del backend. Un transportista y cargador con un viaje en ruta
+ * Albacete → Córdoba → Sevilla → Cádiz y una coincidencia.
+ */
+import { vi } from 'vitest'
+import type { Match } from '../api/matches'
+import type { Organization } from '../api/organizations'
+import type { Shipment, ShipmentSummary } from '../api/shipments'
+import type { Trip, TripSummary } from '../api/trips'
+import type { Vehicle } from '../api/vehicles'
+
+const ORG = 'org-1'
+
+export const organization: Organization = {
+  id: ORG,
+  kind: 'both',
+  legalName: 'Transportes Ejemplo S.L.',
+  taxId: 'B12345678',
+  countryCode: 'ES',
+  transportLicence: null,
+  verification: 'verified',
+  createdAt: '2026-11-01T08:00:00Z',
+}
+
+export const vehicle: Vehicle = {
+  id: 'veh-1',
+  orgId: ORG,
+  plate: '4820-LBC',
+  type: 'curtainsider',
+  innerLengthMm: 13600,
+  innerWidthMm: 2450,
+  innerHeightMm: 2700,
+  payloadKg: 24000,
+  palletPositions: 33,
+  volumeM3: 89.96,
+  active: true,
+}
+
+const stop = (
+  id: string,
+  seq: number,
+  kind: Trip['stops'][number]['kind'],
+  address: string,
+  lat: number,
+  lon: number,
+) => ({
+  id,
+  seq,
+  kind,
+  location: { lat, lon },
+  address,
+  windowStart: null,
+  windowEnd: null,
+  arrivedAt: null,
+  departedAt: null,
+})
+
+export const trip: Trip = {
+  id: 'trip-1',
+  orgId: ORG,
+  vehicleId: vehicle.id,
+  driverId: null,
+  status: 'in_progress',
+  departureAt: '2026-12-10T06:00:00Z',
+  departureFlexMin: 60,
+  maxDetourKm: 40,
+  maxDetourMin: 45,
+  priceFloorCents: null,
+  routeLengthM: 477000,
+  createdAt: '2026-12-01T08:00:00Z',
+  stops: [
+    stop('s0', 1, 'origin', 'Albacete', 38.9943, -1.8585),
+    stop('s1', 2, 'own_stop', 'Córdoba', 37.8882, -4.7794),
+    stop('s2', 3, 'own_stop', 'Sevilla', 37.3891, -5.9845),
+    stop('s3', 4, 'destination', 'Cádiz', 36.5271, -6.2886),
+  ],
+  loads: [
+    {
+      id: 'l1',
+      source: 'own',
+      bookingId: null,
+      pickupStopId: 's0',
+      dropoffStopId: 's3',
+      palletPositions: 21,
+      weightKg: 12000,
+      volumeM3: 57.25,
+    },
+    {
+      id: 'l2',
+      source: 'own',
+      bookingId: null,
+      pickupStopId: 's1',
+      dropoffStopId: 's2',
+      palletPositions: 4,
+      weightKg: 2400,
+      volumeM3: 10.9,
+    },
+  ],
+  legs: [
+    {
+      idx: 0,
+      fromStopId: 's0',
+      toStopId: 's1',
+      freePositions: 12,
+      freeWeightKg: 12000,
+      freeVolumeM3: 32.71,
+    },
+    {
+      idx: 1,
+      fromStopId: 's1',
+      toStopId: 's2',
+      freePositions: 8,
+      freeWeightKg: 9600,
+      freeVolumeM3: 21.81,
+    },
+    {
+      idx: 2,
+      fromStopId: 's2',
+      toStopId: 's3',
+      freePositions: 12,
+      freeWeightKg: 12000,
+      freeVolumeM3: 32.71,
+    },
+  ],
+}
+
+export const tripSummary: TripSummary = {
+  id: trip.id,
+  status: trip.status,
+  vehicleId: vehicle.id,
+  departureAt: trip.departureAt,
+  originAddress: 'Albacete',
+  destinationAddress: 'Cádiz',
+  stopCount: 4,
+  routeLengthM: trip.routeLengthM,
+}
+
+export const shipment: Shipment = {
+  id: 'shp-1',
+  orgId: ORG,
+  createdBy: 'user-1',
+  status: 'matched',
+  category: 'general_palletised',
+  pickup: {
+    location: { lat: 38.7622, lon: -3.3844 },
+    address: 'Valdepeñas',
+    from: '2026-12-10T07:30:00Z',
+    to: '2026-12-10T10:00:00Z',
+  },
+  dropoff: {
+    location: { lat: 37.8882, lon: -4.7794 },
+    address: 'Córdoba',
+    from: '2026-12-10T12:00:00Z',
+    to: '2026-12-10T18:00:00Z',
+  },
+  totalPositions: 4,
+  totalWeightKg: 2400,
+  totalVolumeM3: 6.14,
+  targetPriceCents: 28000,
+  notes: 'Muelle 3',
+  createdAt: '2026-12-01T09:00:00Z',
+  items: [],
+  warnings: [],
+}
+
+export const shipmentSummary: ShipmentSummary = {
+  id: shipment.id,
+  status: shipment.status,
+  pickupAddress: shipment.pickup.address,
+  pickupFrom: shipment.pickup.from,
+  dropoffAddress: shipment.dropoff.address,
+  dropoffTo: shipment.dropoff.to,
+  totalPositions: 4,
+  totalWeightKg: 2400,
+  totalVolumeM3: 6.14,
+  targetPriceCents: 28000,
+}
+
+export const match: Match = {
+  id: 'match-1',
+  origin: 'auto',
+  status: 'suggested',
+  fromLegIdx: 0,
+  toLegIdx: 0,
+  detourM: 14000,
+  score: 82.5,
+  createdAt: '2026-12-01T09:01:00Z',
+  trip: {
+    id: trip.id,
+    orgId: 'org-2',
+    status: trip.status,
+    departureAt: trip.departureAt,
+    originAddress: 'Albacete',
+    destinationAddress: 'Cádiz',
+  },
+  shipment: {
+    id: shipment.id,
+    orgId: ORG,
+    pickupAddress: 'Valdepeñas',
+    pickupFrom: shipment.pickup.from,
+    pickupTo: shipment.pickup.to,
+    dropoffAddress: 'Córdoba',
+    dropoffFrom: shipment.dropoff.from,
+    dropoffTo: shipment.dropoff.to,
+    totalPositions: 4,
+    totalWeightKg: 2400,
+    totalVolumeM3: 6.14,
+    targetPriceCents: 28000,
+  },
+}
+
+const api = `/api/organizations/${ORG}`
+const routes: Record<string, unknown> = {
+  '/actuator/health': { status: 'UP' },
+  '/api/organizations': [organization],
+  [`${api}/vehicles`]: [vehicle],
+  [`${api}/trips`]: [tripSummary],
+  [`${api}/trips/${trip.id}`]: trip,
+  [`${api}/trips/${trip.id}/matches`]: [match],
+  [`${api}/shipments`]: [shipmentSummary],
+  [`${api}/shipments/${shipment.id}`]: shipment,
+  [`${api}/shipments/${shipment.id}/matches`]: [match],
+}
+
+const json = (status: number, body: unknown) => ({
+  ok: status < 400,
+  status,
+  json: async () => body,
+})
+
+/** Sustituye `fetch` por la API falsa. Las altas (POST) devuelven el viaje o la mercancía. */
+export function installFakeApi() {
+  const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<ReturnType<typeof json>>>(
+    async (url, init) => {
+      const path = url.split('?')[0]!
+      if (init?.method === 'POST') {
+        if (path.endsWith('/matches/search')) return json(200, [match])
+        if (path.includes('/trips')) return json(201, trip)
+        if (path.includes('/shipments')) return json(201, shipment)
+      }
+      return path in routes
+        ? json(200, routes[path])
+        : json(404, { title: 'Not Found', detail: 'No existe' })
+    },
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}

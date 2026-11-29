@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
-import type { Opportunity } from '@/demo/data'
+import { matchStatusLabel } from '@/api/matches'
+import type { Opportunity } from '@/utils/opportunity'
 import { formatEuros, formatKg, formatKm, formatM3 } from '@/utils/format'
 
-/** Tarjeta de una mercancía compatible con la ruta del transportista. */
-defineProps<{ opportunity: Opportunity; compact?: boolean }>()
+/** Tarjeta de una coincidencia: mercancía compatible con la ruta (o viaje compatible con la carga). */
+defineProps<{ opportunity: Opportunity; compact?: boolean; side?: 'carrier' | 'shipper' }>()
 </script>
 
 <template>
@@ -13,8 +14,9 @@ defineProps<{ opportunity: Opportunity; compact?: boolean }>()
     <div class="top">
       <div>
         <p class="leg small">
-          <AppIcon name="route" :size="14" /> Tramo coincidente: {{ opportunity.legLabel }}
-          <span v-if="!compact" class="muted">· Ref. {{ opportunity.ref }}</span>
+          <AppIcon name="route" :size="14" />
+          {{ side === 'shipper' ? 'Viaje' : 'Tramo coincidente' }}: {{ opportunity.legLabel }}
+          <span v-if="!compact" class="muted">· {{ matchStatusLabel[opportunity.status] }}</span>
         </p>
         <h3 class="route">
           {{ opportunity.origin }} <AppIcon name="arrow-right" :size="16" />
@@ -26,46 +28,38 @@ defineProps<{ opportunity: Opportunity; compact?: boolean }>()
         </p>
       </div>
       <div class="pricing">
-        <p v-if="!compact" class="eyebrow">Tarifa aprovechamiento</p>
-        <p>
+        <p v-if="!compact" class="eyebrow">Precio orientativo</p>
+        <p v-if="opportunity.priceCents != null">
           <span class="price">{{ formatEuros(opportunity.priceCents) }}</span>
           <span class="muted small"> neto est.</span>
         </p>
-        <p class="small strong per-pallet">
+        <p v-else class="price-none strong">A negociar</p>
+        <p v-if="opportunity.pricePerPalletCents != null" class="small strong per-pallet">
           {{ formatEuros(opportunity.pricePerPalletCents) }} / palé
         </p>
       </div>
     </div>
-
     <div class="facts panel small">
       <span>
         <AppIcon name="pallet" :size="16" />
-        <strong>{{ opportunity.pallets }} palés {{ opportunity.palletType }}</strong>
+        <strong>{{ opportunity.pallets }} palés</strong>
         <span class="muted">
           ({{ formatKg(opportunity.weightKg) }} · {{ formatM3(opportunity.volumeM3) }})</span
         >
       </span>
-      <span v-if="!compact"><AppIcon name="package" :size="16" /> {{ opportunity.goods }}</span>
       <span>
         <AppIcon name="detour" :size="16" />
         <strong>+{{ formatKm(opportunity.detourM) }}</strong>
-        <span class="muted"> (+{{ opportunity.detourMin }} min desvío)</span>
+        <span class="muted"> desvío estimado</span>
       </span>
     </div>
-
     <div class="bottom">
       <div class="tags">
-        <span v-for="tag in compact ? [] : opportunity.tags" :key="tag" class="tag">{{ tag }}</span>
-        <span v-if="compact && opportunity.highlight" class="badge badge-info">{{
-          opportunity.highlight
-        }}</span>
+        <span class="badge badge-info">Coincidencia {{ Math.round(opportunity.score) }} %</span>
       </div>
       <div class="actions">
-        <RouterLink :to="`/coincidencias/${opportunity.id}`" class="btn btn-link">
-          Detalles
-        </RouterLink>
-        <RouterLink :to="`/coincidencias/${opportunity.id}`" class="btn btn-secondary">
-          <AppIcon name="check-circle" :size="16" /> Aceptar carga
+        <RouterLink :to="opportunity.link" class="btn btn-secondary">
+          <AppIcon name="check-circle" :size="16" /> Ver coincidencia
         </RouterLink>
       </div>
     </div>
@@ -109,6 +103,10 @@ defineProps<{ opportunity: Opportunity; compact?: boolean }>()
 .pricing {
   text-align: right;
   flex-shrink: 0;
+}
+.price-none {
+  margin: 0;
+  color: var(--color-primary);
 }
 .per-pallet {
   color: var(--color-primary-light);

@@ -2,11 +2,10 @@
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import OfficialSeal from '@/components/OfficialSeal.vue'
-import { activeTrip, opportunities, operationSteps } from '@/demo/data'
+import { demoOperation, operationSteps } from '@/demo/data'
 import { formatEuros, formatKg } from '@/utils/format'
 
-const op = opportunities[0]!
-const trip = activeTrip
+const op = demoOperation
 </script>
 
 <template>
@@ -27,6 +26,10 @@ const trip = activeTrip
     </div>
   </section>
 
+  <p class="demo-note small" role="note">
+    <AppIcon name="alert" :size="14" /> Datos de ejemplo: esta pantalla se conectará cuando exista
+    la API de reservas y seguimiento.
+  </p>
   <ol class="card timeline" aria-label="Estado de la operación">
     <li v-for="(s, i) in operationSteps" :key="s.label" :class="s.state">
       <span class="step-dot">
@@ -77,7 +80,7 @@ const trip = activeTrip
             stroke-width="3"
           />
           <text x="42" y="36">{{ op.origin }}</text>
-          <text x="222" y="114">{{ trip.plate }}</text>
+          <text x="222" y="114">{{ op.plate }}</text>
           <text x="250" y="190">{{ op.destination }}</text>
         </svg>
       </div>
@@ -88,15 +91,15 @@ const trip = activeTrip
         </div>
         <div class="panel">
           <dt class="eyebrow">Vehículo asignado</dt>
-          <dd>{{ trip.vehicle }} ({{ trip.plate }})</dd>
+          <dd>{{ op.vehicle }} ({{ op.plate }})</dd>
         </div>
         <div class="panel">
           <dt class="eyebrow">Conductor</dt>
-          <dd>{{ trip.driver }}</dd>
+          <dd>{{ op.driver }}</dd>
         </div>
         <div class="panel">
           <dt class="eyebrow">Cargador</dt>
-          <dd>Conservas Ejemplo S.L.</dd>
+          <dd>{{ op.shipper }}</dd>
         </div>
       </dl>
     </section>
@@ -168,6 +171,15 @@ const trip = activeTrip
 </template>
 
 <style scoped>
+.demo-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--color-warning-soft);
+}
 .head {
   display: flex;
   flex-wrap: wrap;

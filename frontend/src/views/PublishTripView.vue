@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, reactive, ref, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CapacityBar from '@/components/CapacityBar.vue'
-import { TRAILER_PALLETS } from '@/demo/data'
-import { formatEuros, formatKg } from '@/utils/format'
+import { DEFAULT_PALLET_POSITIONS } from '@/composables/useTrip'
+import { changeTripStatus, createTrip, type CreateTrip } from '@/api/trips'
+import { listVehicles, type Vehicle } from '@/api/vehicles'
+import { useSessionStore } from '@/stores/session'
+import { formatEuros, formatKg, formatKm } from '@/utils/format'
+import { distanceM, findPlace, knownPlaces } from '@/utils/places'
 
 const steps = [
   'Origen y destino',
@@ -16,27 +20,119 @@ const steps = [
 const current = ref(0)
 
 const form = reactive({
-  origin: 'Madrid (CTM)',
-  destination: 'Valencia (Puerto)',
+  origin: '',
+  destination: '',
   status: 'planned' as 'planned' | 'in_progress',
   departure: '',
   flexibilityH: 2,
-  loadedPallets: 18,
-  stop: 'Motilla del Palancar (Cuenca)',
+  vehicleId: '',
+  loadedPallets: 0,
+  loadedKg: 0,
+  stop: '',
   maxDetourKm: 25,
   maxDetourMin: 30,
 })
 
-const freePallets = computed(() => Math.max(0, TRAILER_PALLETS - form.loadedPallets))
+const session = useSessionStore()
+const vehicles = ref<Vehicle[]>([])
+watch(
+  () => session.orgId,
+  async () => {
+    await session.ensureLoaded()
+    vehicles.value =
+      session.orgId && session.isCarrier
+        ? (await listVehicles(session.orgId).catch(() => [])).filter((v) => v.active)
+        : []
+    form.vehicleId = vehicles.value[0]?.id ?? ''
+  },
+  { immediate: true },
+)
+const vehicle = computed(() => vehicles.value.find((v) => v.id === form.vehicleId))
+const total = computed(() => vehicle.value?.palletPositions ?? DEFAULT_PALLET_POSITIONS)
+
+const originPoint = computed(() => findPlace(form.origin))
+const destinationPoint = computed(() => findPlace(form.destination))
+const stopPoint = computed(() => (form.stop.trim() ? findPlace(form.stop) : null))
+const routeM = computed(() => {
+  const points = [originPoint.value, stopPoint.value, destinationPoint.value].filter((p) => p)
+  if (!originPoint.value || !destinationPoint.value) return null
+  let sum = 0
+  for (let i = 1; i < points.length; i++) sum += distanceM(points[i - 1]!, points[i]!)
+  return sum
+})
+
+const freePallets = computed(() => Math.max(0, total.value - form.loadedPallets))
 // Estimación orientativa hasta tener el motor de precios: 21-32 € por palé libre.
 const estimate = computed(() => ({
   min: freePallets.value * 2100,
   max: freePallets.value * 3200,
 }))
 
+const router = useRouter()
 const notice = ref('')
-function publish() {
-  notice.value = 'Borrador guardado. La publicación se activará cuando la API de viajes esté lista.'
+const error = ref('')
+const sending = ref(false)
+
+/** Comprueba el formulario y devuelve el alta para la API, o un mensaje de error. */
+function buildRequest(): CreateTrip | string {
+  if (!session.orgId || !session.isCarrier)
+    return 'Elige una empresa transportista en la cabecera o en Empresas y vehículos.'
+  if (!vehicle.value) return 'Da de alta un tráiler en Empresas y vehículos antes de publicar.'
+  if (!originPoint.value || !destinationPoint.value)
+    return 'Elige el origen y el destino de la lista de localidades (o escribe «lat, lon»).'
+  if (form.stop.trim() && !stopPoint.value)
+    return 'No reconocemos la parada intermedia: elígela de la lista o déjala vacía.'
+  if (!form.departure) return 'Indica la fecha y hora de salida.'
+  const stops: CreateTrip['stops'] = [{ location: originPoint.value, address: form.origin.trim() }]
+  if (stopPoint.value) stops.push({ location: stopPoint.value, address: form.stop.trim() })
+  stops.push({ location: destinationPoint.value, address: form.destination.trim() })
+  const v = vehicle.value
+  // La carga ya a bordo viaja de origen a destino; su volumen se reparte por posición.
+  const ownLoads: CreateTrip['ownLoads'] =
+    form.loadedPallets > 0 || form.loadedKg > 0
+      ? [
+          {
+            pickupStopIndex: 0,
+            dropoffStopIndex: stops.length - 1,
+            palletPositions: form.loadedPallets,
+            weightKg: form.loadedKg,
+            volumeM3:
+              Math.round(((Number(v.volumeM3) * form.loadedPallets) / v.palletPositions) * 100) /
+              100,
+          },
+        ]
+      : []
+  return {
+    vehicleId: v.id,
+    departureAt: new Date(form.departure).toISOString(),
+    departureFlexMin: form.flexibilityH * 60,
+    maxDetourKm: form.maxDetourKm,
+    maxDetourMin: form.maxDetourMin,
+    stops,
+    ownLoads,
+  }
+}
+
+async function publish() {
+  notice.value = ''
+  error.value = ''
+  const data = buildRequest()
+  if (typeof data === 'string') {
+    error.value = data
+    return
+  }
+  const orgId = session.orgId!
+  sending.value = true
+  try {
+    const trip = await createTrip(orgId, data)
+    await changeTripStatus(orgId, trip.id, 'publish')
+    if (form.status === 'in_progress') await changeTripStatus(orgId, trip.id, 'start')
+    await router.push(`/viajes/${trip.id}`)
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    sending.value = false
+  }
 }
 </script>
 
@@ -50,7 +146,7 @@ function publish() {
       <p class="muted">Publica tu ruta y rentabiliza el espacio libre de tu camión por tramos</p>
     </div>
     <span class="badge"
-      ><AppIcon name="shield" :size="14" /> Borrador guardado automáticamente</span
+      ><AppIcon name="shield" :size="14" /> Paso {{ current + 1 }} de {{ steps.length }}</span
     >
   </div>
 
@@ -78,17 +174,27 @@ function publish() {
       <section class="card section" :class="{ focus: current === 0 }">
         <h2><span class="num">1</span> Origen y destino</h2>
         <div class="two-cols">
-          <label class="field">Origen de carga <input v-model="form.origin" required /></label>
-          <label class="field">Destino final <input v-model="form.destination" required /></label>
+          <label class="field"
+            >Origen de carga
+            <input v-model="form.origin" list="places" placeholder="Ej.: Madrid" required
+          /></label>
+          <label class="field"
+            >Destino final
+            <input v-model="form.destination" list="places" placeholder="Ej.: Valencia" required
+          /></label>
         </div>
         <div class="map-placeholder" aria-hidden="true">
           <AppIcon name="map" :size="28" />
           <span class="small">Mapa de la ruta (pendiente de integrar el proveedor de mapas)</span>
         </div>
+        <datalist id="places">
+          <option v-for="p in knownPlaces" :key="p.name" :value="p.name" />
+        </datalist>
         <div class="chips small">
-          <span class="tag"><AppIcon name="route" :size="14" /> Corredor A-3</span>
-          <span class="tag">355 km</span>
-          <span class="tag"><AppIcon name="clock" :size="14" /> 3 h 45 min</span>
+          <span v-if="routeM != null" class="tag"
+            ><AppIcon name="route" :size="14" /> {{ formatKm(routeM) }} en línea recta</span
+          >
+          <span v-else class="tag">Elige origen y destino de la lista de localidades</span>
         </div>
       </section>
 
@@ -115,7 +221,7 @@ function publish() {
             </div>
           </div>
           <label class="field"
-            >Fecha y hora de salida <input v-model="form.departure" type="datetime-local"
+            >Fecha y hora de salida <input v-model="form.departure" type="datetime-local" required
           /></label>
           <label class="field"
             >Flexibilidad horaria
@@ -131,28 +237,48 @@ function publish() {
 
       <section class="card section" :class="{ focus: current === 2 }">
         <h2><span class="num">3</span> Vehículo y capacidad</h2>
-        <div class="vehicle panel">
+        <label v-if="vehicles.length > 1" class="field"
+          >Vehículo
+          <select v-model="form.vehicleId">
+            <option v-for="v in vehicles" :key="v.id" :value="v.id">{{ v.plate }}</option>
+          </select>
+        </label>
+        <div v-if="vehicle" class="vehicle panel">
           <span class="vehicle-icon"><AppIcon name="truck" :size="22" /></span>
           <div>
-            <p class="strong">Tráiler de lona · 13,60 m</p>
-            <p class="muted small">{{ TRAILER_PALLETS }} palés · Matrícula 4820-LBC</p>
+            <p class="strong">
+              Tráiler de lona ·
+              {{ (vehicle.innerLengthMm / 1000).toLocaleString('es-ES') }} m
+            </p>
+            <p class="muted small">{{ total }} palés · Matrícula {{ vehicle.plate }}</p>
           </div>
           <span class="badge"
-            ><AppIcon name="weight" :size="14" /> Peso máx. disponible: {{ formatKg(10500) }}</span
+            ><AppIcon name="weight" :size="14" /> Peso máx. disponible:
+            {{ formatKg(Math.max(0, vehicle.payloadKg - form.loadedKg)) }}</span
           >
         </div>
-        <label class="field"
-          >Palés ya cargados
-          <input v-model.number="form.loadedPallets" type="number" min="0" :max="TRAILER_PALLETS" />
-        </label>
-        <CapacityBar label="Ocupación actual" :free="freePallets" :total="TRAILER_PALLETS" />
+        <p v-else class="panel small">
+          No tienes vehículos activos.
+          <RouterLink to="/empresas">Da de alta un tráiler</RouterLink> para publicar el viaje.
+        </p>
+        <div class="two-cols">
+          <label class="field"
+            >Palés ya cargados
+            <input v-model.number="form.loadedPallets" type="number" min="0" :max="total" />
+          </label>
+          <label class="field"
+            >Peso ya cargado (kg)
+            <input v-model.number="form.loadedKg" type="number" min="0" step="100" />
+          </label>
+        </div>
+        <CapacityBar label="Ocupación actual" :free="freePallets" :total="total" />
       </section>
 
       <section class="card section" :class="{ focus: current === 3 }">
         <h2><span class="num">4</span> Paradas y desvío máximo</h2>
         <label class="field"
           >Parada intermedia
-          <input v-model="form.stop" />
+          <input v-model="form.stop" list="places" placeholder="Opcional" />
         </label>
         <div class="two-cols">
           <label class="field range">
@@ -211,6 +337,7 @@ function publish() {
         </li>
       </ul>
       <p v-if="notice" class="notice small" role="status">{{ notice }}</p>
+      <p v-if="error" class="error small" role="alert">{{ error }}</p>
       <div class="summary-actions">
         <button
           type="button"
@@ -228,7 +355,7 @@ function publish() {
         >
           Siguiente <AppIcon name="arrow-right" :size="16" />
         </button>
-        <button v-else type="button" class="btn btn-primary" @click="publish">
+        <button v-else type="button" class="btn btn-primary" :disabled="sending" @click="publish">
           Publicar viaje
         </button>
       </div>

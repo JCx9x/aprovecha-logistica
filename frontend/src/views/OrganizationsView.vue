@@ -8,9 +8,13 @@ import {
   type Organization,
 } from '@/api/organizations'
 import { createVehicle, listVehicles, type CreateVehicle, type Vehicle } from '@/api/vehicles'
+import { useSessionStore } from '@/stores/session'
+
+// La empresa seleccionada aquí es la empresa activa de toda la web (cabecera).
+const session = useSessionStore()
 
 const organizations = ref<Organization[]>([])
-const selectedId = ref<string>('')
+const selectedId = ref<string>(session.orgId ?? '')
 const vehicles = ref<Vehicle[]>([])
 const error = ref('')
 
@@ -29,12 +33,15 @@ async function run(action: () => Promise<void>) {
 const loadOrganizations = () =>
   run(async () => {
     organizations.value = await listOrganizations()
+    await session.ensureLoaded()
+    selectedId.value = session.orgId ?? ''
   })
 
 const addOrganization = () =>
   run(async () => {
     const org = await createOrganization({ ...newOrg })
     organizations.value.push(org)
+    await session.reload()
     selectedId.value = org.id
     newOrg.legalName = ''
     newOrg.taxId = ''
@@ -46,10 +53,14 @@ const addVehicle = () =>
     newVehicle.plate = ''
   })
 
-watch(selectedId, (id) =>
-  run(async () => {
-    vehicles.value = id ? await listVehicles(id) : []
-  }),
+watch(
+  selectedId,
+  (id) =>
+    run(async () => {
+      if (id) session.select(id)
+      vehicles.value = id ? await listVehicles(id) : []
+    }),
+  { immediate: true },
 )
 
 onMounted(loadOrganizations)

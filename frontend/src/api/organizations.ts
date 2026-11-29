@@ -1,0 +1,33 @@
+import { request } from './client'
+
+export type OrgKind = 'carrier' | 'shipper' | 'both'
+export type VerificationStatus = 'pending' | 'verified' | 'rejected' | 'expired'
+
+export interface Organization {
+  id: string
+  kind: OrgKind
+  legalName: string
+  taxId: string
+  countryCode: string
+  transportLicence: string | null
+  verification: VerificationStatus
+  createdAt: string
+}
+
+export interface CreateOrganization {
+  kind: OrgKind
+  legalName: string
+  taxId: string
+  transportLicence?: string
+}
+
+export const orgKindLabel: Record<OrgKind, string> = {
+  carrier: 'Transportista',
+  shipper: 'Cargador',
+  both: 'Transportista y cargador',
+}
+
+export const listOrganizations = () => request<Organization[]>('/api/organizations')
+
+export const createOrganization = (data: CreateOrganization) =>
+  request<Organization>('/api/organizations', { method: 'POST', body: JSON.stringify(data) })

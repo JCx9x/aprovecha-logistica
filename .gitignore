@@ -1,0 +1,15 @@
+# Backend
+juncan/target/
+*.class
+.idea/
+*.iml
+
+# Frontend (ver también frontend/.gitignore)
+node_modules/
+dist/
+
+# Entorno
+.env
+.env.*
+!.env.example
+.DS_Store

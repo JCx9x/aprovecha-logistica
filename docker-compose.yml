@@ -1,0 +1,57 @@
+# Levanta toda la aplicación sin instalar Java ni Node: solo hace falta Docker.
+#
+#   docker compose up --build        -> base de datos + backend + frontend
+#   docker compose up db             -> solo la base de datos
+#
+# Web:      http://localhost:5173   (recarga en caliente: edita frontend/src y se actualiza)
+# API:      http://localhost:8080
+# Postgres: localhost:5432  (logistica / logistica)
+#
+# Tras cambiar código del backend: docker compose up --build backend
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: logistica
+      POSTGRES_USER: logistica
+      POSTGRES_PASSWORD: logistica
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U logistica -d logistica"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./juncan
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/logistica
+      SPRING_DATASOURCE_USERNAME: logistica
+      SPRING_DATASOURCE_PASSWORD: logistica
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    environment:
+      API_PROXY_TARGET: http://backend:8080
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  db-data:

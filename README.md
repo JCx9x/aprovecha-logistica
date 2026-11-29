@@ -7,6 +7,7 @@ libre por tramos y los cargadores publican mercancía paletizada para encontrar 
 | --- | --- |
 | [`juncan/`](juncan) | API REST · Java 25 + Spring Boot 4 · PostgreSQL + PostGIS · Flyway |
 | [`frontend/`](frontend) | Web · Vue 3 + Vite + TypeScript · Vue Router + Pinia |
+| [`mobile/`](mobile) | App del conductor (iOS y Android) · Capacitor + Vue, reutiliza la web · [cómo compilar](docs/movil.md) |
 
 ## Arrancar todo con Docker (sin instalar Java ni Node)
 

@@ -4,7 +4,7 @@
 #   docker compose up db             -> solo la base de datos
 #
 # Web:      http://localhost:5173   (recarga en caliente: edita frontend/src y se actualiza)
-# API:      http://localhost:8080
+# API:      http://localhost:8081 (puerto externo configurable con BACKEND_PORT)
 # Postgres: localhost:5432  (logistica / logistica)
 #
 # Tras cambiar código del backend: docker compose up --build backend
@@ -33,7 +33,7 @@ services:
       SPRING_DATASOURCE_USERNAME: logistica
       SPRING_DATASOURCE_PASSWORD: logistica
     ports:
-      - "8080:8080"
+      - "${BACKEND_PORT:-8081}:8080"
     depends_on:
       db:
         condition: service_healthy

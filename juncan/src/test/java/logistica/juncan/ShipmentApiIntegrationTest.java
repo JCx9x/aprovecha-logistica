@@ -45,9 +45,7 @@ class ShipmentApiIntegrationTest {
 
     @Test
     void creaMercanciaConTotales() throws Exception {
-        String sub = "cognito-" + UUID.randomUUID();
-        String body = mvc.perform(post("/api/organizations/{orgId}/shipments", orgId)
-                        .with(jwt().jwt(j -> j.subject(sub).claim("email", sub + "@example.com").claim("name", "Ana")))
+        String body = mvc.perform(post("/api/organizations/{orgId}/shipments", orgId).with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(TestData.shipmentCordobaSevilla()))
                 .andExpect(status().isCreated())
@@ -71,9 +69,9 @@ class ShipmentApiIntegrationTest {
         String shipmentId = JsonPath.read(body, "$.id");
         String createdBy = JsonPath.read(body, "$.createdBy");
 
-        // El usuario del token se da de alta en users
+        // createdBy es el usuario del token (jwt() usa el sub "user")
         assertThat(jdbc.queryForObject("select cognito_sub from users where id = ?::uuid", String.class, createdBy))
-                .isEqualTo(sub);
+                .isEqualTo("user");
 
         mvc.perform(post("/api/organizations/{orgId}/shipments/{id}/publish", orgId, shipmentId).with(jwt()))
                 .andExpect(status().isOk())

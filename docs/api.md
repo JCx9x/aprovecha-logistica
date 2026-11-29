@@ -1,7 +1,9 @@
 # API REST
 
 Referencia rápida de los endpoints implementados. Convenciones (rutas, errores, unidades) en
-[backend.md](backend.md). Todas las rutas bajo `/api/**` exigen JWT salvo con el perfil `local`.
+[backend.md](backend.md). Todas las rutas bajo `/api/**` exigen JWT salvo con el perfil `local`; las de
+`/api/organizations/{orgId}/…` exigen además ser miembro de esa empresa (ver
+[autenticacion.md](autenticacion.md)).
 
 ## Formatos comunes
 
@@ -9,8 +11,8 @@ Referencia rápida de los endpoints implementados. Convenciones (rutas, errores,
 - **Fechas**: ISO 8601 con zona (`2026-12-10T06:00:00Z`); se devuelven en UTC.
 - **Enums**: el valor de la BD en minúsculas (`draft`, `own_stop`…), también en filtros
   (`?status=published`).
-- **Errores**: RFC 9457 (`application/problem+json`). `400` validación, `404` no existe o es de
-  otra empresa, `409` duplicado o referencia inválida, `422` regla de negocio incumplida (el
+- **Errores**: RFC 9457 (`application/problem+json`). `400` validación, `401` sin token o token
+  inválido, `403` no eres miembro de la empresa de la ruta, `404` no existe o es de otra empresa, `409` duplicado o referencia inválida, `422` regla de negocio incumplida (el
   motivo va en `detail`).
 
 ## Usuario actual
@@ -27,7 +29,7 @@ El usuario se da de alta en `users` en su primera petición (ver
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
-| `GET` | `/api/organizations` | Lista empresas |
+| `GET` | `/api/organizations` | Empresas del usuario (todas para el operador o en local) |
 | `POST` | `/api/organizations` | Alta de empresa; quien la crea queda como `owner` |
 | `GET` | `/api/organizations/{orgId}` | Detalle |
 | `GET` | `/api/organizations/{orgId}/members` | Miembros: `userId`, `fullName`, `email`, `role` |

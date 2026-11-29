@@ -8,6 +8,14 @@ import {
   type Organization,
 } from '@/api/organizations'
 import { createVehicle, listVehicles, type CreateVehicle, type Vehicle } from '@/api/vehicles'
+import {
+  listVerificationDocuments,
+  uploadVerificationDocument,
+  verificationDocumentLabel,
+  verificationStatusLabel,
+  type VerificationDocument,
+  type VerificationDocumentType,
+} from '@/api/verification'
 import { useSessionStore } from '@/stores/session'
 
 // La empresa seleccionada aquí es la empresa activa de toda la web (cabecera).
@@ -16,7 +24,13 @@ const session = useSessionStore()
 const organizations = ref<Organization[]>([])
 const selectedId = ref<string>(session.orgId ?? '')
 const vehicles = ref<Vehicle[]>([])
+const verificationDocuments = ref<VerificationDocument[]>([])
 const error = ref('')
+const selectedFile = ref<File | null>(null)
+const verificationForm = reactive<{
+  docType: VerificationDocumentType
+  expiresOn: string
+}>({ docType: 'tax_id', expiresOn: '' })
 
 const newOrg = reactive<CreateOrganization>({ kind: 'carrier', legalName: '', taxId: '' })
 const newVehicle = reactive<CreateVehicle>({ plate: '', payloadKg: 24000, volumeM3: 90 })
@@ -53,12 +67,39 @@ const addVehicle = () =>
     newVehicle.plate = ''
   })
 
+const loadVerification = async (id: string) => {
+  verificationDocuments.value = session.isCarrier ? await listVerificationDocuments(id) : []
+}
+
+const onFileChange = (event: Event) => {
+  selectedFile.value = (event.target as HTMLInputElement).files?.[0] ?? null
+}
+
+const uploadDocument = () =>
+  run(async () => {
+    if (!selectedId.value || !selectedFile.value) return
+    await uploadVerificationDocument(
+      selectedId.value,
+      verificationForm.docType,
+      selectedFile.value,
+      verificationForm.expiresOn,
+    )
+    verificationDocuments.value = await listVerificationDocuments(selectedId.value)
+    selectedFile.value = null
+    verificationForm.expiresOn = ''
+    const input = document.querySelector<HTMLInputElement>('#verification-file')
+    if (input) input.value = ''
+    await session.reload()
+  })
+
 watch(
   selectedId,
   (id) =>
     run(async () => {
       if (id) session.select(id)
       vehicles.value = id ? await listVehicles(id) : []
+      if (id) await loadVerification(id)
+      else verificationDocuments.value = []
     }),
   { immediate: true },
 )
@@ -145,6 +186,66 @@ onMounted(loadOrganizations)
         </form>
       </template>
     </section>
+
+    <section v-if="selectedId && session.isCarrier" class="card verification-card">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Cumplimiento</p>
+          <h2>Verificación</h2>
+        </div>
+        <span class="badge" :class="`badge-${session.org?.verification ?? 'warning'}`">
+          {{ verificationStatusLabel[session.org?.verification ?? 'pending'] }}
+        </span>
+      </div>
+      <p class="muted">
+        Aporta el CIF/NIF, la tarjeta de transporte y el seguro de mercancías. El operador revisará
+        cada documento antes de habilitar la actividad transportista.
+      </p>
+
+      <div v-if="verificationDocuments.length" class="document-list">
+        <article v-for="document in verificationDocuments" :key="document.id" class="document-row">
+          <div>
+            <strong>{{ verificationDocumentLabel[document.docType] }}</strong>
+            <p class="muted small">{{ document.originalFilename }}</p>
+          </div>
+          <div class="document-meta">
+            <span class="badge" :class="`badge-${document.status}`">
+              {{ verificationStatusLabel[document.status] }}
+            </span>
+            <span v-if="document.expiresOn" class="muted small">
+              Caduca el {{ document.expiresOn }}
+            </span>
+            <span v-if="document.rejectionReason" class="error small">
+              {{ document.rejectionReason }}
+            </span>
+          </div>
+        </article>
+      </div>
+      <p v-else class="muted">Todavía no has aportado documentos.</p>
+
+      <form class="form verification-form" @submit.prevent="uploadDocument">
+        <h3>Añadir documento</h3>
+        <label class="field"
+          >Tipo
+          <select v-model="verificationForm.docType">
+            <option v-for="(label, type) in verificationDocumentLabel" :key="type" :value="type">
+              {{ label }}
+            </option>
+          </select>
+        </label>
+        <label class="field"
+          >Fecha de caducidad (opcional)
+          <input v-model="verificationForm.expiresOn" type="date" />
+        </label>
+        <label class="field"
+          >Archivo
+          <input id="verification-file" type="file" required @change="onFileChange" />
+        </label>
+        <button class="btn btn-primary" type="submit" :disabled="!selectedFile">
+          Subir documento
+        </button>
+      </form>
+    </section>
   </div>
 </template>
 
@@ -175,5 +276,44 @@ onMounted(loadOrganizations)
   text-align: left;
   padding: 6px 4px;
   border-bottom: 1px solid var(--color-border);
+}
+.verification-card {
+  margin-top: 16px;
+}
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.document-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.document-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-alt);
+}
+.document-row p {
+  margin-top: 2px;
+}
+.document-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  text-align: right;
+}
+.verification-form {
+  margin-top: 16px;
+  padding-top: 16px;
 }
 </style>

@@ -37,11 +37,12 @@ public final class OrganizationDtos {
     }
 
     /** Usuario actual y sus empresas (GET /api/me). */
-    public record MeResponse(UUID id, String email, String fullName, String locale, List<MembershipResponse> memberships) {
+    public record MeResponse(UUID id, String email, String fullName, String locale, boolean operator,
+            List<MembershipResponse> memberships) {
 
-        static MeResponse from(User u, List<OrganizationService.MembershipView> memberships) {
+        static MeResponse from(User u, boolean operator, List<OrganizationService.MembershipView> memberships) {
             return new MeResponse(u.getId(), u.getEmail(), u.getFullName(), u.getLocale(),
-                    memberships.stream().map(MembershipResponse::from).toList());
+                    operator, memberships.stream().map(MembershipResponse::from).toList());
         }
     }
 

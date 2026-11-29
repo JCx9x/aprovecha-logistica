@@ -18,6 +18,6 @@ public class MeController {
 
     @GetMapping
     public MeResponse me() {
-        return MeResponse.from(service.currentUser(), service.membershipsOfCurrentUser());
+        return MeResponse.from(service.currentUser(), service.isOperator(), service.membershipsOfCurrentUser());
     }
 }

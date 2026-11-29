@@ -11,6 +11,7 @@ juncan/src/main/java/logistica/juncan/
 ├── config/          # SecurityConfig, CorsConfig y otra configuración transversal
 ├── shared/          # ApiExceptionHandler, excepciones, GeoPoint y utilidades comunes
 ├── organizations/   # módulo: empresas
+├── verification/    # documentos y revisión de empresas transportistas
 ├── fleet/           # módulo: vehículos (úsalo como ejemplo)
 ├── trips/           # módulo: viajes, paradas, cargas a bordo y tramos (TripCapacityService)
 ├── shipments/       # módulo: mercancías y sus líneas (ShipmentTotals)
@@ -65,6 +66,9 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
 - **Permisos por empresa**: no los compruebes en cada controlador; `OrganizationAccessInterceptor`
   ya exige ser miembro en `/api/organizations/{orgId}/…`. Si añades rutas de empresa, cuélgalas de
   ese prefijo. Lo que ve la contraparte (vía coincidencias o reservas) sí lo filtra el servicio.
+- **Documentos de verificación**: el módulo `verification` recibe multipart, valida el tipo y la
+  caducidad y usa `VerificationDocumentStorage`. En local la implementación guarda el fichero en
+  `app.verification.storage-dir`; se puede sustituir por S3 sin cambiar el servicio.
 - **Usuario actual**: `organizations.CurrentUserService.currentUserId()` devuelve el id de
   `users` del `sub` del JWT y lo da de alta la primera vez; con el perfil `local` usa un usuario
   de desarrollo fijo (`cognito_sub = local-dev`).

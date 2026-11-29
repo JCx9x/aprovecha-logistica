@@ -44,6 +44,11 @@ const router = createRouter({
       component: () => import('../views/OrganizationsView.vue'),
     },
     {
+      path: '/operador/verificacion',
+      name: 'verification-review',
+      component: () => import('../views/VerificationReviewView.vue'),
+    },
+    {
       path: '/entrar',
       name: 'login',
       component: () => import('../views/LoginView.vue'),

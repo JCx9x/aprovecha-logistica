@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-tertiary-fixed-variant": "#6e3900", "inverse-on-surface": "#eff1f3", "primary-fixed": "#c9e6ff", "secondary-fixed-dim": "#8ad0ef", "on-primary": "#ffffff", "primary-fixed-dim": "#a5cbea", "secondary": "#0f6682", "on-error": "#ffffff", "inverse-surface": "#2d3133", "on-secondary": "#ffffff", "on-primary-fixed": "#001e2f", "surface-container": "#eceef0", "on-secondary-fixed-variant": "#004d64", "inverse-primary": "#a5cbea", "secondary-container": "#98defe", "outline-variant": "#c2c7cd", "surface-bright": "#f8f9fb", "on-tertiary-container": "#ea8621", "tertiary-container": "#562b00", "surface-container-highest": "#e0e3e5", "surface": "#f8f9fb", "primary-container": "#0e3a53", "surface-variant": "#e0e3e5", "on-primary-fixed-variant": "#234a64", "primary": "#002437", "on-tertiary-fixed": "#2f1500", "surface-container-low": "#f2f4f6", "tertiary": "#371900", "secondary-fixed": "#bde9ff", "background": "#f8f9fb", "on-secondary-container": "#07637f", "on-surface": "#191c1e", "on-secondary-fixed": "#001f2a", "outline": "#72787d", "surface-dim": "#d8dadc", "on-surface-variant": "#42474d", "on-background": "#191c1e", "on-primary-container": "#7ea4c1", "tertiary-fixed": "#ffdcc3", "surface-container-lowest": "#ffffff", "surface-container-high": "#e6e8ea", "on-error-container": "#93000a", "on-tertiary": "#ffffff", "error-container": "#ffdad6", "error": "#ba1a1a", "surface-tint": "#3c627d", "tertiary-fixed-dim": "#ffb77d" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-xl": "2rem", "gutter-desktop": "1.5rem", "margin-desktop": "2rem", "space-lg": "1.5rem", "gutter": "1rem", "gutter-tablet": "1rem", "margin": "1rem", "space-md": "1rem", "space-sm": "0.5rem", "margin-tablet": "1.5rem", "space-xs": "0.25rem" }, "fontFamily": { "headline-xl": ["Inter"], "body-md": ["Inter"], "label-sm": ["Inter"], "body-sm": ["Inter"], "headline-xl-mobile": ["Inter"], "headline-lg": ["Inter"], "headline-lg-mobile": ["Inter"], "body-lg": ["Inter"], "headline-md": ["Inter"], "label-md": ["Inter"], "label-lg": ["Inter"], "code-data": ["Inter"], "headline-sm": ["Inter"] }, "fontSize": { "headline-xl": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "headline-xl-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }], "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }], "headline-lg-mobile": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.005em", "fontWeight": "600" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "600" }], "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }], "code-data": ["13px", { "lineHeight": "18px", "fontWeight": "500" }], "headline-sm": ["16px", { "lineHeight": "24px", "fontWeight": "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;min-height:100vh;}body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] pt-safe"><div class="h-16 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><div class="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[20px]">local_shipping</span></div><div class="flex flex-col min-w-0"><div class="flex items-center gap-space-xs"><span class="font-headline-sm text-headline-sm text-primary tracking-tight font-bold truncate">FleteLibre</span><span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase tracking-wider">B2B</span></div><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#2BB673] animate-pulse shrink-0"></span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Red Operativa Conectada</span></div></div></div><div class="flex items-center gap-space-sm shrink-0"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-surface"><div class="flex flex-col w-full">
+<!-- Micro Navegación Superior -->
+<div class="px-margin pt-space-xs pb-space-sm flex items-center justify-between">
+<button class="inline-flex items-center gap-1.5 text-secondary hover:text-primary transition-colors py-1" type="button">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+<span class="font-label-lg text-label-lg">Volver al mapa</span>
+</button>
+<div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-code-data text-code-data">
+<span class="material-symbols-outlined text-[14px]">folder_open</span>
+<span>Expediente #FL-2024-089</span>
+</div>
+</div>
+<!-- Cabecera de Coincidencia Principal -->
+<div class="px-margin pb-space-md">
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-space-sm">
+<div class="flex items-center justify-between gap-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-lg-mobile text-headline-lg-mobile text-primary tracking-tight">Coincidencia #CO-4820</span>
+</div>
+<div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2BB673]/15 text-[#137a47] font-label-sm text-label-sm font-bold shrink-0">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+<span>98% compatible</span>
+</div>
+</div>
+<!-- Estado operativo -->
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+          Pendiente de confirmación
+        </span>
+<span class="text-on-surface-variant font-body-sm text-body-sm">· Expira en 14m</span>
+</div>
+<!-- Ruta Valdepeñas -> Córdoba con Nodos -->
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs">
+<div class="flex items-start gap-space-sm">
+<div class="flex flex-col items-center pt-1 shrink-0">
+<span class="w-3 h-3 rounded-full bg-primary flex items-center justify-center">
+<span class="w-1 h-1 rounded-full bg-surface-container-lowest"></span>
+</span>
+<div class="w-0.5 h-6 bg-outline-variant my-0.5"></div>
+<span class="w-3 h-3 rounded-full bg-secondary flex items-center justify-center">
+<span class="w-1 h-1 rounded-full bg-surface-container-lowest"></span>
+</span>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-between h-14">
+<div class="flex items-center justify-between min-w-0">
+<div class="flex items-baseline gap-1.5 min-w-0">
+<span class="font-headline-sm text-headline-sm text-primary font-bold truncate">Valdepeñas</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Pol. Ind. Entrecaminos</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">Hoy 11:30</span>
+</div>
+<div class="flex items-center justify-between min-w-0">
+<div class="flex items-baseline gap-1.5 min-w-0">
+<span class="font-headline-sm text-headline-sm text-secondary font-bold truncate">Córdoba</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Pol. Ind. Las Quemadas</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">15:45 aprox.</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Ficha Comparativa Compacta: Tu Camión vs Mercancía -->
+<div class="px-margin pb-space-md">
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-secondary text-[20px]">sync_alt</span>
+<span class="font-headline-sm text-headline-sm text-primary">Análisis de acople</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-[#2BB673]">check_circle</span>
+<span>Desvío mínimo</span>
+</div>
+</div>
+<!-- Métricas Impacto Ruta -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="bg-surface-container-low p-space-sm rounded-lg flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary text-[20px]">alt_route</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Desvío de ruta</span>
+<span class="font-headline-sm text-headline-sm text-primary font-bold">+14 km</span>
+</div>
+</div>
+<div class="bg-surface-container-low p-space-sm rounded-lg flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary text-[20px]">schedule</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Tiempo extra</span>
+<span class="font-headline-sm text-headline-sm text-primary font-bold">+18 min</span>
+</div>
+</div>
+</div>
+<!-- Tarjetas duales Camión vs Carga -->
+<div class="flex flex-col gap-space-sm">
+<!-- Tu Camión -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-secondary text-[18px]">local_shipping</span>
+<span class="font-label-lg text-label-lg text-primary">Tu vehículo actual</span>
+</div>
+<span class="font-code-data text-code-data text-on-surface-variant">Iveco Stralis 460</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>Ubicación: <strong>A-4 P.K. 194</strong> (a 14 km carga)</span>
+<span class="text-[#137a47] font-bold">12 EPAL libres</span>
+</div>
+<!-- Barra lineal de capacidad -->
+<div class="w-full bg-surface-container-highest h-2.5 rounded-full overflow-hidden flex mt-1">
+<div class="bg-outline h-full" style="width: 63%;"></div>
+<div class="bg-[#2BB673] h-full" style="width: 37%;"></div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant pt-0.5">
+<span>21 Ocupados</span>
+<span class="text-[#137a47] font-semibold">12 Disponibles (36.4 m³)</span>
+</div>
+</div>
+<!-- Mercancía Ofertada -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="material-symbols-outlined text-tertiary-container text-[18px]">inventory_2</span>
+<span class="font-label-lg text-label-lg text-primary truncate">AgroLogística Manchega S.L.</span>
+</div>
+<div class="flex items-center gap-0.5 text-on-tertiary-container font-label-sm text-label-sm shrink-0">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="font-bold">4.9</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-space-xs text-body-sm font-body-sm text-on-surface">
+<div>Carga: <strong>4 EPAL (2.400 kg)</strong></div>
+<div class="text-right">Tipo: <strong>Conservas secas</strong></div>
+<div class="text-on-surface-variant">Ventana recogida:</div>
+<div class="text-right font-semibold text-primary">Hoy 11:30 - 13:00 h</div>
+</div>
+<!-- Representación de espacio requerido -->
+<div class="bg-surface-container-lowest p-2 rounded flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Ocupación estimada:</span>
+<span class="font-label-sm text-label-sm text-secondary font-bold">4 de tus 12 palés libres (33%)</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Tarjeta de Precio Transparente y Módulo de Contraoferta -->
+<div class="px-margin pb-space-md">
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-md flex flex-col gap-space-md">
+<!-- Encabezado de Precio Recomendado -->
+<div class="flex items-start justify-between">
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Precio Sugerido Algorítmico</span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#2BB673]"></span>
+</div>
+<div class="flex items-baseline gap-2 mt-0.5">
+<span class="font-headline-xl-mobile text-headline-xl-mobile text-primary font-bold tracking-tight">280 €</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">(70 € / EPAL)</span>
+</div>
+</div>
+<div class="text-right">
+<span class="px-2 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm">
+            Sin comisiones ocultas
+          </span>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Editable · Negociable</p>
+</div>
+</div>
+<!-- Desglose de Precio Colapsable -->
+<details class="group bg-surface-container-low rounded-lg p-space-sm transition-all">
+<summary class="flex items-center justify-between cursor-pointer list-none select-none font-label-lg text-label-lg text-primary">
+<span class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px] text-secondary">receipt_long</span>
+            Ver desglose transparente del cálculo
+          </span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-open:rotate-180 transition-transform">expand_more</span>
+</summary>
+<div class="pt-space-sm mt-space-xs flex flex-col gap-2 font-body-sm text-body-sm text-on-surface-variant">
+<div class="flex justify-between items-center">
+<span>Capacidad lineal (4 EPAL · 1.6 m):</span>
+<span class="font-code-data text-code-data text-on-surface font-semibold">185,00 €</span>
+</div>
+<div class="flex justify-between items-center">
+<span>Compensación desvío (+14 km):</span>
+<span class="font-code-data text-code-data text-on-surface font-semibold">+45,00 €</span>
+</div>
+<div class="flex justify-between items-center">
+<span>Operación maniobra muelle Valdepeñas:</span>
+<span class="font-code-data text-code-data text-on-surface font-semibold">+15,00 €</span>
+</div>
+<div class="flex justify-between items-center">
+<span>Incentivo FleteLibre (reducción vacío):</span>
+<span class="font-code-data text-code-data text-[#137a47] font-semibold">+35,00 €</span>
+</div>
+<div class="pt-2 flex justify-between items-center font-bold text-primary">
+<span>Total neto a percibir por transportista:</span>
+<span class="font-headline-sm text-headline-sm">280,00 €</span>
+</div>
+</div>
+</details>
+<!-- Contraoferta Interactiva -->
+<div class="flex flex-col gap-space-sm pt-space-xs">
+<div class="flex items-center justify-between">
+<label class="font-label-lg text-label-lg text-primary" for="priceInput">¿Deseas contraofertar?</label>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Preajuste rápido:</span>
+</div>
+<!-- Chips de selección rápida -->
+<div class="grid grid-cols-3 gap-space-xs">
+<button class="quick-price-chip py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-headline-sm text-headline-sm text-center transition-colors font-bold" data-amount="260" type="button">
+            260 €
+          </button>
+<button class="quick-price-chip py-2 px-3 rounded-lg bg-primary-container text-on-primary font-headline-sm text-headline-sm text-center transition-colors font-bold shadow-sm" data-amount="280" type="button">
+            280 €
+          </button>
+<button class="quick-price-chip py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-headline-sm text-headline-sm text-center transition-colors font-bold" data-amount="300" type="button">
+            300 €
+          </button>
+</div>
+<!-- Input numérico fino -->
+<div class="relative flex items-center">
+<div class="absolute left-3 flex items-center pointer-events-none text-on-surface-variant">
+<span class="material-symbols-outlined text-[20px]">payments</span>
+</div>
+<input class="w-full h-11 pl-10 pr-12 rounded-lg bg-surface-container-low font-headline-sm text-headline-sm text-primary font-bold focus:outline-none focus:bg-surface-container-lowest" id="priceInput" placeholder="Importe" type="number" value="280"/>
+<div class="absolute right-3 font-headline-sm text-headline-sm text-on-surface-variant">€</div>
+</div>
+<!-- Justificación opcional -->
+<div>
+<textarea class="w-full p-space-sm rounded-lg bg-surface-container-low text-body-sm font-body-sm text-primary placeholder-on-surface-variant focus:outline-none focus:bg-surface-container-lowest resize-none" placeholder="Nota o justificación para Manuel (ej. hora estimada exacta o rampa)..." rows="2"></textarea>
+</div>
+<!-- Botones de Acción Clave -->
+<div class="flex flex-col gap-space-xs pt-space-xs">
+<button class="w-full h-12 rounded-lg bg-[#F28C28] hover:bg-[#D9771C] text-on-primary font-label-lg text-label-lg font-bold flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99]" id="btnAccept" type="button">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+<span id="btnAcceptText">Aceptar carga por 280 €</span>
+</button>
+<button class="w-full h-10 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-lg text-label-lg flex items-center justify-center gap-1.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">handshake</span>
+<span>Enviar contraoferta personalizada</span>
+</button>
+<div class="flex justify-center pt-1">
+<button class="text-error font-label-md text-label-md hover:underline py-1 px-3" type="button">
+              Rechazar coincidencia sin penalización
+            </button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Panel de Chat Directo con Manuel Robledo -->
+<div class="px-margin pb-space-md">
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
+<!-- Cabecera del Chat -->
+<div class="p-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="relative shrink-0">
+<div class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-bold">
+              MR
+            </div>
+<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#2BB673] ring-2 ring-surface-container-lowest"></span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1 min-w-0">
+<span class="font-headline-sm text-headline-sm text-primary font-bold truncate">Manuel Robledo</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">verified</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant truncate">Gestor de Tráfico · AgroLogística</span>
+</div>
+</div>
+<a class="w-9 h-9 rounded-full bg-surface-container-lowest text-secondary hover:bg-secondary hover:text-on-secondary flex items-center justify-center shadow-sm transition-colors shrink-0" href="tel:+34900000000">
+<span class="material-symbols-outlined text-[20px]">call</span>
+</a>
+</div>
+<!-- Hilo de Mensajes -->
+<div class="p-space-md flex flex-col gap-space-sm max-h-72 overflow-y-auto bg-surface-bright" id="chatThread">
+<!-- Mensaje Cargador 1 -->
+<div class="flex flex-col items-start max-w-[85%] self-start">
+<div class="bg-surface-container-lowest p-space-sm rounded-2xl rounded-tl-none shadow-sm text-body-sm font-body-sm text-on-surface">
+            Buenos días. La carga está lista en muelle 3 con transpaleta a pie de vehículo. ¿Llegarías sobre 11:30 h?
+          </div>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-1 pl-1">10:52 · Manuel</span>
+</div>
+<!-- Mensaje Transportista 1 -->
+<div class="flex flex-col items-end max-w-[85%] self-end">
+<div class="bg-primary text-on-primary p-space-sm rounded-2xl rounded-tr-none shadow-sm text-body-sm font-body-sm">
+            Hola Manuel, voy en P.K. 194 de la A-4. Llego a las 11:45 h sin problema.
+          </div>
+<div class="flex items-center gap-1 font-label-sm text-label-sm text-on-surface-variant mt-1 pr-1">
+<span>10:54 · Tú</span>
+<span class="material-symbols-outlined text-[13px] text-secondary">done_all</span>
+</div>
+</div>
+<!-- Mensaje Cargador 2 -->
+<div class="flex flex-col items-start max-w-[85%] self-start">
+<div class="bg-surface-container-lowest p-space-sm rounded-2xl rounded-tl-none shadow-sm text-body-sm font-body-sm text-on-surface">
+            Perfecto, te reservamos muelle en cuanto confirmes aquí la oferta de 280 €.
+          </div>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-1 pl-1">10:55 · Manuel</span>
+</div>
+</div>
+<!-- Píldoras de Respuesta Rápida -->
+<div class="px-space-md py-space-xs bg-surface-container-low flex items-center gap-space-xs overflow-x-auto no-scrollbar">
+<button class="quick-reply-btn whitespace-nowrap px-3 py-1 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm hover:bg-surface-container transition-colors shadow-sm" type="button">
+          Llego en 20 min
+        </button>
+<button class="quick-reply-btn whitespace-nowrap px-3 py-1 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm hover:bg-surface-container transition-colors shadow-sm" type="button">
+          ¿Muelle libre?
+        </button>
+<button class="quick-reply-btn whitespace-nowrap px-3 py-1 rounded-full bg-surface-container-lowest text-primary font-label-sm text-label-sm hover:bg-surface-container transition-colors shadow-sm" type="button">
+          Confirmo 11:45 h
+        </button>
+</div>
+<!-- Caja de Entrada de Chat -->
+<div class="p-space-sm bg-surface-container-low flex items-center gap-space-xs">
+<button class="w-9 h-9 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-primary flex items-center justify-center shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">attach_file</span>
+</button>
+<button class="w-9 h-9 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-primary flex items-center justify-center shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">photo_camera</span>
+</button>
+<input class="flex-1 h-10 px-space-sm rounded-lg bg-surface-container-lowest text-body-sm font-body-sm text-primary placeholder-on-surface-variant focus:outline-none min-w-0" id="chatInput" placeholder="Escribe un mensaje a Manuel..." type="text"/>
+<button class="w-10 h-10 rounded-lg bg-secondary text-on-secondary hover:bg-primary flex items-center justify-center shrink-0 transition-colors" id="btnSendMessage" type="button">
+<span class="material-symbols-outlined text-[20px]">send</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Micro Garantías y Sellos Operativos FleteLibre al Pie -->
+<div class="px-margin pb-space-lg">
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-[#2BB673]/15 text-[#137a47] flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">security</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-lg text-label-lg text-primary">Custodia y e-CMR Seguro</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Fondos retenidos en cuenta escrow hasta descarga conforme.</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-space-sm pt-space-xs">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-secondary">fact_check</span>
+<span>e-CMR Digital oficial</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-[#2BB673]">schedule</span>
+<span>Pago en 48h hábiles</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function initMatchInteraction() {
+    const priceInput = document.getElementById('priceInput');
+    const btnAcceptText = document.getElementById('btnAcceptText');
+    const chips = document.querySelectorAll('.quick-price-chip');
+    const chatInput = document.getElementById('chatInput');
+    const btnSendMessage = document.getElementById('btnSendMessage');
+    const chatThread = document.getElementById('chatThread');
+    const quickReplyBtns = document.querySelectorAll('.quick-reply-btn');
+
+    function updateAcceptPrice(value) {
+      if (!value) return;
+      btnAcceptText.textContent = `Aceptar carga por ${value} €`;
+      chips.forEach(chip => {
+        if (chip.getAttribute('data-amount') === String(value)) {
+          chip.classList.remove('bg-surface-container-low', 'text-primary');
+          chip.classList.add('bg-primary-container', 'text-on-primary', 'shadow-sm');
+        } else {
+          chip.classList.add('bg-surface-container-low', 'text-primary');
+          chip.classList.remove('bg-primary-container', 'text-on-primary', 'shadow-sm');
+        }
+      });
+    }
+
+    if (priceInput) {
+      priceInput.addEventListener('input', (e) => {
+        updateAcceptPrice(e.target.value);
+      });
+    }
+
+    chips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const val = chip.getAttribute('data-amount');
+        if (priceInput) {
+          priceInput.value = val;
+          updateAcceptPrice(val);
+        }
+      });
+    });
+
+    function sendMessage(text) {
+      if (!text || !text.trim()) return;
+      const msgWrapper = document.createElement('div');
+      msgWrapper.className = 'flex flex-col items-end max-w-[85%] self-end';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bg-primary text-on-primary p-space-sm rounded-2xl rounded-tr-none shadow-sm text-body-sm font-body-sm';
+      bubble.textContent = text.trim();
+
+      const meta = document.createElement('div');
+      meta.className = 'flex items-center gap-1 font-label-sm text-label-sm text-on-surface-variant mt-1 pr-1';
+      meta.innerHTML = '<span>Ahora · Tú</span><span class="material-symbols-outlined text-[13px] text-secondary">done</span>';
+
+      msgWrapper.appendChild(bubble);
+      msgWrapper.appendChild(meta);
+      chatThread.appendChild(msgWrapper);
+      chatThread.scrollTop = chatThread.scrollHeight;
+    }
+
+    if (btnSendMessage && chatInput) {
+      btnSendMessage.addEventListener('click', () => {
+        sendMessage(chatInput.value);
+        chatInput.value = '';
+      });
+
+      chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          sendMessage(chatInput.value);
+          chatInput.value = '';
+        }
+      });
+    }
+
+    quickReplyBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        sendMessage(btn.textContent);
+      });
+    });
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-2px_12px_rgba(0,0,0,0.05)]" data-active-classes="text-secondary"><div class="h-16 px-space-xs flex items-center justify-around"><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[22px]">dashboard</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span></a><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="mapa" href="#"><span class="material-symbols-outlined text-[22px]">map</span><span class="font-label-sm text-label-sm mt-0.5">Mapa</span></a><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="viajes" href="#"><span class="material-symbols-outlined text-[22px]">rv_hookup</span><span class="font-label-sm text-label-sm mt-0.5">Viajes</span></a><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="envios" href="#"><span class="material-symbols-outlined text-[22px]">inventory_2</span><span class="font-label-sm text-label-sm mt-0.5">Envíos</span></a><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] relative text-on-surface-variant hover:text-on-surface transition-colors" data-path="mensajes" href="#"><div class="relative flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">chat_bubble</span><span class="absolute -top-1 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-error text-on-error font-label-sm text-[9px] flex items-center justify-center leading-none font-bold">3</span></div><span class="font-label-sm text-label-sm mt-0.5">Mensajes</span></a></div></nav></body></html>

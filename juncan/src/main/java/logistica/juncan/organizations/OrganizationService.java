@@ -25,9 +25,12 @@ public class OrganizationService {
     private final UserRepository users;
     private final CurrentUserService currentUser;
     private final EntityManager entityManager;
+    private final OrganizationAccess access;
 
     public OrganizationService(OrganizationRepository repository, MembershipRepository memberships,
-            UserRepository users, CurrentUserService currentUser, EntityManager entityManager) {
+            UserRepository users, CurrentUserService currentUser, EntityManager entityManager,
+            OrganizationAccess access) {
+        this.access = access;
         this.repository = repository;
         this.memberships = memberships;
         this.users = users;
@@ -35,8 +38,14 @@ public class OrganizationService {
         this.entityManager = entityManager;
     }
 
+    /** Todas para el operador o en local; si no, solo las empresas del usuario. */
+    @Transactional
     public List<Organization> findAll() {
-        return repository.findAll();
+        if (!access.restricted()) {
+            return repository.findAll();
+        }
+        return repository.findAllById(memberships.findByUserId(currentUser.currentUserId()).stream()
+                .map(Membership::getOrgId).toList());
     }
 
     public Organization get(UUID id) {

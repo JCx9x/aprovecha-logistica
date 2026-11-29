@@ -62,6 +62,9 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
   exponen como acciones `POST /…/{id}/publish`, `/cancel`, etc.
 - **Rutas REST**: en plural y anidadas cuando hay pertenencia
   (`/api/organizations/{orgId}/vehicles`). JSON en camelCase.
+- **Permisos por empresa**: no los compruebes en cada controlador; `OrganizationAccessInterceptor`
+  ya exige ser miembro en `/api/organizations/{orgId}/…`. Si añades rutas de empresa, cuélgalas de
+  ese prefijo. Lo que ve la contraparte (vía coincidencias o reservas) sí lo filtra el servicio.
 - **Usuario actual**: `organizations.CurrentUserService.currentUserId()` devuelve el id de
   `users` del `sub` del JWT y lo da de alta la primera vez; con el perfil `local` usa un usuario
   de desarrollo fijo (`cognito_sub = local-dev`).
@@ -89,7 +92,8 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
 - `ApiIntegrationTest`: `@SpringBootTest` + MockMvc contra un PostGIS real en Testcontainers
   (`TestcontainersConfiguration`, necesita Docker) o contra la BD de `DB_URL` si está definida.
 - Con seguridad activa, las peticiones se autentican con `jwt()` de `spring-security-test` y el
-  `JwtDecoder` se sustituye por un mock.
+  `JwtDecoder` se sustituye por un mock. `jwt()` usa el `sub` `user`, propietario de las empresas
+  que crea `TestData`; para probar permisos, otro `sub` (ver [autenticacion.md](autenticacion.md#tests)).
 - Cada endpoint nuevo: al menos el caso feliz, la validación (400) y el no encontrado (404).
 - Un fichero de test por módulo (`TripApiIntegrationTest`…); las altas repetidas (empresa,
   vehículo) están en `TestData`.

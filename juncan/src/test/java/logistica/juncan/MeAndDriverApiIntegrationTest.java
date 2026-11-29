@@ -55,7 +55,7 @@ class MeAndDriverApiIntegrationTest {
         orgId = JsonPath.read(body, "$.id");
         userId = JsonPath.read(mvc.perform(get("/api/me").with(owner()))
                 .andReturn().getResponse().getContentAsString(), "$.id");
-        vehicleId = TestData.vehicle(mvc, orgId, 12);
+        vehicleId = TestData.vehicle(mvc, owner(), orgId, 12);
     }
 
     @Test
@@ -70,7 +70,7 @@ class MeAndDriverApiIntegrationTest {
                 .andExpect(jsonPath("$.memberships[0].kind").value("carrier"))
                 .andExpect(jsonPath("$.memberships[0].role").value("owner"));
 
-        mvc.perform(get("/api/organizations/{id}/members", orgId).with(jwt()))
+        mvc.perform(get("/api/organizations/{id}/members", orgId).with(owner()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].userId").value(userId))
@@ -79,7 +79,7 @@ class MeAndDriverApiIntegrationTest {
         // Otro usuario no tiene empresas
         mvc.perform(get("/api/me").with(jwt().jwt(j -> j.subject("otro-" + UUID.randomUUID()))))
                 .andExpect(jsonPath("$.memberships.length()").value(0));
-        mvc.perform(get("/api/organizations/{id}/members", UUID.randomUUID()).with(jwt()))
+        mvc.perform(get("/api/organizations/{id}/members", UUID.randomUUID()).with(owner()))
                 .andExpect(status().isNotFound());
     }
 
@@ -87,7 +87,7 @@ class MeAndDriverApiIntegrationTest {
     void conductorVeSuViajeYMarcaParadas() throws Exception {
         String json = TripApiIntegrationTest.viajeAlbaceteCadiz(vehicleId)
                 .replace("\"maxDetourKm\":40,", "\"maxDetourKm\":40,\"driverId\":\"%s\",".formatted(userId));
-        String tripId = TestData.trip(mvc, orgId, json, true);
+        String tripId = TestData.trip(mvc, owner(), orgId, json, true);
 
         String body = mvc.perform(get("/api/me/trips").with(owner()))
                 .andExpect(status().isOk())
@@ -101,29 +101,29 @@ class MeAndDriverApiIntegrationTest {
 
         String stops = "/api/organizations/{orgId}/trips/{tripId}/stops/{stopId}/";
         // Sin iniciar el viaje no se marcan paradas
-        mvc.perform(post(stops + "arrive", orgId, tripId, origin).with(jwt()))
+        mvc.perform(post(stops + "arrive", orgId, tripId, origin).with(owner()))
                 .andExpect(status().isUnprocessableContent());
-        mvc.perform(post("/api/organizations/{orgId}/trips/{id}/start", orgId, tripId).with(jwt()))
+        mvc.perform(post("/api/organizations/{orgId}/trips/{id}/start", orgId, tripId).with(owner()))
                 .andExpect(status().isOk());
 
-        mvc.perform(post(stops + "depart", orgId, tripId, origin).with(jwt()))
+        mvc.perform(post(stops + "depart", orgId, tripId, origin).with(owner()))
                 .andExpect(status().isUnprocessableContent());
-        mvc.perform(post(stops + "arrive", orgId, tripId, origin).with(jwt()))
+        mvc.perform(post(stops + "arrive", orgId, tripId, origin).with(owner()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stops[0].arrivedAt").exists());
-        mvc.perform(post(stops + "arrive", orgId, tripId, origin).with(jwt()))
+        mvc.perform(post(stops + "arrive", orgId, tripId, origin).with(owner()))
                 .andExpect(status().isUnprocessableContent());
-        mvc.perform(post(stops + "depart", orgId, tripId, origin).with(jwt()))
+        mvc.perform(post(stops + "depart", orgId, tripId, origin).with(owner()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stops[0].departedAt").exists())
                 .andExpect(jsonPath("$.stops[1].arrivedAt").doesNotExist());
-        mvc.perform(post(stops + "arrive", orgId, tripId, cordoba).with(jwt()))
+        mvc.perform(post(stops + "arrive", orgId, tripId, cordoba).with(owner()))
                 .andExpect(status().isOk());
-        mvc.perform(post(stops + "arrive", orgId, tripId, UUID.randomUUID()).with(jwt()))
+        mvc.perform(post(stops + "arrive", orgId, tripId, UUID.randomUUID()).with(owner()))
                 .andExpect(status().isNotFound());
 
         // Sin conductor, el viaje desaparece de «Mi viaje»
-        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(jwt())
+        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(owner())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"driverId\":null}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.driverId").doesNotExist());
@@ -133,12 +133,12 @@ class MeAndDriverApiIntegrationTest {
 
     @Test
     void conductorTieneQueSerDeLaEmpresa() throws Exception {
-        String tripId = TestData.trip(mvc, orgId, TripApiIntegrationTest.viajeAlbaceteCadiz(vehicleId), false);
-        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(jwt())
+        String tripId = TestData.trip(mvc, owner(), orgId, TripApiIntegrationTest.viajeAlbaceteCadiz(vehicleId), false);
+        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(owner())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"driverId\":\"%s\"}".formatted(UUID.randomUUID())))
                 .andExpect(status().isUnprocessableContent());
-        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(jwt())
+        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(owner())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"driverId\":\"%s\"}".formatted(userId)))
                 .andExpect(status().isOk())

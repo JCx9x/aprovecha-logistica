@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { computed, onMounted } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import { useSessionStore } from '@/stores/session'
+import { authEnabled, currentUser, isLoggedIn, logout } from '@/auth/cognito'
 
 const session = useSessionStore()
-onMounted(() => session.ensureLoaded())
+const route = useRoute()
+// Login y vuelta de Cognito: sin navegación ni llamadas a la API.
+const isPublic = computed(() => Boolean(route.meta.public))
+const user = computed(() => (authEnabled && !isPublic.value ? currentUser() : null))
+onMounted(() => {
+  if (!authEnabled || isLoggedIn()) session.ensureLoaded()
+})
 
 // En móvil la navegación pasa a una barra inferior con icono y etiqueta corta
 // (maquetas móviles de docs/diseno/movil/).
@@ -25,14 +32,14 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
       <RouterLink to="/" class="brand">
         <BrandLogo :size="36" />
       </RouterLink>
-      <nav class="main-nav" aria-label="Principal">
+      <nav v-if="!isPublic" class="main-nav" aria-label="Principal">
         <RouterLink v-for="link in links" :key="link.to" :to="link.to">
           <AppIcon class="nav-icon" :name="link.icon" :size="22" />
           <span class="nav-label">{{ link.label }}</span>
           <span class="nav-short">{{ link.short }}</span>
         </RouterLink>
       </nav>
-      <div class="company">
+      <div v-if="!isPublic" class="company">
         <select
           v-if="session.organizations.length > 1"
           class="company-select"
@@ -49,6 +56,15 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
         <span v-if="session.org?.verification === 'verified'" class="company-verified">
           <AppIcon name="verified" :size="14" /> Verificado
         </span>
+        <button
+          v-if="user"
+          type="button"
+          class="logout"
+          :title="user.email ?? undefined"
+          @click="logout()"
+        >
+          Cerrar sesión
+        </button>
       </div>
     </div>
   </header>
@@ -124,6 +140,19 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
   align-items: flex-end;
   font-size: 12px;
   line-height: 1.3;
+}
+.logout {
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #a9c6d8;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.logout:hover {
+  color: #fff;
 }
 .company-name {
   font-weight: 600;

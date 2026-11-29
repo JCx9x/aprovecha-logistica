@@ -35,6 +35,19 @@ public class User {
     protected User() {
     }
 
+    /** Actualiza email y nombre con los del token cuando vienen y han cambiado. */
+    void updateProfile(String email, String fullName) {
+        if (email != null && !email.equals(this.email)) {
+            this.email = email;
+            if (this.fullName.endsWith(CurrentUserService.PLACEHOLDER_EMAIL_DOMAIN) && fullName == null) {
+                this.fullName = email;
+            }
+        }
+        if (fullName != null && !fullName.equals(this.fullName)) {
+            this.fullName = fullName;
+        }
+    }
+
     public UUID getId() { return id; }
     public String getCognitoSub() { return cognitoSub; }
     public String getEmail() { return email; }

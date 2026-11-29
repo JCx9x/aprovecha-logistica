@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
+import { authEnabled, isLoggedIn } from '../auth/cognito'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -42,7 +43,26 @@ const router = createRouter({
       name: 'organizations',
       component: () => import('../views/OrganizationsView.vue'),
     },
+    {
+      path: '/entrar',
+      name: 'login',
+      component: () => import('../views/LoginView.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/auth/callback',
+      name: 'auth-callback',
+      component: () => import('../views/AuthCallbackView.vue'),
+      meta: { public: true },
+    },
   ],
+})
+
+// Con Cognito activo, todas las pantallas salvo las públicas exigen sesión.
+router.beforeEach((to) => {
+  if (authEnabled && !to.meta.public && !isLoggedIn()) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
 })
 
 export default router

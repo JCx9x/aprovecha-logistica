@@ -8,16 +8,25 @@ import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** Altas comunes para los tests de integración, con datos únicos (la BD es compartida). */
+/**
+ * Altas comunes para los tests de integración, con datos únicos (la BD es compartida). Sin
+ * {@code auth}, las peticiones van con {@code jwt()} (usuario {@code user}), que queda como
+ * propietario de las empresas que crea.
+ */
 final class TestData {
 
     private TestData() {
     }
 
     static String organization(MockMvc mvc, String kind) throws Exception {
+        return organization(mvc, jwt(), kind);
+    }
+
+    static String organization(MockMvc mvc, RequestPostProcessor auth, String kind) throws Exception {
         String taxId = "B" + UUID.randomUUID().toString().substring(0, 8);
-        String body = mvc.perform(post("/api/organizations").with(jwt())
+        String body = mvc.perform(post("/api/organizations").with(auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"kind":"%s","legalName":"Empresa %s SL","taxId":"%s"}
@@ -28,8 +37,12 @@ final class TestData {
     }
 
     static String vehicle(MockMvc mvc, String orgId, int palletPositions) throws Exception {
+        return vehicle(mvc, jwt(), orgId, palletPositions);
+    }
+
+    static String vehicle(MockMvc mvc, RequestPostProcessor auth, String orgId, int palletPositions) throws Exception {
         String plate = UUID.randomUUID().toString().substring(0, 7);
-        String body = mvc.perform(post("/api/organizations/{id}/vehicles", orgId).with(jwt())
+        String body = mvc.perform(post("/api/organizations/{id}/vehicles", orgId).with(auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"plate":"%s","payloadKg":24000,"volumeM3":90.00,"palletPositions":%d}
@@ -54,13 +67,17 @@ final class TestData {
 
     /** Alta (y publicación opcional) de un viaje; devuelve su id. */
     static String trip(MockMvc mvc, String orgId, String json, boolean publish) throws Exception {
-        String body = mvc.perform(post("/api/organizations/{orgId}/trips", orgId).with(jwt())
+        return trip(mvc, jwt(), orgId, json, publish);
+    }
+
+    static String trip(MockMvc mvc, RequestPostProcessor auth, String orgId, String json, boolean publish) throws Exception {
+        String body = mvc.perform(post("/api/organizations/{orgId}/trips", orgId).with(auth)
                         .contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(body, "$.id");
         if (publish) {
-            mvc.perform(post("/api/organizations/{orgId}/trips/{id}/publish", orgId, id).with(jwt()))
+            mvc.perform(post("/api/organizations/{orgId}/trips/{id}/publish", orgId, id).with(auth))
                     .andExpect(status().isOk());
         }
         return id;
@@ -68,13 +85,17 @@ final class TestData {
 
     /** Alta (y publicación opcional) de una mercancía; devuelve su id. */
     static String shipment(MockMvc mvc, String orgId, String json, boolean publish) throws Exception {
-        String body = mvc.perform(post("/api/organizations/{orgId}/shipments", orgId).with(jwt())
+        return shipment(mvc, jwt(), orgId, json, publish);
+    }
+
+    static String shipment(MockMvc mvc, RequestPostProcessor auth, String orgId, String json, boolean publish) throws Exception {
+        String body = mvc.perform(post("/api/organizations/{orgId}/shipments", orgId).with(auth)
                         .contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(body, "$.id");
         if (publish) {
-            mvc.perform(post("/api/organizations/{orgId}/shipments/{id}/publish", orgId, id).with(jwt()))
+            mvc.perform(post("/api/organizations/{orgId}/shipments/{id}/publish", orgId, id).with(auth))
                     .andExpect(status().isOk());
         }
         return id;

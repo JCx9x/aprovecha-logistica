@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import TrailerGrid from '@/components/TrailerGrid.vue'
 import {
   activeTrip,
   confirmedLoads,
@@ -118,16 +119,7 @@ const totals = computed(() => ({
         <strong>{{ TRAILER_PALLETS - leg.freePallets }} palés</strong></span
       >
     </div>
-    <div class="trailer-wrap">
-      <div class="cab" aria-hidden="true">Cabina</div>
-      <ol class="trailer" aria-label="Posiciones de palé del tráiler, de cabina a puertas">
-        <li v-for="s in slots" :key="s.n" class="slot" :class="s.load ? 'occ' : 'free'">
-          <span class="slot-n">#{{ s.n }}</span>
-          <span class="slot-label">{{ s.load ?? 'Libre' }}</span>
-        </li>
-      </ol>
-      <div class="doors" aria-hidden="true">Portón</div>
-    </div>
+    <TrailerGrid :slots="slots" />
   </section>
 
   <section class="card block flush">
@@ -362,69 +354,6 @@ h1 {
 }
 .sw.occ {
   background: var(--color-occupied);
-}
-.trailer-wrap {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
-  gap: 8px;
-  align-items: stretch;
-  padding: 16px;
-  border-radius: var(--radius);
-  background: var(--color-surface-alt);
-  overflow-x: auto;
-}
-.cab,
-.doors {
-  display: grid;
-  place-items: center;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  border-radius: var(--radius);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.cab {
-  background: var(--color-primary);
-  color: #fff;
-}
-.doors {
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
-}
-.trailer {
-  display: grid;
-  grid-template-rows: repeat(3, 1fr);
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(56px, 1fr);
-  gap: 6px;
-  list-style: none;
-  margin: 0;
-  padding: 10px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-.slot {
-  display: grid;
-  gap: 2px;
-  padding: 6px;
-  border-radius: 6px;
-  font-size: 11px;
-  color: #fff;
-  min-height: 52px;
-}
-.slot.occ {
-  background: var(--color-occupied);
-}
-.slot.free {
-  background: var(--color-free);
-  font-weight: 700;
-}
-.slot-n {
-  opacity: 0.85;
 }
 .table-wrap {
   overflow-x: auto;

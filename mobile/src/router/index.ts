@@ -3,7 +3,11 @@ import TripView from '../views/TripView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [{ path: '/', name: 'trip', component: TripView }],
+  scrollBehavior: () => ({ top: 0 }),
+  routes: [
+    { path: '/', name: 'trip', component: TripView },
+    { path: '/entrega', name: 'delivery', component: () => import('../views/DeliveryView.vue') },
+  ],
 })
 
 export default router

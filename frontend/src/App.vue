@@ -1,43 +1,33 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
-import AppIcon from '@/components/AppIcon.vue'
+import { RouterLink, RouterView } from 'vue-router'
+import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import { myCompany } from '@/demo/data'
 
-const links = [
-  { to: '/', label: 'Inicio' },
-  { to: '/mapa', label: 'Mapa' },
-  { to: '/viajes/demo', label: 'Mis viajes' },
-  { to: '/operaciones/demo', label: 'Mis envíos' },
-  { to: '/empresas', label: 'Empresas y vehículos' },
+// En móvil la navegación pasa a una barra inferior con icono y etiqueta corta
+// (maquetas móviles de docs/diseno/movil/).
+const links: { to: string; label: string; short: string; icon: IconName }[] = [
+  { to: '/', label: 'Inicio', short: 'Inicio', icon: 'grid' },
+  { to: '/mapa', label: 'Mapa', short: 'Mapa', icon: 'map' },
+  { to: '/viajes/demo', label: 'Mis viajes', short: 'Viajes', icon: 'truck' },
+  { to: '/operaciones/demo', label: 'Mis envíos', short: 'Envíos', icon: 'package' },
+  { to: '/empresas', label: 'Empresas y vehículos', short: 'Empresa', icon: 'building' },
 ]
-
-const menuOpen = ref(false)
-const route = useRoute()
-watch(
-  () => route.fullPath,
-  () => (menuOpen.value = false),
-)
 </script>
 
 <template>
   <header class="topbar">
     <div class="topbar-inner">
       <RouterLink to="/" class="brand">
-        <AppIcon name="truck" :size="22" />
+        <span class="brand-icon"><AppIcon name="truck" :size="20" /></span>
         <!-- TODO: nombre y logotipo pendientes (docs/producto/decisiones-abiertas.md) -->
         [Nombre]
       </RouterLink>
-      <button
-        class="menu-toggle"
-        :aria-expanded="menuOpen"
-        aria-controls="main-nav"
-        @click="menuOpen = !menuOpen"
-      >
-        Menú
-      </button>
-      <nav id="main-nav" :class="{ open: menuOpen }" aria-label="Principal">
-        <RouterLink v-for="link in links" :key="link.to" :to="link.to">{{ link.label }}</RouterLink>
+      <nav class="main-nav" aria-label="Principal">
+        <RouterLink v-for="link in links" :key="link.to" :to="link.to">
+          <AppIcon class="nav-icon" :name="link.icon" :size="22" />
+          <span class="nav-label">{{ link.label }}</span>
+          <span class="nav-short">{{ link.short }}</span>
+        </RouterLink>
       </nav>
       <div class="company">
         <span class="company-name">{{ myCompany.name }}</span>
@@ -78,7 +68,6 @@ watch(
   align-items: center;
   gap: 24px;
   min-height: 64px;
-  flex-wrap: wrap;
 }
 .brand {
   display: inline-flex;
@@ -89,12 +78,16 @@ watch(
   font-size: 16px;
   text-decoration: none;
 }
-nav {
+.brand-icon {
+  display: inline-grid;
+  place-items: center;
+}
+.main-nav {
   display: flex;
   gap: 4px;
   flex: 1;
 }
-nav a {
+.main-nav a {
   padding: 8px 14px;
   border-radius: var(--radius);
   color: #a9c6d8;
@@ -102,13 +95,17 @@ nav a {
   font-size: 13px;
   font-weight: 600;
 }
-nav a:hover {
+.main-nav a:hover {
   color: #fff;
   background: rgb(255 255 255 / 0.08);
 }
-nav a.router-link-exact-active {
+.main-nav a.router-link-exact-active {
   color: #fff;
   background: var(--color-primary-light);
+}
+.nav-icon,
+.nav-short {
+  display: none;
 }
 .company {
   display: flex;
@@ -125,18 +122,6 @@ nav a.router-link-exact-active {
   align-items: center;
   gap: 4px;
   color: #bde9ff;
-}
-.menu-toggle {
-  display: none;
-  margin-left: auto;
-  border: 1px solid rgb(255 255 255 / 0.3);
-  border-radius: var(--radius);
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  padding: 6px 12px;
-  cursor: pointer;
 }
 .container {
   padding-top: 32px;
@@ -166,20 +151,68 @@ nav a.router-link-exact-active {
 }
 
 @media (max-width: 960px) {
-  .menu-toggle {
+  .main-nav a {
+    padding: 8px 10px;
+  }
+}
+
+/* Móvil: cabecera compacta y navegación en barra inferior fija. */
+@media (max-width: 768px) {
+  .topbar-inner {
+    min-height: 56px;
+    justify-content: space-between;
+  }
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius);
+    background: var(--color-primary-light);
+  }
+  .company-name {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .main-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    gap: 0;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+  .main-nav a {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 6px 2px;
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+  .main-nav a:hover {
+    color: var(--color-primary);
+    background: transparent;
+  }
+  .main-nav a.router-link-exact-active {
+    color: var(--color-primary-light);
+    background: transparent;
+  }
+  .nav-icon,
+  .nav-short {
     display: block;
   }
-  .company {
+  .nav-label {
     display: none;
   }
-  nav {
-    display: none;
-    flex-basis: 100%;
-    flex-direction: column;
-    padding-bottom: 12px;
+  .container {
+    padding-top: 16px;
   }
-  nav.open {
-    display: flex;
+  /* Deja sitio a la barra inferior. */
+  .footer {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
   }
 }
 </style>

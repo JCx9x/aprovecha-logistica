@@ -1,62 +1,40 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import AppIcon from '@web/components/AppIcon.vue'
 import CapacityBar from '@web/components/CapacityBar.vue'
+import TrailerGrid from '@web/components/TrailerGrid.vue'
+import { activeTrip, TRAILER_PALLETS, trailerSlots } from '@web/demo/data'
 
-import { takeDeliveryNotePhoto } from '@/native/camera'
-import type { LocationPing } from '@/native/location-ping'
 import { registerPush, type PushStatus } from '@/native/push'
-import { openLocationSettings, startTracking, TrackingPermissionError } from '@/native/tracking'
 
-// Datos de ejemplo hasta que exista el módulo de viajes (historia E1-5).
-const nextStop = { kind: 'Entrega', place: 'Córdoba · Polígono Las Quemadas', time: '11:30' }
-const demoLegs = [
-  { label: 'Albacete → Córdoba', free: 12, total: 33 },
-  { label: 'Córdoba → Sevilla', free: 8, total: 33 },
-]
-
-// --- Seguimiento GPS (E11-1). TODO(E11-2): enviar las posiciones a la API.
-let stopTracking: (() => Promise<void>) | null = null
-const tracking = ref(false)
-const lastPing = ref<LocationPing | null>(null)
-const trackingError = ref<string | null>(null)
-const permissionDenied = ref(false)
-
-async function toggleTracking() {
-  trackingError.value = null
-  if (stopTracking) {
-    await stopTracking()
-    stopTracking = null
-    tracking.value = false
-    return
-  }
-  try {
-    stopTracking = await startTracking(
-      (ping) => (lastPing.value = ping),
-      (error) => {
-        permissionDenied.value = error instanceof TrackingPermissionError
-        trackingError.value = error.message
-      },
-    )
-    tracking.value = true
-  } catch (error) {
-    trackingError.value = error instanceof Error ? error.message : 'No se pudo iniciar.'
-  }
-}
-
-onBeforeUnmount(() => stopTracking?.())
-
-// --- Fotos del albarán (E11-3). TODO: subir a S3 con URL prefirmada y guardar en delivery_proofs.
-const photos = ref<string[]>([])
-const photoError = ref<string | null>(null)
-
-async function addPhoto() {
-  photoError.value = null
-  try {
-    photos.value.push(await takeDeliveryNotePhoto())
-  } catch (error) {
-    photoError.value = error instanceof Error ? error.message : 'No se pudo hacer la foto.'
-  }
-}
+// Datos de ejemplo hasta conectar la API de viajes (historia E1-5).
+const trip = activeTrip
+const leg = trip.legs[0]!
+const occupied = TRAILER_PALLETS - leg.freePallets
+const stops = [
+  {
+    place: 'Valdepeñas',
+    detail: 'Pol. Ind. Entrecaminos · Recogida 4 palés',
+    time: '11:30',
+    state: 'Siguiente',
+    icon: 'package',
+  },
+  {
+    place: 'Córdoba',
+    detail: 'Pol. Ind. Las Quemadas · Entrega',
+    time: '15:15',
+    state: 'Estimado',
+    icon: 'map-pin',
+  },
+  {
+    place: 'Cádiz (Puerto)',
+    detail: 'Zona Franca · Descarga final',
+    time: '19:40',
+    state: 'Final de ruta',
+    icon: 'building',
+  },
+] as const
 
 // --- Avisos push (E10-2). TODO: enviar el token a la API cuando exista el endpoint.
 const pushStatus = ref<PushStatus | null>(null)
@@ -73,96 +51,184 @@ const pushMessages: Record<PushStatus, string> = {
 </script>
 
 <template>
-  <section class="card">
-    <p class="muted">Siguiente parada · {{ nextStop.time }}</p>
-    <h1>{{ nextStop.kind }}: {{ nextStop.place }}</h1>
-    <div class="legs">
-      <CapacityBar v-for="leg in demoLegs" :key="leg.label" v-bind="leg" />
+  <section class="card vehicle">
+    <div class="vehicle-head">
+      <span class="plate">{{ trip.plate }}</span>
+      <h1>{{ trip.vehicle }}</h1>
+      <span class="badge badge-info badge-dot">En ruta</span>
     </div>
-  </section>
-
-  <section class="card">
-    <h2>Seguimiento</h2>
-    <p v-if="!tracking" class="muted">
-      Solo se comparte tu ubicación durante esta operación, desde la recogida hasta la entrega.
+    <p class="panel route">
+      <AppIcon name="map-pin" :size="16" />
+      <strong>{{ trip.legs[0]!.from }}</strong>
+      <AppIcon name="arrow-right" :size="14" />
+      <strong>{{ trip.legs[trip.legs.length - 1]!.to }}</strong>
+      <span class="muted small route-km">A-4 · km 198</span>
     </p>
-    <p v-else class="status-active" role="status">
-      Seguimiento activo
-      <span v-if="lastPing">
-        · {{ lastPing.latitude.toFixed(4) }}, {{ lastPing.longitude.toFixed(4) }}
-        <template v-if="lastPing.speedKmh != null"> · {{ lastPing.speedKmh }} km/h</template>
-      </span>
+    <p class="cap-title small">
+      <span>Capacidad en semirremolque</span>
+      <strong class="free-text">{{ leg.freePallets }} / {{ TRAILER_PALLETS }} libres</strong>
     </p>
-    <button
-      class="btn btn-block"
-      :class="tracking ? '' : 'btn-primary'"
-      type="button"
-      @click="toggleTracking"
-    >
-      {{ tracking ? 'Detener seguimiento' : 'Iniciar seguimiento' }}
-    </button>
-    <p v-if="trackingError" class="error" role="alert">
-      {{ trackingError }}
-      <button v-if="permissionDenied" class="link" type="button" @click="openLocationSettings">
-        Abrir ajustes
-      </button>
+    <TrailerGrid :slots="trailerSlots" compact />
+    <p class="legend small">
+      <span><i class="sw occ" /> {{ occupied }} ocupados</span>
+      <span class="free-text"><i class="sw free" /> {{ leg.freePallets }} libres</span>
     </p>
   </section>
 
-  <section class="card">
-    <h2>Albarán</h2>
-    <div v-if="photos.length" class="photos">
-      <img v-for="src in photos" :key="src" :src="src" alt="Foto del albarán" />
-    </div>
-    <button class="btn btn-block" type="button" @click="addPhoto">Hacer foto del albarán</button>
-    <p v-if="photoError" class="error" role="alert">{{ photoError }}</p>
+  <RouterLink to="/entrega" class="next card">
+    <span class="next-icon"><AppIcon name="navigation" :size="20" /></span>
+    <span>
+      <span class="eyebrow">Siguiente parada · {{ stops[0].time }} h</span>
+      <strong class="next-place">Recogida: {{ stops[0].place }}</strong>
+      <span class="small muted">{{ stops[0].detail }}</span>
+    </span>
+    <AppIcon name="arrow-right" />
+  </RouterLink>
+
+  <section class="card stack-sm">
+    <h2>Capacidad por tramo</h2>
+    <CapacityBar
+      v-for="l in trip.legs"
+      :key="l.from"
+      :label="`${l.from} → ${l.to}`"
+      :free="l.freePallets"
+      :total="TRAILER_PALLETS"
+    />
   </section>
 
-  <section class="card">
+  <section class="stack-sm">
+    <h2>Próximas paradas</h2>
+    <article v-for="s in stops" :key="s.place" class="card stop">
+      <span class="stop-icon"><AppIcon :name="s.icon" :size="18" /></span>
+      <div class="stop-text">
+        <strong>{{ s.place }}</strong>
+        <span class="small muted">{{ s.detail }}</span>
+      </div>
+      <div class="stop-time">
+        <strong>{{ s.time }}</strong>
+        <span class="small muted">{{ s.state }}</span>
+      </div>
+    </article>
+  </section>
+
+  <section class="card stack-sm">
     <h2>Avisos</h2>
     <p v-if="pushStatus" class="muted" role="status">{{ pushMessages[pushStatus] }}</p>
-    <button v-else class="btn btn-block" type="button" @click="enablePush">Activar avisos</button>
+    <template v-else>
+      <p class="muted small">Te avisamos de nuevas cargas en tu ruta y cambios en las paradas.</p>
+      <button class="btn btn-block" type="button" @click="enablePush">Activar avisos</button>
+    </template>
   </section>
 </template>
 
 <style scoped>
 h1 {
-  font-size: 1.3rem;
-  margin: 4px 0 16px;
+  font-size: 18px;
 }
 h2 {
-  font-size: 1.1rem;
-  margin-top: 0;
+  font-size: 16px;
 }
-.legs {
+.vehicle {
   display: grid;
   gap: 12px;
 }
-.status-active {
+.vehicle-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.vehicle-head .badge {
+  margin-left: auto;
+}
+.plate {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.route {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--color-primary);
 }
-.error {
-  color: var(--color-error);
+.route-km {
+  margin-left: auto;
 }
-.link {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  color: var(--color-primary-light);
-  text-decoration: underline;
+.cap-title,
+.legend {
+  display: flex;
+  justify-content: space-between;
 }
-.photos {
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.sw.occ {
+  background: var(--color-occupied);
+}
+.sw.free {
+  background: var(--color-free);
+}
+.next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--color-primary-soft);
+  border-color: transparent;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+.next > span:nth-child(2) {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
+  flex: 1;
 }
-.photos img {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
+.next-place {
+  font-size: 16px;
+}
+.next-icon,
+.stop-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+.stop-icon {
+  background: var(--color-surface-alt);
+}
+.stack-sm {
+  display: grid;
+  gap: 12px;
+}
+.stop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.stop-text {
+  display: grid;
+  flex: 1;
+  color: var(--color-primary);
+}
+.stop-time {
+  display: grid;
+  justify-items: end;
+  color: var(--color-primary);
 }
 </style>

@@ -7,6 +7,7 @@ Logística B2B Tráiler») y exportada el 29/11/2026. Las reglas de diseño que 
 - `capturas/`: captura de cada pantalla (escritorio, reducida a 1280 px de ancho).
 - `html/`: HTML exportado por Stitch (Tailwind por CDN). Ábrelo en el navegador para ver la
   maqueta; **no es código de la aplicación** ni se copia tal cual.
+- `movil/`: las mismas pantallas en versión móvil (ver más abajo).
 - [DESIGN.md](DESIGN.md): pautas del sistema de diseño «Logística B2B Conectada» de Stitch.
 
 ## Pantallas y vistas Vue
@@ -44,10 +45,30 @@ de `frontend/src/demo/data.ts`.
 - Se omiten datos sin respaldo en el modelo del MVP (tacógrafo, telemetría de neumáticos,
   CO₂…), salvo lo imprescindible para que la pantalla se entienda.
 
-## App del conductor
+## Maquetas móviles
 
-Todas las maquetas son de escritorio. Las vistas web son responsive (el conductor usa la web
-desde el móvil); cuando haya maquetas de móvil se aplicarán también a la app de `mobile/`.
+En [movil/](movil/) están las versiones móviles de las mismas 7 pantallas (exportadas el
+29/11/2026, 390 px de ancho a 2×): `movil/capturas/` y `movil/html/`. Se aplican así:
+
+- **Web en móvil** (≤ 768 px): cabecera compacta y navegación en barra inferior fija con icono
+  (Inicio, Mapa, Viajes, Envíos, Empresa); en Inicio el viaje activo va antes que las
+  oportunidades e incluye la planta del tráiler en miniatura; en Detalle del viaje la planta se
+  dibuja en vertical (cabina arriba, 3 palés por fila). La planta es el componente compartido
+  `TrailerGrid.vue`, que cambia de orientación según el ancho disponible.
+- **App del conductor** (`mobile/`): solo las pantallas del conductor, como dice
+  [../movil.md](../movil.md). «Mi viaje» toma de la maqueta *Inicio* la tarjeta del vehículo con
+  la planta del tráiler y los próximos tramos; «Entrega» toma de *Operación en curso* el
+  progreso, el seguimiento GPS, la prueba de entrega (fotos y QR de firma) y la incidencia.
+  Barra inferior con esas dos pestañas.
+
+Desviaciones propias de las maquetas móviles, además de las de arriba:
+
+- La app del conductor no incluye *Publicar mercancía*, *Mapa de oportunidades* ni
+  *Coincidencia* (son del cargador y del jefe de tráfico) ni la pestaña de mensajes.
+- Se omiten métricas sin respaldo en el modelo del MVP (facturación, CO₂, km en vacío evitados,
+  ejes del tractor) y los botones «Google Maps» / «Waze».
+- En *Detalle del viaje* la maqueta colorea la planta por carga (azules); se mantiene gris =
+  ocupado y verde = libre.
 
 ## Cómo actualizar las maquetas
 

@@ -4,7 +4,8 @@ import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CapacityBar from '@/components/CapacityBar.vue'
 import OpportunityCard from '@/components/OpportunityCard.vue'
-import { activeTrip, opportunities, TRAILER_PALLETS } from '@/demo/data'
+import TrailerGrid from '@/components/TrailerGrid.vue'
+import { activeTrip, opportunities, TRAILER_PALLETS, trailerSlots } from '@/demo/data'
 import { formatKg } from '@/utils/format'
 
 const apiStatus = ref<'cargando' | 'UP' | 'sin conexión'>('cargando')
@@ -128,6 +129,7 @@ const stops = [trip.legs[0]!.from, ...trip.legs.map((l) => l.to)]
           <span class="muted">Ruta planificada:</span>
           <p class="strong">{{ stops.join(' › ') }}</p>
         </div>
+        <TrailerGrid :slots="trailerSlots" compact />
         <p class="eyebrow">Capacidad por tramos ({{ TRAILER_PALLETS }} palés)</p>
         <CapacityBar
           v-for="(leg, i) in trip.legs"
@@ -335,6 +337,19 @@ a.shortcut:hover {
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Móvil: como en la maqueta móvil, primero el viaje activo y luego las oportunidades. */
+@media (max-width: 768px) {
+  .layout > aside {
+    order: -1;
+  }
+  .hero {
+    padding: 16px;
+  }
+  .hero h1 {
+    font-size: 22px;
   }
 }
 </style>

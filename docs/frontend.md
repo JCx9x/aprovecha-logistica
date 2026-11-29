@@ -36,7 +36,11 @@ variables CSS en `src/assets/main.css`, junto con las clases base (`.card`, `.pa
 variables y clases, no valores hexadecimales sueltos. Importes con `formatEuros(céntimos)` de
 `src/utils/format.ts`. Una sola `.btn-primary` (naranja) por pantalla: un test lo comprueba.
 
-Debe funcionar en móvil: el conductor usa la web desde el teléfono hasta tener la app.
+Debe funcionar en móvil: el conductor usa la web desde el teléfono hasta tener la app. Por
+debajo de 768 px la navegación pasa a una barra inferior fija (maquetas de
+[diseno/movil/](diseno/README.md#maquetas-móviles)). Los componentes que reutiliza la app del
+conductor (`CapacityBar`, `TrailerGrid`, `AppIcon`) solo usan imports relativos
+(ver [movil.md](movil.md)).
 
 ## Código compartido con la app móvil
 

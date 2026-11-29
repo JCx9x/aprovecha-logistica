@@ -14,7 +14,9 @@ cámara o las notificaciones push.
 - Es el mismo patrón que tendrá el backoffice (segunda app Vue que reutiliza código de la web).
 
 Lo que se reutiliza no se copia: la app importa directamente de `frontend/src` con el alias
-`@web` (cliente de API, componentes como `CapacityBar`, paleta en `assets/main.css`).
+`@web` (cliente de API, componentes como `CapacityBar`, `TrailerGrid` y `AppIcon`, datos de
+ejemplo de `demo/data.ts` y paleta en `assets/main.css`). El diseño sigue las maquetas móviles de
+[diseno/movil/](diseno/README.md#maquetas-móviles).
 
 ## Estructura
 
@@ -22,7 +24,7 @@ Lo que se reutiliza no se copia: la app importa directamente de `frontend/src` c
 mobile/
 ├── src/
 │   ├── native/        # TODO el acceso a plugins nativos pasa por aquí (GPS, cámara, push)
-│   ├── views/         # pantallas del conductor
+│   ├── views/         # pantallas del conductor: «Mi viaje» (/) y «Entrega» (/entrega)
 │   ├── router/
 │   └── assets/app.css # solo ajustes de la app; la paleta viene de @web/assets/main.css
 ├── android/           # proyecto Android Studio (generado por Capacitor, se versiona)

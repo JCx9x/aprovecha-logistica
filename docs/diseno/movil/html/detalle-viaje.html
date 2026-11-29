@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-tertiary-fixed-variant": "#6e3900", "inverse-on-surface": "#eff1f3", "primary-fixed": "#c9e6ff", "secondary-fixed-dim": "#8ad0ef", "on-primary": "#ffffff", "primary-fixed-dim": "#a5cbea", "secondary": "#0f6682", "on-error": "#ffffff", "inverse-surface": "#2d3133", "on-secondary": "#ffffff", "on-primary-fixed": "#001e2f", "surface-container": "#eceef0", "on-secondary-fixed-variant": "#004d64", "inverse-primary": "#a5cbea", "secondary-container": "#98defe", "outline-variant": "#c2c7cd", "surface-bright": "#f8f9fb", "on-tertiary-container": "#ea8621", "tertiary-container": "#562b00", "surface-container-highest": "#e0e3e5", "surface": "#f8f9fb", "primary-container": "#0e3a53", "surface-variant": "#e0e3e5", "on-primary-fixed-variant": "#234a64", "primary": "#002437", "on-tertiary-fixed": "#2f1500", "surface-container-low": "#f2f4f6", "tertiary": "#371900", "secondary-fixed": "#bde9ff", "background": "#f8f9fb", "on-secondary-container": "#07637f", "on-surface": "#191c1e", "on-secondary-fixed": "#001f2a", "outline": "#72787d", "surface-dim": "#d8dadc", "on-surface-variant": "#42474d", "on-background": "#191c1e", "on-primary-container": "#7ea4c1", "tertiary-fixed": "#ffdcc3", "surface-container-lowest": "#ffffff", "surface-container-high": "#e6e8ea", "on-error-container": "#93000a", "on-tertiary": "#ffffff", "error-container": "#ffdad6", "error": "#ba1a1a", "surface-tint": "#3c627d", "tertiary-fixed-dim": "#ffb77d" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-xl": "2rem", "gutter-desktop": "1.5rem", "margin-desktop": "2rem", "space-lg": "1.5rem", "gutter": "1rem", "gutter-tablet": "1rem", "margin": "1rem", "space-md": "1rem", "space-sm": "0.5rem", "margin-tablet": "1.5rem", "space-xs": "0.25rem" }, "fontFamily": { "headline-xl": ["Inter"], "body-md": ["Inter"], "label-sm": ["Inter"], "body-sm": ["Inter"], "headline-xl-mobile": ["Inter"], "headline-lg": ["Inter"], "headline-lg-mobile": ["Inter"], "body-lg": ["Inter"], "headline-md": ["Inter"], "label-md": ["Inter"], "label-lg": ["Inter"], "code-data": ["Inter"], "headline-sm": ["Inter"] }, "fontSize": { "headline-xl": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "headline-xl-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }], "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "700" }], "headline-lg-mobile": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.005em", "fontWeight": "600" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "600" }], "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }], "code-data": ["13px", { "lineHeight": "18px", "fontWeight": "500" }], "headline-sm": ["16px", { "lineHeight": "24px", "fontWeight": "600" }] } } } }</script><style>@layer base{html,body{width:100%;margin:0;padding:0;min-height:100vh;}body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] pt-safe"><div class="h-16 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><div class="w-9 h-9 rounded-lg bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[20px]">local_shipping</span></div><div class="flex flex-col min-w-0"><div class="flex items-center gap-space-xs"><span class="font-headline-sm text-headline-sm text-primary tracking-tight font-bold truncate">FleteLibre</span><span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase tracking-wider">B2B</span></div><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#2BB673] animate-pulse shrink-0"></span><span class="font-label-sm text-label-sm text-on-surface-variant truncate">Red Operativa Conectada</span></div></div></div><div class="flex items-center gap-space-sm shrink-0"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-surface"><div class="flex flex-col w-full pb-6 px-margin space-y-space-md">
+<!-- Cabecera Contextual & Identificador -->
+<section class="flex flex-col space-y-space-sm pt-space-sm">
+<div class="flex items-center justify-between gap-space-xs">
+<div class="flex items-center space-x-2">
+<a aria-label="Volver" class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors" href="#">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+</a>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h1 class="font-headline-sm text-headline-sm text-primary font-bold">Viaje #VIA-4820</h1>
+<span class="px-2 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm">En ruta (2/3)</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Transportes Hermanos Ibáñez S.L.</span>
+</div>
+</div>
+<button aria-label="Opciones" class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+<!-- Corredor y Vehículo Quick Banner -->
+<div class="bg-surface-container-low rounded-xl p-space-sm flex items-center justify-between gap-space-xs">
+<div class="flex items-center space-x-2.5 min-w-0">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-on-primary text-[18px]">local_shipping</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-lg text-label-lg text-primary truncate font-bold">Iveco Stralis 460 · 4820-LBC</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Albacete → Cádiz (A-4)</span>
+</div>
+</div>
+<div class="shrink-0 text-right">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container-highest text-primary font-code-data text-code-data">Tauliner 13,6m</span>
+</div>
+</div>
+<!-- Selector / Switcher de Vista -->
+<div class="grid grid-cols-2 p-1 rounded-xl bg-surface-container gap-1">
+<button class="py-2 px-3 rounded-lg bg-primary text-on-primary font-label-md text-label-md flex items-center justify-center space-x-1.5 shadow-sm transition-all" id="tabEstiba" onclick="toggleView('estiba')">
+<span class="material-symbols-outlined text-[16px]">grid_view</span>
+<span>Estiba y carga</span>
+</button>
+<button class="py-2 px-3 rounded-lg text-on-surface-variant font-label-md text-label-md flex items-center justify-center space-x-1.5 transition-all hover:text-on-surface" id="tabRuta" onclick="toggleView('ruta')">
+<span class="material-symbols-outlined text-[16px]">alt_route</span>
+<span>Hoja de ruta</span>
+</button>
+</div>
+</section>
+<!-- Ficha Técnica del Semirremolque y Pesos -->
+<section class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center space-x-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">straighten</span>
+<h2 class="font-headline-sm text-headline-sm text-primary">Métricas del semirremolque</h2>
+</div>
+<span class="font-code-data text-code-data text-on-surface-variant">13,60 × 2,45 m</span>
+</div>
+<!-- Barra de Capacidad Principal -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-end">
+<div>
+<span class="font-headline-sm text-headline-sm text-primary font-bold">25 / 33</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">huecos ocupados (76%)</span>
+</div>
+<div class="text-right">
+<span class="font-label-lg text-label-lg text-[#2BB673] font-bold">8 Libres</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">(5.600 kg)</span>
+</div>
+</div>
+<!-- Segmented Bar -->
+<div class="w-full h-3 rounded-full bg-surface-container flex overflow-hidden">
+<div class="bg-primary-container h-full transition-all" style="width: 63.6%;" title="Carga Albacete (21 EPAL)"></div>
+<div class="bg-secondary h-full transition-all" style="width: 12.1%;" title="Reserva Valdepeñas (4 EPAL)"></div>
+<div class="bg-[#2BB673] h-full transition-all" style="width: 24.3%;" title="Huecos Libres (8 EPAL)"></div>
+</div>
+</div>
+<!-- Indicadores de Pesos por Eje (Flat density) -->
+<div class="grid grid-cols-2 gap-space-sm pt-space-xs">
+<div class="bg-surface-container-low p-2.5 rounded-lg flex flex-col space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Eje Tractor</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-[#2BB673] font-label-sm text-label-sm font-bold">OK</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-headline-sm text-headline-sm text-primary font-bold">7.100 kg</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">/ 8.000 max</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full" style="width: 88.7%;"></div>
+</div>
+</div>
+<div class="bg-surface-container-low p-2.5 rounded-lg flex flex-col space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Semirremolque</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-[#2BB673] font-label-sm text-label-sm font-bold">OK</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-headline-sm text-headline-sm text-primary font-bold">14.500 kg</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">/ 24.000 max</span>
+</div>
+<div class="w-full bg-surface-container h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full" style="width: 60.4%;"></div>
+</div>
+</div>
+</div>
+</section>
+<!-- Representación Visual Cenital de la Estiba (Tráiler 33 EPAL) -->
+<section class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div>
+<div class="flex items-center space-x-1.5">
+<span class="material-symbols-outlined text-primary text-[18px]">view_module</span>
+<h2 class="font-headline-sm text-headline-sm text-primary">Plano de estiba (33 EPAL)</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Pulsa un hueco para inspeccionar el albarán</p>
+</div>
+<button class="px-2 py-1 rounded bg-surface-container text-primary font-label-sm text-label-sm hover:bg-surface-container-high transition-colors" onclick="alert('Orientación: Cabina al frente (arriba), puertas traseras al final (abajo).')">
+        Ayuda
+      </button>
+</div>
+<!-- Leyenda Semántica Plana -->
+<div class="flex flex-wrap gap-2 pt-1 pb-1">
+<div class="flex items-center space-x-1.5">
+<span class="w-3 h-3 rounded-sm bg-primary-container shrink-0"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Consolidada (1-21)</span>
+</div>
+<div class="flex items-center space-x-1.5">
+<span class="w-3 h-3 rounded-sm bg-secondary shrink-0"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Valdepeñas (22-25)</span>
+</div>
+<div class="flex items-center space-x-1.5">
+<span class="w-3 h-3 rounded-sm bg-[#2BB673] shrink-0"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Disponible (26-33)</span>
+</div>
+</div>
+<!-- Contenedor Visual del Tráiler -->
+<div class="bg-surface-container-low rounded-xl p-3 flex flex-col items-center relative overflow-hidden">
+<!-- Indicador frontal de Cabina -->
+<div class="w-24 h-4 bg-surface-container-highest rounded-t-md mb-2 flex items-center justify-center">
+<span class="font-label-sm text-[9px] uppercase tracking-wider text-on-surface-variant font-bold">Frente / Cabina</span>
+</div>
+<!-- Cuadrícula de 11 Filas x 3 Columnas (33 huecos estándar EPAL 1200x800) -->
+<div class="w-full grid grid-cols-3 gap-1.5 max-w-[280px]">
+<!-- Fila 1 (Huecos 1, 2, 3) -->
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(1, 'Consolidada Albacete', '800 kg', 'Ind. Metal')">01</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(2, 'Consolidada Albacete', '800 kg', 'Ind. Metal')">02</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(3, 'Consolidada Albacete', '750 kg', 'Ind. Metal')">03</button>
+<!-- Fila 2 (Huecos 4, 5, 6) -->
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(4, 'Consolidada Albacete', '820 kg', 'Ind. Metal')">04</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(5, 'Consolidada Albacete', '820 kg', 'Ind. Metal')">05</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(6, 'Consolidada Albacete', '740 kg', 'Ind. Metal')">06</button>
+<!-- Fila 3 (Huecos 7, 8, 9) -->
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(7, 'Consolidada Albacete', '600 kg', 'Maquinaria')">07</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(8, 'Consolidada Albacete', '600 kg', 'Maquinaria')">08</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(9, 'Consolidada Albacete', '600 kg', 'Maquinaria')">09</button>
+<!-- Fila 4 (Huecos 10, 11, 12) -->
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(10, 'Consolidada Albacete', '680 kg', 'Perfilería')">10</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(11, 'Consolidada Albacete', '680 kg', 'Perfilería')">11</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(12, 'Consolidada Albacete', '700 kg', 'Perfilería')">12</button>
+<!-- Fila 5 (Huecos 13, 14, 15) -->
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(13, 'Consolidada Albacete', '640 kg', 'Embalajes')">13</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(14, 'Consolidada Albacete', '640 kg', 'Embalajes')">14</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(15, 'Consolidada Albacete', '640 kg', 'Embalajes')">15</button>
+<!-- Fila 6 (Huecos 16, 17, 18) -->
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(16, 'Consolidada Albacete', '720 kg', 'Automoción')">16</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(17, 'Consolidada Albacete', '720 kg', 'Automoción')">17</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(18, 'Consolidada Albacete', '720 kg', 'Automoción')">18</button>
+<!-- Fila 7 (Huecos 19, 20, 21 - Fin de Base Albacete) -->
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(19, 'Consolidada Albacete', '590 kg', 'Repuestos')">19</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(20, 'Consolidada Albacete', '590 kg', 'Repuestos')">20</button>
+<button class="h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(21, 'Consolidada Albacete', '590 kg', 'Repuestos')">21</button>
+<!-- Fila 8 (Huecos 22, 23, 24 - Reserva Valdepeñas) -->
+<button class="h-8 rounded bg-secondary text-on-secondary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(22, 'Reserva Valdepeñas', '450 kg', 'Conservas La Mancha')">22</button>
+<button class="h-8 rounded bg-secondary text-on-secondary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(23, 'Reserva Valdepeñas', '450 kg', 'Conservas La Mancha')">23</button>
+<button class="h-8 rounded bg-secondary text-on-secondary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(24, 'Reserva Valdepeñas', '450 kg', 'Conservas La Mancha')">24</button>
+<!-- Fila 9 (Hueco 25 Reserva + Huecos 26, 27 Libres) -->
+<button class="h-8 rounded bg-secondary text-on-secondary flex items-center justify-center font-code-data text-code-data font-bold hover:brightness-110 active:scale-95 transition-transform" onclick="selectSlot(25, 'Reserva Valdepeñas', '450 kg', 'Conservas La Mancha')">25</button>
+<button class="h-8 rounded bg-[#2BB673]/20 text-[#2BB673] flex items-center justify-center font-code-data text-code-data font-bold hover:bg-[#2BB673]/30 active:scale-95 transition-transform" onclick="selectSlot(26, 'Hueco Libre', 'Hasta 700 kg', 'Disponible para captación')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<button class="h-8 rounded bg-[#2BB673]/20 text-[#2BB673] flex items-center justify-center font-code-data text-code-data font-bold hover:bg-[#2BB673]/30 active:scale-95 transition-transform" onclick="selectSlot(27, 'Hueco Libre', 'Hasta 700 kg', 'Disponible para captación')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<!-- Fila 10 (Huecos 28, 29, 30 Libres) -->
+<button class="h-8 rounded bg-[#2BB673]/20 text-[#2BB673] flex items-center justify-center font-code-data text-code-data font-bold hover:bg-[#2BB673]/30 active:scale-95 transition-transform" onclick="selectSlot(28, 'Hueco Libre', 'Hasta 700 kg', 'Disponible para captación')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<button class="h-8 rounded bg-[#2BB673]/20 text-[#2BB673] flex items-center justify-center font-code-data text-code-data font-bold hover:bg-[#2BB673]/30 active:scale-95 transition-transform" onclick="selectSlot(29, 'Hueco Libre', 'Hasta 700 kg', 'Disponible para captación')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<button class="h-8 rounded bg-[#2BB673]/20 text-[#2BB673] flex items-center justify-center font-code-data text-code-data font-bold hover:bg-[#2BB673]/30 active:scale-95 transition-transform" onclick="selectSlot(30, 'Hueco Libre', 'Hasta 700 kg', 'Disponible para captación')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<!-- Fila 11 (Huecos 31, 32, 33 Libres - Puerta de Carga) -->
+<button class="h-8 rounded bg-[#2BB673]/20 text-[#2BB673] flex items-center justify-center font-code-data text-code-data font-bold hover:bg-[#2BB673]/30 active:scale-95 transition-transform" onclick="selectSlot(31, 'Hueco Libre', 'Hasta 700 kg', 'Disponible para captación')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<button class="h-8 rounded bg-[#2BB673]/20 text-[#2BB673] flex items-center justify-center font-code-data text-code-data font-bold hover:bg-[#2BB673]/30 active:scale-95 transition-transform" onclick="selectSlot(32, 'Hueco Libre', 'Hasta 700 kg', 'Disponible para captación')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+<button class="h-8 rounded bg-[#2BB673]/20 text-[#2BB673] flex items-center justify-center font-code-data text-code-data font-bold hover:bg-[#2BB673]/30 active:scale-95 transition-transform" onclick="selectSlot(33, 'Hueco Libre', 'Hasta 700 kg', 'Disponible para captación')">
+<span class="material-symbols-outlined text-[16px]">add</span>
+</button>
+</div>
+<!-- Indicador de Puertas Posteriores -->
+<div class="w-32 h-3 bg-surface-container-highest rounded-b-md mt-2 flex items-center justify-center">
+<span class="font-label-sm text-[9px] uppercase tracking-wider text-on-surface-variant font-bold">Puertas traseras</span>
+</div>
+</div>
+<!-- Inspector Dinámico de Hueco (Feedback táctil) -->
+<div class="bg-surface-container-low p-space-sm rounded-lg flex items-center justify-between" id="slotInspector">
+<div class="flex items-center space-x-2.5">
+<div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center font-code-data text-code-data font-bold text-primary" id="inspectorId">22</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-primary font-bold" id="inspectorName">Reserva Valdepeñas (4 EPAL)</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant" id="inspectorMeta">Conservas La Mancha · 1.800 kg total</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-secondary text-[20px]">verified</span>
+</div>
+</section>
+<!-- Manifiesto de Cargas y Paradas (Timeline Operativa) -->
+<section class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center space-x-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">alt_route</span>
+<h2 class="font-headline-sm text-headline-sm text-primary">Manifiesto y paradas</h2>
+</div>
+<span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">4 Puntos</span>
+</div>
+<div class="space-y-3 relative before:absolute before:left-3.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-surface-container">
+<!-- Parada 1: Albacete -->
+<div class="flex items-start space-x-3 relative">
+<div class="w-7 h-7 rounded-full bg-primary-container text-on-primary flex items-center justify-center shrink-0 text-label-sm z-10 font-bold">
+<span class="material-symbols-outlined text-[14px]">done</span>
+</div>
+<div class="flex-1 bg-surface-container-low p-2.5 rounded-lg space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-primary font-bold">Albacete (Base Central)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">07:30 · Completada</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>21 EPAL componentes ind.</span>
+<span class="font-code-data text-code-data text-primary font-medium">12.700 kg</span>
+</div>
+</div>
+</div>
+<!-- Parada 2: Valdepeñas (Próxima) -->
+<div class="flex items-start space-x-3 relative">
+<div class="w-7 h-7 rounded-full bg-secondary text-on-secondary flex items-center justify-center shrink-0 font-label-sm text-label-sm z-10 font-bold animate-pulse">
+          2
+        </div>
+<div class="flex-1 bg-secondary-container/20 p-2.5 rounded-lg space-y-1">
+<div class="flex items-center justify-between">
+<div class="flex items-center space-x-1.5">
+<span class="font-label-lg text-label-lg text-primary font-bold">Valdepeñas (Muelle 3)</span>
+<span class="px-1.5 py-0.2 rounded bg-secondary text-on-secondary font-label-sm text-[10px]">Próxima</span>
+</div>
+<span class="font-label-md text-label-md text-[#2BB673] font-bold">+280 €</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Carga: 4 EPAL conservas La Mancha (1.800 kg)</p>
+<div class="flex items-center justify-between pt-1">
+<span class="font-body-sm text-body-sm text-secondary font-medium">ETA estimada: 11:45</span>
+<button class="px-2 py-1 rounded bg-secondary text-on-secondary font-label-sm text-label-sm hover:brightness-110 transition-colors">
+              Ficha Muelle
+            </button>
+</div>
+</div>
+</div>
+<!-- Parada 3: Córdoba -->
+<div class="flex items-start space-x-3 relative">
+<div class="w-7 h-7 rounded-full bg-surface-container text-on-surface flex items-center justify-center shrink-0 font-label-sm text-label-sm z-10 font-bold">
+          3
+        </div>
+<div class="flex-1 bg-surface-container-low p-2.5 rounded-lg space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-primary font-bold">Córdoba (Pol. Las Quemadas)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Descarga Parcial</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Descarga: 4 EPAL conservas</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">ETA: 15:30</span>
+</div>
+</div>
+</div>
+<!-- Parada 4: Cádiz -->
+<div class="flex items-start space-x-3 relative">
+<div class="w-7 h-7 rounded-full bg-surface-container text-on-surface flex items-center justify-center shrink-0 font-label-sm text-label-sm z-10 font-bold">
+          4
+        </div>
+<div class="flex-1 bg-surface-container-low p-2.5 rounded-lg space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-primary font-bold">Cádiz (Muelle Cabezuela)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Fin de Trayecto</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Descarga final: 21 EPAL</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">ETA: 19:15</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Tarjeta de Oportunidad de Captación en Ruta -->
+<section class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-md">
+<div class="flex items-start space-x-3">
+<div class="w-10 h-10 rounded-lg bg-[#2BB673]/15 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[#2BB673] text-[24px]">monetization_on</span>
+</div>
+<div class="flex-1">
+<div class="flex items-center space-x-1.5">
+<span class="font-headline-sm text-headline-sm text-primary font-bold">Oportunidad detectada</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-[#2BB673] font-label-sm text-label-sm font-bold">2 Cargas</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-snug">
+          Dispones de <span class="text-primary font-bold">8 EPAL libres (5.600 kg)</span> entre Córdoba y Cádiz. Hay mercancía disponible que encaja sin desvío.
+        </p>
+</div>
+</div>
+<!-- Opciones de Captación Destacadas -->
+<div class="space-y-2">
+<div class="bg-surface-container-low p-2.5 rounded-lg flex items-center justify-between gap-space-xs">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center space-x-1.5">
+<span class="font-label-md text-label-md text-primary truncate font-bold">Écija → Jerez de la Frontera</span>
+<span class="font-code-data text-code-data text-on-surface-variant">6 EPAL</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Aceite embotellado · Paletizado</span>
+</div>
+<div class="text-right shrink-0">
+<span class="font-headline-sm text-headline-sm text-primary font-bold">+320 €</span>
+<span class="font-label-sm text-label-sm text-[#2BB673] block font-bold">+0 km desvío</span>
+</div>
+</div>
+</div>
+<!-- Botonera de Acción Transaccional Directa -->
+<div class="flex flex-col space-y-2 pt-space-xs">
+<button class="w-full h-12 rounded-lg bg-[#F28C28] text-white font-label-lg text-label-lg flex items-center justify-center space-x-2 font-bold hover:brightness-95 active:scale-[0.99] transition-all shadow-sm">
+<span class="material-symbols-outlined text-[20px]">add_location_alt</span>
+<span>Añadir parada / Modificar estiba</span>
+</button>
+<button class="w-full h-10 rounded-lg bg-surface-container text-primary font-label-md text-label-md flex items-center justify-center space-x-1.5 font-bold hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[18px]">search</span>
+<span>Ver oportunidades en ruta (+320 €)</span>
+</button>
+</div>
+</section>
+</div>
+<script>
+  function selectSlot(id, name, weight, detail) {
+    const idEl = document.getElementById('inspectorId');
+    const nameEl = document.getElementById('inspectorName');
+    const metaEl = document.getElementById('inspectorMeta');
+    
+    if (idEl && nameEl && metaEl) {
+      idEl.textContent = (id < 10 ? '0' : '') + id;
+      nameEl.textContent = name;
+      metaEl.textContent = weight + ' · ' + detail;
+      
+      // Feedback táctil suave
+      const inspector = document.getElementById('slotInspector');
+      if (inspector) {
+        inspector.classList.add('bg-secondary-container/30');
+        setTimeout(() => inspector.classList.remove('bg-secondary-container/30'), 300);
+      }
+    }
+  }
+
+  function toggleView(view) {
+    const tabEstiba = document.getElementById('tabEstiba');
+    const tabRuta = document.getElementById('tabRuta');
+    
+    if (view === 'estiba') {
+      tabEstiba.className = "py-2 px-3 rounded-lg bg-primary text-on-primary font-label-md text-label-md flex items-center justify-center space-x-1.5 shadow-sm transition-all";
+      tabRuta.className = "py-2 px-3 rounded-lg text-on-surface-variant font-label-md text-label-md flex items-center justify-center space-x-1.5 transition-all hover:text-on-surface";
+    } else {
+      tabRuta.className = "py-2 px-3 rounded-lg bg-primary text-on-primary font-label-md text-label-md flex items-center justify-center space-x-1.5 shadow-sm transition-all";
+      tabEstiba.className = "py-2 px-3 rounded-lg text-on-surface-variant font-label-md text-label-md flex items-center justify-center space-x-1.5 transition-all hover:text-on-surface";
+    }
+  }
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-2px_12px_rgba(0,0,0,0.05)]" data-active-classes="text-secondary"><div class="h-16 px-space-xs flex items-center justify-around"><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="inicio" href="#"><span class="material-symbols-outlined text-[22px]">dashboard</span><span class="font-label-sm text-label-sm mt-0.5">Inicio</span></a><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="mapa" href="#"><span class="material-symbols-outlined text-[22px]">map</span><span class="font-label-sm text-label-sm mt-0.5">Mapa</span></a><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="viajes" href="#"><span class="material-symbols-outlined text-[22px]">rv_hookup</span><span class="font-label-sm text-label-sm mt-0.5">Viajes</span></a><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] text-on-surface-variant hover:text-on-surface transition-colors" data-path="envios" href="#"><span class="material-symbols-outlined text-[22px]">inventory_2</span><span class="font-label-sm text-label-sm mt-0.5">Envíos</span></a><a class="flex flex-col items-center justify-center flex-1 h-full min-w-[56px] relative text-on-surface-variant hover:text-on-surface transition-colors" data-path="mensajes" href="#"><div class="relative flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">chat_bubble</span><span class="absolute -top-1 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-error text-on-error font-label-sm text-[9px] flex items-center justify-center leading-none font-bold">3</span></div><span class="font-label-sm text-label-sm mt-0.5">Mensajes</span></a></div></nav></body></html>

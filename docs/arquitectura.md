@@ -29,7 +29,7 @@
 | Web de cargador y transportista | Vue 3 + Vite + TypeScript, Pinia, Vue Router, MapLibre GL | MapLibre funciona con los mapas de Amazon Location |
 | Backoffice del operador | Segunda app Vue, componentes compartidos | Mismo código y mismo cliente de API |
 | App del conductor | Ionic Vue + Capacitor (iOS y Android) con plugin de GPS en segundo plano | Reutiliza Vue |
-| Backend | Java 25, Spring Boot 4.2, Spring Data JPA (+ Hibernate Spatial cuando haga falta), Flyway | Monolito modular, no microservicios |
+| Backend | Java 25, Spring Boot 4.2, Spring Data JPA + Hibernate Spatial (JTS), Flyway | Monolito modular, no microservicios |
 | Base de datos | Amazon RDS for PostgreSQL 16 con PostGIS | PostGIS está soportado en RDS |
 | Autenticación | Amazon Cognito + Spring Security como *resource server* JWT | No guardamos contraseñas; los roles por empresa están en nuestra BD |
 | Archivos | Amazon S3 privado con URLs prefirmadas | Documentos, fotos y firmas sin pasar por el backend |

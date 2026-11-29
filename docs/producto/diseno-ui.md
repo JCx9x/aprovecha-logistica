@@ -30,6 +30,8 @@ siempre significa capacidad libre**.
 
 ## Pantallas del MVP
 
+Maquetas de cada pantalla (Stitch) en [../diseno/](../diseno/README.md).
+
 1. **Inicio**: navegación superior (Inicio, Mapa, Mis viajes, Mis envíos, Mensajes, avatar con la
    empresa). Dos tarjetas grandes: "Voy a realizar un viaje" (botón "Publicar viaje") y
    "Necesito transportar" ("Publicar mercancía"). Lista "Oportunidades en tu ruta" con origen →

@@ -12,6 +12,7 @@ Punto de entrada para personas y agentes. Las reglas comunes para agentes están
 | [api.md](api.md) | Endpoints REST implementados y formatos comunes |
 | [base-de-datos.md](base-de-datos.md) | Migraciones Flyway, unidades, PostGIS y conceptos clave |
 | [frontend.md](frontend.md) | Estructura y convenciones Vue |
+| [diseno/](diseno/README.md) | Maquetas de Stitch de las pantallas del MVP |
 | [movil.md](movil.md) | App del conductor con Capacitor: permisos nativos y qué hace falta para compilar Android e iOS |
 | [flujo-de-trabajo.md](flujo-de-trabajo.md) | Ramas, commits, PR y cómo mantener esta documentación |
 

@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+
+<html lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"on-tertiary-container":"#ea8621","on-tertiary-fixed-variant":"#6e3900","secondary-fixed":"#bde9ff","surface-container-high":"#e6e8ea","surface-tint":"#3c627d","on-primary-fixed":"#001e2f","primary-fixed-dim":"#a5cbea","primary":"#002437","primary-fixed":"#c9e6ff","secondary-fixed-dim":"#8ad0ef","on-primary-container":"#7ea4c1","surface-variant":"#e0e3e5","surface-container-lowest":"#ffffff","on-secondary-container":"#07637f","surface-bright":"#f8f9fb","surface":"#f8f9fb","error-container":"#ffdad6","on-error":"#ffffff","on-surface-variant":"#42474d","primary-container":"#0e3a53","on-primary":"#ffffff","on-primary-fixed-variant":"#234a64","on-tertiary-fixed":"#2f1500","surface-container-low":"#f2f4f6","tertiary-fixed-dim":"#ffb77d","on-tertiary":"#ffffff","outline":"#72787d","secondary-container":"#98defe","on-secondary-fixed-variant":"#004d64","tertiary-fixed":"#ffdcc3","on-error-container":"#93000a","on-surface":"#191c1e","inverse-primary":"#a5cbea","tertiary-container":"#562b00","secondary":"#0f6682","surface-container-highest":"#e0e3e5","tertiary":"#371900","surface-container":"#eceef0","background":"#f8f9fb","on-secondary-fixed":"#001f2a","surface-dim":"#d8dadc","inverse-on-surface":"#eff1f3","inverse-surface":"#2d3133","error":"#ba1a1a","outline-variant":"#c2c7cd","on-secondary":"#ffffff","on-background":"#191c1e"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{"space-lg":"1.5rem","space-md":"1rem","space-xl":"2rem","margin-tablet":"1.5rem","gutter-desktop":"1.5rem","space-sm":"0.5rem","gutter-tablet":"1rem",margin:"1rem",gutter:"1rem","space-xs":"0.25rem","margin-desktop":"2rem"},fontFamily:{"body-lg":["Inter"],"headline-lg":["Inter"],"label-md":["Inter"],"headline-sm":["Inter"],"body-sm":["Inter"],"body-md":["Inter"],"headline-md":["Inter"],"headline-xl-mobile":["Inter"],"headline-lg-mobile":["Inter"],"headline-xl":["Inter"],"code-data":["Inter"],"label-lg":["Inter"],"label-sm":["Inter"]},fontSize:{"body-lg":["16px",{lineHeight:"24px",fontWeight:"400"}],"headline-lg":["28px",{lineHeight:"36px",letterSpacing:"-0.01em",fontWeight:"700"}],"label-md":["12px",{lineHeight:"16px",letterSpacing:"0.01em",fontWeight:"600"}],"headline-sm":["16px",{lineHeight:"24px",fontWeight:"600"}],"body-sm":["12px",{lineHeight:"16px",fontWeight:"400"}],"body-md":["14px",{lineHeight:"20px",fontWeight:"400"}],"headline-md":["20px",{lineHeight:"28px",letterSpacing:"-0.005em",fontWeight:"600"}],"headline-xl-mobile":["28px",{lineHeight:"36px",letterSpacing:"-0.01em",fontWeight:"700"}],"headline-lg-mobile":["22px",{lineHeight:"28px",letterSpacing:"-0.01em",fontWeight:"600"}],"headline-xl":["36px",{lineHeight:"44px",letterSpacing:"-0.02em",fontWeight:"700"}],"code-data":["13px",{lineHeight:"18px",fontWeight:"500"}],"label-lg":["14px",{lineHeight:"20px",fontWeight:"600"}],"label-sm":["11px",{lineHeight:"14px",letterSpacing:"0.02em",fontWeight:"600"}]}}}}</script></head><body class="bg-background font-body-md text-on-surface antialiased"><header class="fixed top-0 w-full z-50 bg-primary-container text-on-primary shadow-[0_1px_8px_rgba(0,0,0,0.08)]"><div class="h-16 max-w-7xl mx-auto px-margin-desktop flex items-center justify-between"><div class="flex items-center gap-space-lg"><a class="flex items-center gap-space-sm" data-path="inicio" href="#"><img alt="Logo FleteLibre" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrBSke22Jw6S9DcbVs48WbHhkG3TXYFv-DuZDKc8dQO5jwt_2opS9mnkD1FQ2-Y9K47DN-FT4lm5t1R3a3xB7_rRigowbX09uH6AmCyy87yQsZW3FxO3ZKvVi0rq7Ddc8JsXzH8fH48ZWWQJ-fwEmsmxjn389AwlxCQfj408vcd8ELWHRQPH8zzEPmqGese-AM-Mt2Sw3ZNt6oXVeEccyG0PdkZkFQmlbR6nm6VKPWE"/><span class="font-headline-sm text-headline-sm text-on-primary tracking-tight">FleteLibre</span></a><nav class="hidden lg:flex items-center gap-space-xs" data-active-classes="bg-secondary text-on-secondary rounded-lg font-label-md text-label-md"><a class="px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-primary-container hover:bg-secondary hover:text-on-secondary transition-colors" data-path="inicio" href="#">Inicio</a><a class="px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-primary-container hover:bg-secondary hover:text-on-secondary transition-colors" data-path="mapa" href="#">Mapa</a><a class="px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-primary-container hover:bg-secondary hover:text-on-secondary transition-colors" data-path="mis-viajes" href="#">Mis viajes</a><a class="px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-primary-container hover:bg-secondary hover:text-on-secondary transition-colors" data-path="mis-envios" href="#">Mis envíos</a><a class="relative px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-primary-container hover:bg-secondary hover:text-on-secondary transition-colors flex items-center gap-1.5" data-path="mensajes" href="#"><span>Mensajes</span><span class="px-1.5 py-0.2 rounded-full bg-on-tertiary-container text-on-primary font-label-sm text-label-sm font-bold leading-none">2</span></a></nav></div><div class="flex items-center gap-space-md"><div class="hidden sm:flex flex-col items-end text-right"><span class="font-label-md text-label-md text-on-primary leading-tight max-w-[210px] truncate">Transportes Hermanos Ibáñez S.L.</span><div class="flex items-center gap-1"><span class="material-symbols-outlined text-secondary-fixed text-[14px] leading-none">verified</span><span class="font-label-sm text-label-sm text-secondary-fixed">Verificado</span></div></div><div class="relative flex items-center"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-2 ring-secondary/50" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDOcOhSYGDQQI4PS9hdtFlvmN8rdf1SIeReA6LbtnNI1PKM-oiYebfnUSeCy_tfLLfI623eZSzC5PDH5SqQIPgtCCjFmDsZvfamtJXVdtN_iR3woPGkyThjupE8kUp2tqYtxJ3AdWsB-FhwqGUL4TI68zROtZGCbqXtbx4VFLjKlvWbULHEvihcxJVCCioRc8FdBHudHzHyG-CU_-OVDyBf0CUJ7X29k19ihO5hURI"/></div></div></div></header><main class="w-full pt-16 bg-background"><div class="flex flex-col w-full pb-16">
+<!-- Top Context Header Bar -->
+<div class="w-full bg-surface-container-lowest shadow-sm mb-6">
+<div class="max-w-7xl mx-auto px-margin-desktop py-5">
+<!-- Breadcrumb navigation -->
+<div class="flex items-center gap-2 mb-3">
+<a class="inline-flex items-center gap-1.5 font-label-md text-label-md text-secondary hover:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-[16px]">arrow_back</span>
+<span>Volver a Mis viajes</span>
+</a>
+<span class="text-outline-variant font-label-sm text-label-sm">/</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Expediente Tráfico #FL-2024-089</span>
+</div>
+<!-- Main Header & Action Controls -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+<div>
+<div class="flex flex-wrap items-center gap-3">
+<h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">
+              Detalle del viaje · Albacete → Cádiz
+            </h1>
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+              En ruta
+            </div>
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[15px] text-secondary">speed</span>
+              Tacógrafo OK (4h 12m restantes)
+            </div>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1.5">
+            Iveco Stralis 460 · Matrícula <span class="font-semibold text-on-surface">4820-LBC</span> | Conductor: <span class="font-semibold text-on-surface">Manuel R.</span> · Salida: Hoy, 08:30 h | Estado: <span class="font-semibold text-secondary">En curso (Hacia Córdoba - KM 194 A-4)</span>
+</p>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-3 shrink-0">
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[18px]">alt_route</span>
+            Gestionar ruta
+          </button>
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-label-md text-label-md transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+            e-CMR Unificado
+          </button>
+<a class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-on-tertiary-container text-on-primary hover:bg-tertiary-container font-label-md text-label-md transition-colors shadow-sm font-semibold" href="#huecos-compatibles">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+            Captar carga libre
+          </a>
+</div>
+</div>
+</div>
+</div>
+<div class="max-w-7xl mx-auto px-margin-desktop w-full space-y-6">
+<!-- Tramo Selector / Journey Step Tabs -->
+<div class="bg-surface-container-lowest rounded-xl p-4 shadow-sm">
+<div class="flex items-center justify-between mb-3 px-1">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">timeline</span>
+<span class="font-label-lg text-label-lg text-primary uppercase tracking-wider">Tramos del itinerario en vivo</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Selecciona un tramo para inspeccionar la estiba cenital</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+<!-- Tramo 1 (Default Active) -->
+<button class="tramo-tab text-left p-3.5 rounded-lg bg-secondary/10 transition-all flex flex-col justify-between shadow-sm" id="btn-tramo-1" onclick="selectTramo(1)">
+<div class="flex items-start justify-between w-full mb-2">
+<div>
+<span class="font-label-sm text-label-sm text-secondary uppercase font-bold tracking-wider">Tramo 1 · En tránsito</span>
+<h3 class="font-headline-sm text-headline-sm text-primary mt-0.5">Albacete → Córdoba</h3>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-on-primary font-label-sm text-label-sm font-bold shadow-xs">
+              12 EPAL LIBRES
+            </span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-2">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">straighten</span> 215 km · 2h 40m
+            </span>
+<span class="font-semibold text-secondary font-label-md text-label-md">+320 € potencial</span>
+</div>
+</button>
+<!-- Tramo 2 -->
+<button class="tramo-tab text-left p-3.5 rounded-lg bg-surface-container-low hover:bg-surface-container transition-all flex flex-col justify-between" id="btn-tramo-2" onclick="selectTramo(2)">
+<div class="flex items-start justify-between w-full mb-2">
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-bold tracking-wider">Tramo 2 · Siguiente</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mt-0.5">Córdoba → Sevilla</h3>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-on-primary font-label-sm text-label-sm font-bold shadow-xs">
+              8 EPAL LIBRES
+            </span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-2">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">straighten</span> 140 km · 1h 35m
+            </span>
+<span class="font-semibold text-primary font-label-md text-label-md">+240 € potencial</span>
+</div>
+</button>
+<!-- Tramo 3 -->
+<button class="tramo-tab text-left p-3.5 rounded-lg bg-surface-container-low hover:bg-surface-container transition-all flex flex-col justify-between" id="btn-tramo-3" onclick="selectTramo(3)">
+<div class="flex items-start justify-between w-full mb-2">
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-bold tracking-wider">Tramo 3 · Programado</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mt-0.5">Sevilla → Cádiz</h3>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-on-primary font-label-sm text-label-sm font-bold shadow-xs">
+              12 EPAL LIBRES
+            </span>
+</div>
+<div class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-2">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">straighten</span> 122 km · 1h 20m
+            </span>
+<span class="font-semibold text-primary font-label-md text-label-md">+280 € potencial</span>
+</div>
+</button>
+</div>
+</div>
+<!-- SEMIRREMOLQUE 13,60m VISTA CENITAL ESTÁNDAR 33 EPAL -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm">
+<!-- Trailer Technical Header -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 mb-4">
+<div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary">local_shipping</span>
+<h2 class="font-headline-md text-headline-md text-primary tracking-tight">
+              Planta Técnica de Estiba · Semirremolque Tautliner 13,60 m
+            </h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5" id="tramo-header-desc">
+            Visualización para tramo actual: <strong class="text-on-surface">Albacete → Córdoba</strong> (12 palés libres / 21 ocupados)
+          </p>
+</div>
+<!-- Technical dimensions pill badge group -->
+<div class="flex flex-wrap items-center gap-2 font-code-data text-code-data">
+<span class="px-2.5 py-1 rounded bg-surface-container-high text-on-surface">L: 13,60 m</span>
+<span class="px-2.5 py-1 rounded bg-surface-container-high text-on-surface">A: 2,45 m</span>
+<span class="px-2.5 py-1 rounded bg-surface-container-high text-on-surface">H: 2,70 m</span>
+<span class="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-semibold" id="trailer-weight-pill">
+            Carga disponible: 7.200 kg
+          </span>
+</div>
+</div>
+<!-- Graphical Status Metrics & Reparto de Ejes -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-3.5 bg-surface-container-low rounded-lg mb-6 text-on-surface">
+<div class="flex items-center gap-3">
+<div class="w-4 h-4 rounded bg-emerald-600 shrink-0"></div>
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Capacidad Libre</div>
+<div class="font-label-lg text-label-lg font-bold text-emerald-800" id="stat-free-pallets">12 EPAL (36,4%)</div>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-4 h-4 rounded bg-slate-400 shrink-0"></div>
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Capacidad Ocupada</div>
+<div class="font-label-lg text-label-lg font-bold text-slate-700" id="stat-occupied-pallets">21 EPAL (63,6%)</div>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[22px]">balance</span>
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Eje Tractor (Reparto)</div>
+<div class="font-label-lg text-label-lg font-bold text-primary" id="stat-tractor-axle">8.450 kg (OK)</div>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary text-[22px]">swap_driving_apps_wheel</span>
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Trídem Trasero</div>
+<div class="font-label-lg text-label-lg font-bold text-primary" id="stat-tridem-axle">18.600 kg (Óptimo)</div>
+</div>
+</div>
+</div>
+<!-- TRAILER OVERVIEW GRAPHICAL CANVAS (13.60m) -->
+<div class="overflow-x-auto pb-4">
+<div class="min-w-[940px] flex items-center justify-center p-4 bg-surface-container rounded-xl">
+<!-- Front Cab Schematic -->
+<div class="flex flex-col items-center justify-center mr-3 text-center shrink-0">
+<div class="w-12 h-36 bg-primary-container rounded-l-2xl flex flex-col items-center justify-center text-on-primary shadow-sm">
+<span class="material-symbols-outlined text-[20px]">sports_motorsports</span>
+<span class="font-label-sm text-label-sm font-bold uppercase mt-1 [writing-mode:vertical-rl] tracking-widest text-[10px]">
+                CABINA
+              </span>
+</div>
+<span class="font-code-data text-[10px] text-on-surface-variant mt-1">Eje Frontal</span>
+</div>
+<!-- Semitrailer Floor Graphic Container -->
+<div class="relative bg-surface-container-lowest rounded-xl p-3.5 shadow-md flex-1">
+<!-- Structural Wall Markers -->
+<div class="flex items-center justify-between text-[11px] font-label-sm text-on-surface-variant mb-2 px-1">
+<span class="flex items-center gap-1 font-semibold text-primary">
+<span class="material-symbols-outlined text-[14px]">fence</span> Frontal / Mampara Frío
+              </span>
+<span class="text-on-surface-variant font-code-data">Lado Izquierdo (Lateral Cortina Deslizable)</span>
+<span class="flex items-center gap-1 font-semibold text-secondary">
+                Puertas Traseras (Carga/Descarga) <span class="material-symbols-outlined text-[14px]">door_front</span>
+</span>
+</div>
+<!-- The 33 Euro-pallets Grid: 11 Columns of 3 EPAL standard (1200x800) -->
+<!-- We will build dynamic 33 slots with interactive updates -->
+<div class="grid grid-flow-col grid-rows-3 gap-2 bg-surface-container-low p-2.5 rounded-lg" id="pallets-container">
+<!-- Dynamically populated / styled by JS -->
+</div>
+<!-- Floor Lower Indicators (Axles & Metres) -->
+<div class="flex items-center justify-between mt-3 text-[11px] font-label-sm text-on-surface-variant px-1">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-primary inline-block"></span>
+<span>Perno de enganche (Kingpin)</span>
+</div>
+<div class="font-code-data text-center text-on-surface-variant">
+                0,00 m <span class="text-slate-300">———————</span> 6,80 m (Centro gravedad) <span class="text-slate-300">———————</span> 13,60 m
+              </div>
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-full bg-secondary inline-block"></span>
+<span>Trídem de 3 ejes con suspensión neumática</span>
+</div>
+</div>
+</div>
+<!-- Rear Gate Arrow -->
+<div class="flex flex-col items-center justify-center ml-3 text-center shrink-0">
+<div class="w-10 h-36 bg-surface-container-high rounded-r-xl flex flex-col items-center justify-center text-primary shadow-sm">
+<span class="material-symbols-outlined text-[22px]">keyboard_double_arrow_right</span>
+<span class="font-label-sm text-label-sm font-bold [writing-mode:vertical-rl] tracking-wider text-[10px]">
+                PORTÓN
+              </span>
+</div>
+<span class="font-code-data text-[10px] text-on-surface-variant mt-1">Muelle</span>
+</div>
+</div>
+</div>
+<!-- Quick interactive simulation guide -->
+<div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-on-surface-variant font-body-sm text-body-sm mt-3 pt-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[18px]">info</span>
+<span>Pulsa en cualquier tramo superior o en un palé ocupado para visualizar el e-CMR asociado y lote de entrega.</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="flex items-center gap-1 font-semibold text-emerald-800">
+<span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Listo para contratar
+          </span>
+<span class="flex items-center gap-1 font-semibold text-slate-700">
+<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Bloqueado con carga
+          </span>
+</div>
+</div>
+</div>
+<!-- CAPACITY DETAILED TABLE -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div>
+<h2 class="font-headline-md text-headline-md text-primary tracking-tight">
+            Balance Técnico y Económico por Tramo
+          </h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Métricas de optimización de espacio y rentabilidad adicional neta
+          </p>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-label-md text-label-md font-bold">
+            Potencial total acumulado: +840 €
+          </span>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left font-body-md text-body-md">
+<thead>
+<tr class="bg-primary text-on-primary font-label-md text-label-md uppercase tracking-wider">
+<th class="py-3.5 px-4 font-semibold">Tramo</th>
+<th class="py-3.5 px-4 font-semibold">Distancia y tiempo</th>
+<th class="py-3.5 px-4 text-center font-semibold">Palés libres</th>
+<th class="py-3.5 px-4 text-right font-semibold">Peso libre disponible</th>
+<th class="py-3.5 px-4 text-right font-semibold">Volumen libre</th>
+<th class="py-3.5 px-4 text-right font-semibold">M. lineales</th>
+<th class="py-3.5 px-4 text-right font-semibold">Potencial extra</th>
+<th class="py-3.5 px-4 text-center font-semibold">Estado tramo</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container">
+<!-- Row 1 -->
+<tr class="bg-surface-bright hover:bg-surface-container-low transition-colors">
+<td class="py-4 px-4 font-semibold text-primary">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+                  Albacete → Córdoba
+                </div>
+</td>
+<td class="py-4 px-4 text-on-surface">215 km · 2h 40m</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-md text-label-md font-bold bg-emerald-100 text-emerald-800">
+                  12 EPAL libres
+                </span>
+</td>
+<td class="py-4 px-4 text-right font-code-data font-semibold text-on-surface">7.200 kg</td>
+<td class="py-4 px-4 text-right font-code-data text-on-surface">28,8 m³</td>
+<td class="py-4 px-4 text-right font-code-data text-on-surface">4,8 m lin.</td>
+<td class="py-4 px-4 text-right font-semibold text-emerald-800">+320 €</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
+                  En tránsito
+                </span>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="bg-surface-container-lowest hover:bg-surface-container-low transition-colors">
+<td class="py-4 px-4 font-semibold text-primary">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+                  Córdoba → Sevilla
+                </div>
+</td>
+<td class="py-4 px-4 text-on-surface">140 km · 1h 35m</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-md text-label-md font-bold bg-emerald-100 text-emerald-800">
+                  8 EPAL libres
+                </span>
+</td>
+<td class="py-4 px-4 text-right font-code-data font-semibold text-on-surface">4.800 kg</td>
+<td class="py-4 px-4 text-right font-code-data text-on-surface">19,2 m³</td>
+<td class="py-4 px-4 text-right font-code-data text-on-surface">3,2 m lin.</td>
+<td class="py-4 px-4 text-right font-semibold text-emerald-800">+240 €</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">
+                  Siguiente tramo
+                </span>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="bg-surface-bright hover:bg-surface-container-low transition-colors">
+<td class="py-4 px-4 font-semibold text-primary">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+                  Sevilla → Cádiz
+                </div>
+</td>
+<td class="py-4 px-4 text-on-surface">122 km · 1h 20m</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-flex items-center px-2 py-0.5 rounded font-label-md text-label-md font-bold bg-emerald-100 text-emerald-800">
+                  12 EPAL libres
+                </span>
+</td>
+<td class="py-4 px-4 text-right font-code-data font-semibold text-on-surface">6.900 kg</td>
+<td class="py-4 px-4 text-right font-code-data text-on-surface">28,8 m³</td>
+<td class="py-4 px-4 text-right font-code-data text-on-surface">4,8 m lin.</td>
+<td class="py-4 px-4 text-right font-semibold text-emerald-800">+280 €</td>
+<td class="py-4 px-4 text-center">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold">
+                  Programado
+                </span>
+</td>
+</tr>
+</tbody>
+<tfoot>
+<tr class="bg-surface-container font-semibold text-on-surface">
+<td class="py-3 px-4" colspan="2">Totales Ruta Completa (477 km)</td>
+<td class="py-3 px-4 text-center font-code-data text-secondary">Aprovechamiento: 68%</td>
+<td class="py-3 px-4 text-right font-code-data">Capacidad max: 24.000 kg</td>
+<td class="py-3 px-4 text-right font-code-data">Volumen total: 89,2 m³</td>
+<td class="py-3 px-4 text-right font-code-data">Longitud: 13,60 m</td>
+<td class="py-3 px-4 text-right text-emerald-800 font-label-lg text-label-lg font-bold">+840 €</td>
+<td class="py-3 px-4 text-center text-secondary font-label-sm text-label-sm">3 Tramos</td>
+</tr>
+</tfoot>
+</table>
+</div>
+</div>
+<!-- MANIFIESTO DE CARGAS CONFIRMADAS A BORDO (e-CMR) -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6" id="huecos-compatibles">
+<!-- Cargas en este camión (2 Columnas) -->
+<div class="lg:col-span-2 space-y-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary">inventory_2</span>
+<h2 class="font-headline-md text-headline-md text-primary tracking-tight">
+              Manifiesto de Cargas Confirmadas a Bordo (3)
+            </h2>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Validado con e-CMR oficial</span>
+</div>
+<!-- Carga 1 -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow">
+<div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
+<div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm font-bold bg-primary-container text-on-primary">
+                  CARGA #FL-881
+                </span>
+<span class="inline-flex items-center gap-1 font-label-sm text-label-sm text-emerald-800 font-semibold">
+<span class="material-symbols-outlined text-[15px] text-emerald-600">verified</span>
+                  e-CMR Firmado Digitalmente
+                </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-primary mt-1">
+                Valdepeñas → Córdoba
+              </h3>
+</div>
+<div class="text-right">
+<span class="font-label-lg text-label-lg font-bold text-primary">4 Palés EPAL</span>
+<div class="font-body-sm text-body-sm text-on-surface-variant">2.400 kg (600 kg/palé)</div>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 bg-surface-container-low rounded-lg font-body-sm text-body-sm mb-3">
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-semibold">Mercancía &amp; Requisitos</span>
+<p class="text-on-surface mt-0.5 font-medium">Alimentación seca no perecedera (Conservas gourmet en cajas sobre palé flejado). No apilable.</p>
+</div>
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-semibold">Hitos Operativos</span>
+<p class="text-on-surface mt-0.5">
+<span class="text-emerald-700 font-semibold">✓ Recogido (09:15 h):</span> Pol. Valdepeñas<br/>
+<span class="text-secondary font-semibold">→ Entrega estimada (14:30 h):</span> Pol. Las Quemadas, Córdoba
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between text-body-sm text-body-sm">
+<span class="text-on-surface-variant">Cargador: <strong class="text-on-surface">AgroLogística Manchega S.L.</strong></span>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm font-semibold transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">description</span> Ver Albarán
+              </button>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container text-secondary hover:bg-secondary-container font-label-sm text-label-sm font-semibold transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">call</span> Contactar descarga
+              </button>
+</div>
+</div>
+</div>
+<!-- Carga 2 -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow">
+<div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
+<div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm font-bold bg-primary text-on-primary">
+                  CARGA #FL-874
+                </span>
+<span class="inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary font-semibold">
+<span class="material-symbols-outlined text-[15px]">sync</span>
+                  A bordo desde Albacete
+                </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-primary mt-1">
+                Albacete → Sevilla (ZAL Puerto)
+              </h3>
+</div>
+<div class="text-right">
+<span class="font-label-lg text-label-lg font-bold text-primary">11 Palés EPAL</span>
+<div class="font-body-sm text-body-sm text-on-surface-variant">6.500 kg (590 kg/palé)</div>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 bg-surface-container-low rounded-lg font-body-sm text-body-sm mb-3">
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-semibold">Mercancía &amp; Requisitos</span>
+<p class="text-on-surface mt-0.5 font-medium">Componentes industriales y valvulería en europalés normalizados con film retráctil reforzado.</p>
+</div>
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-semibold">Hitos Operativos</span>
+<p class="text-on-surface mt-0.5">
+<span class="text-emerald-700 font-semibold">✓ Cargado (07:45 h):</span> Pol. Campollano, Albacete<br/>
+<span class="text-secondary font-semibold">→ Entrega (Hoy, 17:15 h):</span> Muelle de Armamento, ZAL Sevilla
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between text-body-sm text-body-sm">
+<span class="text-on-surface-variant">Cargador: <strong class="text-on-surface">Mecánicas del Sur S.A.</strong></span>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm font-semibold transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">description</span> e-CMR #7492
+              </button>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container text-secondary hover:bg-secondary-container font-label-sm text-label-sm font-semibold transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">navigation</span> Puntos de control
+              </button>
+</div>
+</div>
+</div>
+<!-- Carga 3 -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow">
+<div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
+<div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm font-bold bg-primary text-on-primary">
+                  CARGA #FL-862
+                </span>
+<span class="inline-flex items-center gap-1 font-label-sm text-label-sm text-on-surface-variant font-semibold">
+<span class="material-symbols-outlined text-[15px]">event</span>
+                  Destino final ruta
+                </span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-primary mt-1">
+                Albacete → Cádiz (Zona Franca)
+              </h3>
+</div>
+<div class="text-right">
+<span class="font-label-lg text-label-lg font-bold text-primary">6 Palés EPAL</span>
+<div class="font-body-sm text-body-sm text-on-surface-variant">3.800 kg (633 kg/palé)</div>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 bg-surface-container-low rounded-lg font-body-sm text-body-sm mb-3">
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-semibold">Mercancía &amp; Requisitos</span>
+<p class="text-on-surface mt-0.5 font-medium">Envases y embalajes de cartón ondulado para sector naval. Estiba frontal protegida con cantoneras.</p>
+</div>
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-semibold">Hitos Operativos</span>
+<p class="text-on-surface mt-0.5">
+<span class="text-emerald-700 font-semibold">✓ Cargado (08:10 h):</span> Albacete Central<br/>
+<span class="text-on-surface-variant font-semibold">→ Entrega prevista:</span> Mañana, 08:30 h (Zona Franca Cádiz)
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between text-body-sm text-body-sm">
+<span class="text-on-surface-variant">Cargador: <strong class="text-on-surface">Envases Bahía Bahía SL</strong></span>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm font-semibold transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">description</span> e-CMR #8120
+              </button>
+</div>
+</div>
+</div>
+</div>
+<!-- Side Opportunity Panel: Monetize Remaining Space -->
+<div class="space-y-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-on-tertiary-container">monetization_on</span>
+<h2 class="font-headline-md text-headline-md text-primary tracking-tight">
+            Monetizar Huecos Libres
+          </h2>
+</div>
+<!-- Callout Banner -->
+<div class="bg-primary text-on-primary rounded-xl p-5 shadow-sm relative overflow-hidden">
+<div class="relative z-10">
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm bg-on-tertiary-container text-on-primary font-bold uppercase tracking-wider">
+              Oportunidad Inmediata
+            </span>
+<h3 class="font-headline-sm text-headline-sm text-on-primary mt-2">
+              12 Palés Libres en Tramo Actual
+            </h3>
+<p class="font-body-sm text-body-sm text-secondary-fixed mt-1 mb-4">
+              Hay 3 cargadores con ofertas directas compatibles en la A-4 con recogida en menos de 45 minutos.
+            </p>
+<div class="space-y-2.5">
+<!-- Load Suggestion 1 -->
+<div class="p-3 rounded-lg bg-surface-container-lowest text-on-surface shadow-xs">
+<div class="flex justify-between items-start">
+<div>
+<span class="font-label-sm text-label-sm font-bold text-secondary">Manzanares → Córdoba</span>
+<p class="font-body-sm text-body-sm text-on-surface font-semibold">6 EPAL · 3.100 kg · Accesorios</p>
+</div>
+<span class="font-label-lg text-label-lg font-bold text-emerald-700">+195 €</span>
+</div>
+<div class="flex items-center justify-between mt-2 pt-2 text-[11px] text-on-surface-variant">
+<span>Desvío ruta: 4 km (12 min)</span>
+<button class="text-on-tertiary-container hover:underline font-bold">Aceptar flete</button>
+</div>
+</div>
+<!-- Load Suggestion 2 -->
+<div class="p-3 rounded-lg bg-surface-container-lowest text-on-surface shadow-xs">
+<div class="flex justify-between items-start">
+<div>
+<span class="font-label-sm text-label-sm font-bold text-secondary">Montoro → Sevilla</span>
+<p class="font-body-sm text-body-sm text-on-surface font-semibold">4 EPAL · 1.800 kg · Aceite paletizado</p>
+</div>
+<span class="font-label-lg text-label-lg font-bold text-emerald-700">+140 €</span>
+</div>
+<div class="flex items-center justify-between mt-2 pt-2 text-[11px] text-on-surface-variant">
+<span>A pie de autovía A-4</span>
+<button class="text-on-tertiary-container hover:underline font-bold">Aceptar flete</button>
+</div>
+</div>
+</div>
+<button class="w-full mt-4 py-2.5 px-4 rounded-lg bg-on-tertiary-container hover:bg-tertiary-container text-on-primary font-label-md text-label-md font-bold transition-colors shadow-sm flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-[18px]">travel_explore</span>
+              Buscar cargas para huecos libres
+            </button>
+</div>
+</div>
+<!-- Vehicle Telemetry & Driver Card -->
+<div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md font-bold text-primary uppercase">Telemetría y Conductor</span>
+<span class="flex items-center gap-1 font-label-sm text-label-sm text-emerald-700 font-semibold">
+<span class="w-2 h-2 rounded-full bg-emerald-600"></span> GPS Conectado
+            </span>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-primary font-bold">
+              MR
+            </div>
+<div>
+<div class="font-label-md text-label-md font-bold text-on-surface">Manuel Robledo Sánchez</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">+34 618 90 23 11 · Iveco Stralis 460</div>
+</div>
+</div>
+<div class="p-2.5 bg-surface-container-low rounded-lg space-y-1.5 font-body-sm text-body-sm">
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Consumo medio:</span>
+<span class="font-code-data font-semibold text-on-surface">29,4 L / 100 km</span>
+</div>
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Velocidad crucero:</span>
+<span class="font-code-data font-semibold text-on-surface">88 km/h</span>
+</div>
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Presión neumáticos semirremolque:</span>
+<span class="font-code-data font-semibold text-emerald-800">8.9 bar (Óptimo)</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Dynamic Interactivity Script for 33-pallet Trailer & Leg switching -->
+<script>
+  // Pallet allocation states for the 3 legs
+  // Total: 33 pallets.
+  // 0 = Occupied (#FL-862, #FL-874, #FL-881)
+  // 1 = Free space available
+  const tramoData = {
+    1: {
+      name: "Albacete → Córdoba",
+      desc: "Visualización para tramo actual: Albacete → Córdoba (12 palés libres / 21 ocupados)",
+      weightPill: "Carga disponible: 7.200 kg",
+      freeCount: 12,
+      occupiedCount: 21,
+      tractorAxle: "8.450 kg (OK)",
+      tridemAxle: "18.600 kg (Óptimo)",
+      // 33 slots: Front is 1-6 (FL-862 Cadiz), 7-17 (FL-874 Sevilla), 18-21 (FL-881 Valdepeñas), 22-33 (FREE)
+      grid: [
+        { id: 1, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 2, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 3, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 4, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 5, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 6, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 7, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 8, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 9, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 10, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 11, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 12, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 13, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 14, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 15, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 16, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 17, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 18, status: "occupied", label: "FL-881", info: "Alimentación 600kg" },
+        { id: 19, status: "occupied", label: "FL-881", info: "Alimentación 600kg" },
+        { id: 20, status: "occupied", label: "FL-881", info: "Alimentación 600kg" },
+        { id: 21, status: "occupied", label: "FL-881", info: "Alimentación 600kg" },
+        { id: 22, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 23, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 24, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 25, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 26, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 27, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 28, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 29, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 30, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 31, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 32, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 33, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" }
+      ]
+    },
+    2: {
+      name: "Córdoba → Sevilla",
+      desc: "Visualización para tramo programado: Córdoba → Sevilla (8 palés libres / 25 ocupados)",
+      weightPill: "Carga disponible: 4.800 kg",
+      freeCount: 8,
+      occupiedCount: 25,
+      tractorAxle: "8.900 kg (Cargado)",
+      tridemAxle: "19.800 kg (Seguro)",
+      grid: [
+        { id: 1, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 2, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 3, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 4, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 5, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 6, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 7, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 8, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 9, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 10, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 11, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 12, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 13, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 14, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 15, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 16, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 17, status: "occupied", label: "FL-874", info: "Industria 590kg" },
+        { id: 18, status: "occupied", label: "FL-902", info: "Carga Córdoba" },
+        { id: 19, status: "occupied", label: "FL-902", info: "Carga Córdoba" },
+        { id: 20, status: "occupied", label: "FL-902", info: "Carga Córdoba" },
+        { id: 21, status: "occupied", label: "FL-902", info: "Carga Córdoba" },
+        { id: 22, status: "occupied", label: "FL-902", info: "Carga Córdoba" },
+        { id: 23, status: "occupied", label: "FL-902", info: "Carga Córdoba" },
+        { id: 24, status: "occupied", label: "FL-902", info: "Carga Córdoba" },
+        { id: 25, status: "occupied", label: "FL-902", info: "Carga Córdoba" },
+        { id: 26, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 27, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 28, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 29, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 30, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 31, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 32, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 33, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" }
+      ]
+    },
+    3: {
+      name: "Sevilla → Cádiz",
+      desc: "Visualización para tramo final: Sevilla → Cádiz (12 palés libres / 21 ocupados)",
+      weightPill: "Carga disponible: 6.900 kg",
+      freeCount: 12,
+      occupiedCount: 21,
+      tractorAxle: "7.950 kg (Ligero)",
+      tridemAxle: "16.400 kg (Compensado)",
+      grid: [
+        { id: 1, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 2, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 3, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 4, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 5, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 6, status: "occupied", label: "FL-862", info: "Envases 633kg" },
+        { id: 7, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 8, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 9, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 10, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 11, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 12, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 13, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 14, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 15, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 16, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 17, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 18, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 19, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 20, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 21, status: "occupied", label: "FL-940", info: "Piezas Astillero" },
+        { id: 22, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 23, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 24, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 25, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 26, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 27, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 28, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 29, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 30, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 31, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 32, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" },
+        { id: 33, status: "free", label: "LIBRE", info: "Hueco 1.2x0.8m" }
+      ]
+    }
+  };
+
+  function renderPallets(tramoId) {
+    const data = tramoData[tramoId];
+    const container = document.getElementById('pallets-container');
+    container.innerHTML = '';
+
+    data.grid.forEach((pallet) => {
+      const isFree = pallet.status === 'free';
+      const slotEl = document.createElement('div');
+      
+      // Styling matches technical guidelines:
+      // Free: #2BB673 (emerald-600)
+      // Occupied: slate-400 / #94A3B8
+      if (isFree) {
+        slotEl.className = 'h-16 w-20 rounded-md p-1.5 flex flex-col justify-between cursor-pointer transition-all bg-emerald-600 text-white shadow-xs hover:bg-emerald-700';
+        slotEl.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold opacity-90">#${pallet.id}</span>
+            <span class="material-symbols-outlined text-[13px]">add_circle</span>
+          </div>
+          <div class="text-center my-auto">
+            <span class="font-label-sm text-[10px] font-bold tracking-wider leading-none block">LIBRE</span>
+          </div>
+          <div class="text-[8px] truncate opacity-90 font-code-data text-center">Disponible</div>
+        `;
+        slotEl.onclick = () => {
+          alert(`Posición #${pallet.id} (EPAL libre): Espacio disponible para consolidar hasta 650 kg de carga en este tramo.`);
+        };
+      } else {
+        slotEl.className = 'h-16 w-20 rounded-md p-1.5 flex flex-col justify-between cursor-pointer transition-all bg-slate-400 text-white shadow-xs hover:bg-slate-500';
+        slotEl.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold opacity-80">#${pallet.id}</span>
+            <span class="material-symbols-outlined text-[12px] opacity-80">lock</span>
+          </div>
+          <div class="text-center my-auto">
+            <span class="font-label-sm text-[10px] font-bold leading-tight block truncate">${pallet.label}</span>
+          </div>
+          <div class="text-[8px] truncate opacity-80 font-code-data text-center">${pallet.info}</div>
+        `;
+        slotEl.onclick = () => {
+          alert(`Posición #${pallet.id} asignada a ${pallet.label}: ${pallet.info}. e-CMR validado.`);
+        };
+      }
+
+      container.appendChild(slotEl);
+    });
+
+    // Update textual indicators
+    document.getElementById('tramo-header-desc').innerHTML = `Visualización para tramo: <strong class="text-on-surface">${data.name}</strong> (${data.freeCount} palés libres / ${data.occupiedCount} ocupados)`;
+    document.getElementById('trailer-weight-pill').innerText = data.weightPill;
+    
+    const pctFree = ((data.freeCount / 33) * 100).toFixed(1);
+    const pctOccupied = ((data.occupiedCount / 33) * 100).toFixed(1);
+    document.getElementById('stat-free-pallets').innerText = `${data.freeCount} EPAL (${pctFree}%)`;
+    document.getElementById('stat-occupied-pallets').innerText = `${data.occupiedCount} EPAL (${pctOccupied}%)`;
+    document.getElementById('stat-tractor-axle').innerText = data.tractorAxle;
+    document.getElementById('stat-tridem-axle').innerText = data.tridemAxle;
+  }
+
+  function selectTramo(id) {
+    // Reset all tabs
+    [1, 2, 3].forEach(num => {
+      const btn = document.getElementById(`btn-tramo-1`.replace('1', num));
+      if (num === id) {
+        btn.className = 'tramo-tab text-left p-3.5 rounded-lg bg-secondary/10 transition-all flex flex-col justify-between shadow-sm';
+        btn.querySelector('h3').className = 'font-headline-sm text-headline-sm text-primary mt-0.5';
+      } else {
+        btn.className = 'tramo-tab text-left p-3.5 rounded-lg bg-surface-container-low hover:bg-surface-container transition-all flex flex-col justify-between';
+        btn.querySelector('h3').className = 'font-headline-sm text-headline-sm text-on-surface mt-0.5';
+      }
+    });
+
+    renderPallets(id);
+  }
+
+  // Initial render on load
+  document.addEventListener('DOMContentLoaded', () => {
+    renderPallets(1);
+  });
+  // Fallback direct execution
+  renderPallets(1);
+</script></main><footer class="w-full bg-surface-container-lowest border-t border-outline-variant py-space-lg"><div class="max-w-7xl mx-auto px-margin-desktop flex flex-col md:flex-row items-center justify-between gap-space-md font-body-sm text-body-sm text-on-surface-variant"><div class="flex items-center gap-space-md"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface">Sistema Operativo: 100% Disponible</span></div><span class="hidden md:inline text-outline-variant">|</span><span>CMR Electrónico Integrado</span></div><div class="flex items-center gap-space-lg"><div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px]">support_agent</span><span class="font-label-sm text-label-sm text-on-surface font-semibold">Soporte Tráfico 24h: 900 834 210</span></div><span>© 2024 FleteLibre Logística B2B España.</span></div></div></footer></body></html>

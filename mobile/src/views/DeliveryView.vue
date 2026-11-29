@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
 import AppIcon from '@web/components/AppIcon.vue'
+import OfficialSeal from '@web/components/OfficialSeal.vue'
 import { opportunities, operationSteps } from '@web/demo/data'
 
 import { takeDeliveryNotePhoto } from '@/native/camera'
@@ -126,6 +127,12 @@ function notAvailable(what: string) {
     <div class="row">
       <h2>Prueba de entrega</h2>
       <span class="badge">e-CMR</span>
+    </div>
+    <div class="seal-row">
+      <OfficialSeal :size="72" />
+      <p class="small muted">
+        Cuando el receptor firme, el e-CMR quedará sellado por JunCan y se liberará el pago.
+      </p>
     </div>
     <p class="small strong">Fotos de la carga y del albarán</p>
     <div class="photos">
@@ -266,6 +273,11 @@ h2 {
   font: inherit;
   color: var(--color-primary-light);
   text-decoration: underline;
+}
+.seal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .photos {
   display: grid;

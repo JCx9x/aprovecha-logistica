@@ -8,6 +8,7 @@ Logística B2B Tráiler») y exportada el 29/11/2026. Las reglas de diseño que 
 - `html/`: HTML exportado por Stitch (Tailwind por CDN). Ábrelo en el navegador para ver la
   maqueta; **no es código de la aplicación** ni se copia tal cual.
 - `movil/`: las mismas pantallas en versión móvil (ver más abajo).
+- [marca/](#marca-y-sellos): logotipos, favicon y sello oficial de JunCan.
 - [DESIGN.md](DESIGN.md): pautas del sistema de diseño «Logística B2B Conectada» de Stitch.
 
 ## Pantallas y vistas Vue
@@ -27,9 +28,9 @@ de `frontend/src/demo/data.ts`.
 
 ## Dónde nos apartamos de la maqueta (y por qué)
 
-- **Nombre y logotipo**: Stitch usa «FleteLibre» como marca de relleno; la web y la app usan
-  el nombre definitivo, **JunCan** (logotipo todavía pendiente). Empresas y personas de las maquetas
-  se sustituyen por nombres ficticios «… Ejemplo S.L.».
+- **Nombre y logotipo**: las capturas son anteriores al cambio de nombre y muestran «FleteLibre»;
+  el HTML ya dice **JunCan** y lleva el sello «JC» (ver [Marca y sellos](#marca-y-sellos)). Empresas
+  y personas de las maquetas se sustituyen por nombres ficticios «… Ejemplo S.L.».
 - **Verde = capacidad libre, siempre** (AGENTS.md, regla 6). En «Publicar viaje» la maqueta pinta
   el espacio libre en azul y en «Publicar mercancía» pinta en verde los palés que ocupará la
   carga: en la web el libre va en verde y lo ocupado no.
@@ -69,6 +70,30 @@ Desviaciones propias de las maquetas móviles, además de las de arriba:
   ejes del tractor) y los botones «Google Maps» / «Waze».
 - En *Detalle del viaje* la maqueta colorea la planta por carga (azules); se mantiene gris =
   ocupado y verde = libre.
+
+## Marca y sellos
+
+En [marca/](marca/) están los recursos de marca creados en Stitch (29/11/2026):
+
+| Fichero | Qué es | Dónde se usa |
+| --- | --- | --- |
+| `favicon.svg` | Sello «JC» (J naranja y C blanca sobre azul petróleo) | Cabecera de la web y de la app (`BrandLogo.vue`), favicon, `apple-touch-icon` e iconos de la app en Android e iOS |
+| `sello-oficial.svg` | Sello circular «Expedición certificada & e-CMR» | Prueba de entrega en *Operación en curso* (web) y *Entrega* (app), con `OfficialSeal.vue` |
+| `logotipo-principal.png` | Sello + «JunCan», sobre blanco | Referencia para documentos y fondos claros |
+| `logotipo-dinamico.png` | Variante «JUNCAN · Logística inteligente» | Referencia |
+
+Ajustes al aplicarlos:
+
+- La copia del sello oficial que usa la aplicación (`frontend/src/assets/brand/juncan-sello.svg`)
+  no incluye la línea «ID-VERIF: #JC-2024-ES»: es un código fijo de ejemplo y en una pantalla real
+  parecería un identificador de verificación.
+- En la cabecera oscura el nombre va en blanco, sin el «Can» naranja del logotipo principal, para
+  no competir con la acción principal de la pantalla.
+- Los iconos nativos se generan a partir de `favicon.svg`: en Android, icono adaptativo con fondo
+  `#0E3A53` y la marca como primer plano (dentro de la zona segura), más las versiones cuadrada y
+  redonda; en iOS, un PNG de 1024 px sin transparencia (el sistema redondea las esquinas).
+- Las capturas de Stitch no se regeneraron con el logotipo (muestran un hueco «img»); el HTML
+  exportado sí lo enlaza.
 
 ## Cómo actualizar las maquetas
 

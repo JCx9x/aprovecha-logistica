@@ -1,8 +1,9 @@
 # Diseño de la interfaz
 
-Guía visual de la web (cargador, transportista y backoffice). El nombre y el logotipo están
-pendientes; cuando existan, el azul y el naranja pueden ajustarse a ellos, pero **el verde
-siempre significa capacidad libre**.
+Guía visual de la web (cargador, transportista y backoffice). La plataforma se llama **JunCan**;
+su sello «JC» y el sello oficial de e-CMR están en [../diseno/marca/](../diseno/README.md#marca-y-sellos)
+y usan el mismo azul petróleo y naranja de la paleta. **El verde siempre significa capacidad
+libre**.
 
 ## Principios
 

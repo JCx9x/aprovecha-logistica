@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import { myCompany } from '@/demo/data'
 
 // En móvil la navegación pasa a una barra inferior con icono y etiqueta corta
@@ -18,8 +19,7 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
   <header class="topbar">
     <div class="topbar-inner">
       <RouterLink to="/" class="brand">
-        <span class="brand-icon"><AppIcon name="truck" :size="20" /></span>
-        JunCan
+        <BrandLogo :size="36" />
       </RouterLink>
       <nav class="main-nav" aria-label="Principal">
         <RouterLink v-for="link in links" :key="link.to" :to="link.to">
@@ -76,10 +76,6 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
   font-weight: 700;
   font-size: 16px;
   text-decoration: none;
-}
-.brand-icon {
-  display: inline-grid;
-  place-items: center;
 }
 .main-nav {
   display: flex;
@@ -160,12 +156,6 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
   .topbar-inner {
     min-height: 56px;
     justify-content: space-between;
-  }
-  .brand-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius);
-    background: var(--color-primary-light);
   }
   .company-name {
     max-width: 160px;

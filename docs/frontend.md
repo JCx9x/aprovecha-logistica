@@ -5,7 +5,7 @@
 ```
 frontend/src/
 ├── api/          # cliente HTTP y funciones por recurso (tipos TS que reflejan los DTO)
-├── assets/       # main.css con la paleta y estilos base
+├── assets/       # main.css con la paleta y estilos base; brand/ con la marca y el sello de JunCan
 ├── components/   # componentes reutilizables (+ __tests__/ con Vitest); iconos en AppIcon.vue
 ├── demo/         # datos de ejemplo de las pantallas hasta que exista la API (se irá vaciando)
 ├── router/       # rutas (vistas cargadas de forma diferida salvo la de inicio)
@@ -39,7 +39,7 @@ variables y clases, no valores hexadecimales sueltos. Importes con `formatEuros(
 Debe funcionar en móvil: el conductor usa la web desde el teléfono hasta tener la app. Por
 debajo de 768 px la navegación pasa a una barra inferior fija (maquetas de
 [diseno/movil/](diseno/README.md#maquetas-móviles)). Los componentes que reutiliza la app del
-conductor (`CapacityBar`, `TrailerGrid`, `AppIcon`) solo usan imports relativos
+conductor (`CapacityBar`, `TrailerGrid`, `AppIcon`, `BrandLogo`, `OfficialSeal`) solo usan imports relativos
 (ver [movil.md](movil.md)).
 
 ## Código compartido con la app móvil

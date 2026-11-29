@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from 'vue-router'
 import AppIcon, { type IconName } from '@web/components/AppIcon.vue'
+import BrandLogo from '@web/components/BrandLogo.vue'
 import { activeTrip } from '@web/demo/data'
 
 // Navegación inferior de la app del conductor (maquetas en docs/diseno/movil/).
@@ -12,7 +13,7 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
 
 <template>
   <header class="topbar">
-    <span class="brand-icon"><AppIcon name="truck" :size="20" /></span>
+    <BrandLogo :size="36" :show-name="false" />
     <div>
       <p class="brand">JunCan <span class="role">Conductor</span></p>
       <p class="sub">{{ activeTrip.plate }} · {{ activeTrip.driver }}</p>
@@ -40,14 +41,6 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
   padding: 10px 16px;
   background: var(--color-primary);
   color: #fff;
-}
-.brand-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius);
-  background: var(--color-primary-light);
 }
 .brand {
   font-weight: 700;

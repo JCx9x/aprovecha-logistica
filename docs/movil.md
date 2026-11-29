@@ -14,7 +14,7 @@ cámara o las notificaciones push.
 - Es el mismo patrón que tendrá el backoffice (segunda app Vue que reutiliza código de la web).
 
 Lo que se reutiliza no se copia: la app importa directamente de `frontend/src` con el alias
-`@web` (cliente de API, componentes como `CapacityBar`, `TrailerGrid` y `AppIcon`, datos de
+`@web` (cliente de API, componentes como `CapacityBar`, `TrailerGrid`, `AppIcon` o `BrandLogo`, datos de
 ejemplo de `demo/data.ts` y paleta en `assets/main.css`). El diseño sigue las maquetas móviles de
 [diseno/movil/](diseno/README.md#maquetas-móviles).
 
@@ -116,3 +116,10 @@ El token se recibe en `src/native/push.ts`; falta el endpoint del backend que lo
 - Login con Cognito en la app (INF-3).
 - Funcionar sin cobertura y sincronizar después (E11-3).
 - Iconos, pantalla de arranque y firma para las tiendas.
+
+## Iconos de la app
+
+Los iconos de Android (`android/app/src/main/res/mipmap-*`, fondo en
+`values/ic_launcher_background.xml`) e iOS (`AppIcon.appiconset`) salen del sello «JC» de
+[diseno/marca/](diseno/README.md#marca-y-sellos). Si cambia la marca, regenera todos los tamaños
+a partir de `favicon.svg`.

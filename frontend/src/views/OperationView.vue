@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import OfficialSeal from '@/components/OfficialSeal.vue'
 import { activeTrip, opportunities, operationSteps } from '@/demo/data'
 import { formatEuros, formatKg } from '@/utils/format'
 
@@ -122,6 +123,12 @@ const trip = activeTrip
         <div class="row">
           <h2>Prueba de entrega</h2>
           <span class="badge">e-CMR activo</span>
+        </div>
+        <div class="seal-row">
+          <OfficialSeal :size="72" />
+          <p class="small muted">
+            Cuando el receptor firme, el e-CMR quedará sellado por JunCan y se liberará el pago.
+          </p>
         </div>
         <p class="row small strong">
           Fotos de la carga y entrega <span class="muted">2 de 3</span>
@@ -312,6 +319,11 @@ const trip = activeTrip
   font: inherit;
   color: var(--color-primary-light);
   cursor: pointer;
+}
+.seal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .signature {
   display: grid;

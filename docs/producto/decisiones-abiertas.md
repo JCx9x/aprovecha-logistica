@@ -1,0 +1,18 @@
+# Decisiones abiertas
+
+> Fuente: documento "Modelo de datos y backlog del MVP" (noviembre de 2026). Esta es la copia versionada en el repositorio; si cambia, se actualiza aquí en un PR.
+
+Decisiones de negocio y técnicas que afectan al modelo y todavía no están cerradas. Cuando se cierre una, anótala aquí con la fecha y lo decidido.
+
+| Decisión | Quién | Por qué afecta al modelo | Propuesta por defecto |
+|---|---|---|---|
+| Figura legal (intermediario, agencia u operador) | Socio + abogado | Cambia quién firma el contrato con el cargador y quién factura | Modelo neutro: `bookings` admite las tres; se fija en fase 0 |
+| Quién custodia el dinero entre el cobro y la entrega | Socio + abogado | Retener fondos de terceros puede requerir licencia de pagos; Stripe Connect lo cubre según el tipo de cuenta | Stripe Connect Express con *separate charges and transfers* |
+| Unidad de capacidad | JC + socio | Posiciones de suelo vs metros lineales vs palés apilados | Posiciones de europalé + kg + m³, sin doble apilado |
+| Plazo de retención del GPS | Abogado | Define `purge_after` y la política de privacidad | Borrado tras cerrar la reserva y su plazo de reclamaciones |
+| Comisión de la plataforma | Socio | Campo `platform_fee_cents`; afecta al precio mostrado | Porcentaje fijo sobre el precio pactado durante el piloto |
+| Una mercancía en varios viajes | JC | Hoy `bookings.shipment_id` es único | No en el MVP; quitar el `unique` si el piloto lo pide |
+| Proveedor de rutas y región AWS | JC | Calidad de las restricciones de camión en España y dónde viven los datos | Amazon Location en una región UE; HERE directo si la prueba de rutas falla |
+| Plugin de GPS en segundo plano para Capacitor | JC | Fiabilidad del seguimiento con la app cerrada o la pantalla apagada | Probar uno gratuito y uno comercial en la fase 1 con un móvil Android y un iPhone |
+
+**Siguientes pasos:** revisar el modelo y el backlog con el socio, cerrar la figura legal y el corredor piloto (E0-1 y E0-2), y empezar el prototipo de la fase 1 sobre estas entidades.

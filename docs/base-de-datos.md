@@ -1,0 +1,50 @@
+# Base de datos
+
+PostgreSQL 16 + PostGIS 3 (Amazon RDS en producción, `docker compose` o Testcontainers en
+local). El esquema lo gestiona **Flyway**; Hibernate solo lo valida
+(`spring.jpa.hibernate.ddl-auto=validate`).
+
+El diseño del modelo (entidades, estados, capacidad por tramos, matching) está en
+[producto/modelo-de-datos.md](producto/modelo-de-datos.md).
+
+## Migraciones
+
+- Ubicación: `juncan/src/main/resources/db/migration/`.
+- Nombre: `V<n>__descripcion_en_snake_case.sql` (dos guiones bajos).
+- **Una migración fusionada en `main` no se edita nunca.** Para corregir algo, crea `V<n+1>__…`.
+- La primera migración (`V1`) parte de [producto/schema_borrador.sql](producto/schema_borrador.sql)
+  (27 tablas, enums, índices GiST y la función `candidate_trips`). El borrador es material de
+  referencia: **la fuente de verdad del esquema son las migraciones**.
+
+## Unidades y tipos
+
+| Magnitud | Tipo | Unidad |
+| --- | --- | --- |
+| Distancia | `int` | metros (`_m`), salvo parámetros de usuario en km (`max_detour_km`) |
+| Peso | `int` | kg (`_kg`) |
+| Volumen | `numeric(6,2)` | m³ (`_m3`) |
+| Dinero | `int` | céntimos de euro (`_cents`) |
+| Tiempo | `timestamptz` | UTC; ventanas como `tstzrange` |
+| Posición | `geography(Point, 4326)` | WGS84 (lon, lat) |
+| Ruta | `geography(LineString, 4326)` | simplificada |
+
+Identificadores: `uuid` con `gen_random_uuid()`. Nombres de tablas y columnas en inglés, en
+plural y `snake_case`.
+
+## Conceptos clave
+
+- **Capacidad por tramos**: un viaje (`trips`) tiene paradas ordenadas (`trip_stops.seq`,
+  numérico para poder insertar 1.5 entre 1 y 2). Las cargas a bordo (`trip_loads`) van de una
+  parada de recogida a una de entrega. `trip_legs` guarda la capacidad libre de cada tramo y se
+  **deriva** de paradas + cargas (la fuente de verdad son stops + loads).
+- **Matching**: `candidate_trips(shipment, radio_m)` hace el prefiltro espacial (la ruta pasa
+  cerca de recogida y entrega, en el orden correcto y en fecha). Después, el servicio Java
+  comprueba la capacidad en los tramos afectados y pide el desvío real a Amazon Location.
+- **Reserva**: en el MVP, 1 envío = 1 reserva (`bookings.shipment_id` único).
+- **GPS**: `location_pings` está particionada por mes; solo se registra dentro de una
+  `tracking_session` con consentimiento y fecha de purga.
+
+## Autorización
+
+No hay RLS: el usuario de la aplicación no es propietario de las tablas y la autorización se
+resuelve en los servicios de Spring (regla 4 de `AGENTS.md`).

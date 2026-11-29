@@ -1,0 +1,88 @@
+# Arquitectura
+
+## Visión general
+
+```
+ Navegador (Vue 3)  ──HTTPS──▶  API Spring Boot (ECS Fargate)  ──▶  PostgreSQL 16 + PostGIS (RDS)
+        │                              │
+        └── login ──▶ Amazon Cognito ◀─┘ valida JWT
+                                       ├──▶ S3 (documentos, fotos, firmas)
+                                       ├──▶ Amazon Location Service (rutas de camión, datos HERE)
+                                       └──▶ Stripe Connect (cobros y pagos a transportistas)
+```
+
+- **Monolito modular**: una sola aplicación Spring Boot (`juncan/`) dividida en módulos por
+  dominio (paquetes bajo `logistica.juncan`). Los módulos se comunican a través de sus servicios
+  públicos y se referencian por id (`UUID`), sin relaciones JPA entre módulos.
+- **Frontend** separado (SPA en `frontend/`) que consume la API REST bajo `/api`.
+- **Backoffice del operador**: segunda app Vue con componentes compartidos (fase 2).
+- **App del conductor** (fase 5): Ionic Vue + Capacitor, porque una web no puede enviar el GPS
+  en segundo plano en iPhone. Hasta entonces el conductor marca "recogido/entregado" desde la
+  web en el móvil.
+- **Infraestructura como código**: AWS CDK en Java (pendiente, historias INF-1 a INF-3 del
+  [backlog](producto/backlog.md)).
+
+## Stack
+
+| Capa | Elección | Motivo |
+| --- | --- | --- |
+| Web de cargador y transportista | Vue 3 + Vite + TypeScript, Pinia, Vue Router, MapLibre GL | MapLibre funciona con los mapas de Amazon Location |
+| Backoffice del operador | Segunda app Vue, componentes compartidos | Mismo código y mismo cliente de API |
+| App del conductor | Ionic Vue + Capacitor (iOS y Android) con plugin de GPS en segundo plano | Reutiliza Vue |
+| Backend | Java 25, Spring Boot 4.2, Spring Data JPA (+ Hibernate Spatial cuando haga falta), Flyway | Monolito modular, no microservicios |
+| Base de datos | Amazon RDS for PostgreSQL 16 con PostGIS | PostGIS está soportado en RDS |
+| Autenticación | Amazon Cognito + Spring Security como *resource server* JWT | No guardamos contraseñas; los roles por empresa están en nuestra BD |
+| Archivos | Amazon S3 privado con URLs prefirmadas | Documentos, fotos y firmas sin pasar por el backend |
+| Rutas, geocodificación y mapas | Amazon Location Service en modo camión (datos HERE) | Alternativa: API de HERE directa desde Java |
+| Tiempo real (chat, GPS en vivo) | WebSocket con STOMP en Spring | |
+| Avisos | Firebase Cloud Messaging (push) y Amazon SES (email) | FCM es el estándar con Capacitor |
+| Pagos | Stripe Connect (SDK Java + webhooks) | Ver [decisiones abiertas](producto/decisiones-abiertas.md) |
+| Tareas programadas | Spring `@Scheduled` con ShedLock; SQS si el matching pesa | Purga de GPS, caducidad de ofertas |
+| Despliegue | Contenedor en ECS Fargate tras un ALB; webs en S3 + CloudFront; imágenes en ECR | Sin servidores que mantener |
+| CI/CD y observabilidad | GitHub Actions; CloudWatch | |
+
+**Notas de entorno**
+
+- **Región**: datos en la UE por RGPD. Antes de fijarla, comprobar que Amazon Location y el
+  resto de servicios están disponibles (p. ej. `eu-south-2` España o `eu-west-3` París).
+- **Prueba de rutas**: antes de la fase 3, validar con 2 o 3 rutas reales del corredor piloto que
+  Amazon Location devuelve bien las restricciones de camión (peso, altura, ejes) en España.
+- **Entornos**: dos cuentas AWS (pruebas y producción) bajo AWS Organizations, a nombre de la
+  sociedad.
+- **Contrato de API**: el backend publica OpenAPI y las apps Vue generan su cliente TypeScript.
+
+## Módulos del backend
+
+Corresponden a las tablas de [producto/modelo-de-datos.md](producto/modelo-de-datos.md).
+
+| Módulo (paquete) | Tablas |
+| --- | --- |
+| `organizations` | organizations, users, memberships, verification_documents |
+| `fleet` | vehicles, saved_routes |
+| `trips` | trips, trip_stops, trip_loads, trip_legs |
+| `shipments` | shipments, shipment_items |
+| `matching` | matches, price_estimates, offers |
+| `bookings` | bookings, booking_events, delivery_proofs, incidents, reviews |
+| `payments` | payments |
+| `tracking` | tracking_sessions, location_pings (fase 5) |
+| `messaging` | conversations, messages, notifications |
+| `shared` | audit_log, errores y utilidades comunes |
+
+Orden previsto de construcción: empresas y usuarios → vehículos y rutas → viajes y tramos →
+mercancías → matching y precio → reserva y pago → seguimiento.
+
+## Seguridad
+
+- La API es un *resource server* OAuth2: cada petición a `/api/**` lleva un JWT de Cognito.
+- Públicos: `/actuator/health`, `/actuator/info` y `/api/public/**`.
+- En desarrollo local puede haber un perfil que desactive la seguridad mientras no exista el
+  user pool. **Nunca** se usa en un entorno desplegado.
+- La autorización por empresa (quién ve qué) se resuelve en los servicios a partir del `sub` del
+  JWT → `users.cognito_sub` → `memberships`.
+
+## Configuración
+
+Toda la configuración sensible o dependiente del entorno (URL y credenciales de la BD, issuer
+de Cognito, orígenes CORS…) entra por variables de entorno referenciadas desde
+`application.properties`. Los valores por defecto solo sirven para desarrollo local. Si añades
+una variable, documéntala aquí.

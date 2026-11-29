@@ -37,12 +37,21 @@ plural y `snake_case`.
   numérico para poder insertar 1.5 entre 1 y 2). Las cargas a bordo (`trip_loads`) van de una
   parada de recogida a una de entrega. `trip_legs` guarda la capacidad libre de cada tramo y se
   **deriva** de paradas + cargas (la fuente de verdad son stops + loads).
+- **Tramos (`trip_legs`)**: los regenera `TripCapacityService` en Java (no hay trigger, aunque
+  el comentario de `V1` lo diga) en la misma transacción que cambia paradas o cargas.
 - **Matching**: `candidate_trips(shipment, radio_m)` hace el prefiltro espacial (la ruta pasa
   cerca de recogida y entrega, en el orden correcto y en fecha). Después, el servicio Java
   comprueba la capacidad en los tramos afectados y pide el desvío real a Amazon Location.
 - **Reserva**: en el MVP, 1 envío = 1 reserva (`bookings.shipment_id` único).
 - **GPS**: `location_pings` está particionada por mes; solo se registra dentro de una
   `tracking_session` con consentimiento y fecha de purga.
+
+## Rutas
+
+Hasta integrar Amazon Location (E6-1), `trips.route` es la **línea recta que une las paradas** en
+orden y `trip_legs.geom` el segmento entre cada par de paradas consecutivas. `route_length_m` lo
+calcula PostGIS (`ST_Length` sobre `geography`, en metros). Sirve para el prefiltro de matching
+pero infravalora la distancia real por carretera.
 
 ## Autorización
 

@@ -1,0 +1,53 @@
+name: App móvil (nativo)
+
+# Compila los proyectos nativos de mobile/. Android: en cada PR que toque la app y el APK de
+# depuración queda como artefacto descargable. iOS: solo a mano (runner macOS, más caro).
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "frontend/src/**", ".github/workflows/mobile-native.yml"]
+  pull_request:
+    paths: ["mobile/**", "frontend/src/**", ".github/workflows/mobile-native.yml"]
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: "Compilar también iOS (simulador, sin firma)"
+        type: boolean
+        default: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      # Mismo Dockerfile que se usa en local: si compila aquí, compila en tu máquina.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: mobile/android.Dockerfile
+          outputs: type=local,dest=mobile/android-build
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: mobile/android-build/app-debug.apk
+
+  ios:
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --prefix ../frontend && npm ci
+      - run: npm run build-only && npx cap sync ios
+      - run: >
+          xcodebuild -project ios/App/App.xcodeproj -scheme App
+          -sdk iphonesimulator -destination "generic/platform=iOS Simulator"
+          CODE_SIGNING_ALLOWED=NO build

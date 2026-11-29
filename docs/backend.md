@@ -9,10 +9,11 @@ tiene configurado otro JDK para el proyecto, cámbialo antes de compilar.
 juncan/src/main/java/logistica/juncan/
 ├── JuncanApplication.java
 ├── config/          # SecurityConfig, CorsConfig y otra configuración transversal
-├── shared/          # ApiExceptionHandler, NotFoundException y utilidades comunes
+├── shared/          # ApiExceptionHandler, excepciones, GeoPoint y utilidades comunes
 ├── organizations/   # módulo: empresas
 ├── fleet/           # módulo: vehículos (úsalo como ejemplo)
-└── <modulo>/        # un paquete por dominio: trips, shipments, matching, ...
+├── trips/           # módulo: viajes, paradas, cargas a bordo y tramos (TripCapacityService)
+└── <modulo>/        # un paquete por dominio: shipments, matching, ...
 juncan/src/main/resources/
 ├── application.properties
 ├── application-local.properties   # perfil local (seguridad desactivada)
@@ -49,11 +50,21 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
   y `refresh()` tras el alta si hay que devolverlas.
 - **Errores**: lanza `NotFoundException` (u otra excepción de dominio) y deja que
   `ApiExceptionHandler` responda en formato RFC 9457 (`application/problem+json`). Las violaciones de
-  unicidad responden `409`.
+  unicidad responden `409`. Una regla de negocio incumplida (carga que no cabe, cambio de estado
+  no permitido…) lanza `BusinessRuleException` y responde `422` con el motivo en español.
+- **Recursos de otra empresa**: se buscan siempre por `(id, orgId)` y, si no coinciden, `404`
+  (no se revela que existen).
+- **Enums en parámetros de consulta**: un `Converter<String, MiEnum>` (`@Component`) que acepte el
+  valor de la BD, como `TripStatusConverter`.
+- **Cambios de estado**: la tabla de transiciones vive en el enum (`TripStatus.canChangeTo`) y se
+  exponen como acciones `POST /…/{id}/publish`, `/cancel`, etc.
 - **Rutas REST**: en plural y anidadas cuando hay pertenencia
   (`/api/organizations/{orgId}/vehicles`). JSON en camelCase.
 - **Dinero** en céntimos (`int`/`long`), nunca `double`. Fechas como `Instant`/`OffsetDateTime`.
-- **Geometrías**: Hibernate Spatial con tipos JTS (`Point`, `LineString`) en SRID 4326. Las
+- **Geometrías**: Hibernate Spatial (`hibernate-spatial`) con tipos JTS (`Point`, `LineString`) en
+  SRID 4326; en la entidad, `@JdbcTypeCode(SqlTypes.GEOGRAPHY)` +
+  `columnDefinition = "geography(Point,4326)"`. En la API las posiciones viajan como
+  `shared.GeoPoint` (`{"lat", "lon"}`), que también construye puntos y líneas JTS. Las
   consultas espaciales complejas (prefiltro de matching) se hacen en SQL nativo (función
   `candidate_trips`).
 - **Capacidad y reservas**: la capacidad por tramo se regenera en la misma transacción que
@@ -67,5 +78,7 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
 - Con seguridad activa, las peticiones se autentican con `jwt()` de `spring-security-test` y el
   `JwtDecoder` se sustituye por un mock.
 - Cada endpoint nuevo: al menos el caso feliz, la validación (400) y el no encontrado (404).
+- Un fichero de test por módulo (`TripApiIntegrationTest`…); las altas repetidas (empresa,
+  vehículo) están en `TestData`.
 - Los tests comparten la BD: usa datos únicos (p. ej. CIF aleatorio) en lugar de suponer que
   está vacía.

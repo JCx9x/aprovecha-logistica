@@ -7,8 +7,9 @@
   `docs/<descripcion>`. Los agentes usan su prefijo: `claude/…` o `codex/…`.
 - Un PR = una historia del [backlog](producto/backlog.md) o un cambio acotado. Pon el id de la
   historia (p. ej. `E3-1`) en el título o la descripción si existe.
-- La CI (GitHub Actions, `.github/workflows/ci.yml`) ejecuta los tests del backend y el build, lint y tests del frontend;
-  tiene que estar en verde para fusionar.
+- La CI (GitHub Actions, `.github/workflows/ci.yml`) ejecuta los tests del backend y el build, lint y tests del frontend
+  y de la app móvil; tiene que estar en verde para fusionar. Si el PR toca `mobile/` o
+  `frontend/src/`, `.github/workflows/mobile-native.yml` compila además el APK de Android.
 
 ## Commits
 
@@ -19,7 +20,7 @@ Mensajes en español, en imperativo y con prefijo de tipo:
 
 - [ ] Migración nueva si cambia el esquema (sin tocar las anteriores).
 - [ ] Tests de integración para endpoints nuevos o modificados.
-- [ ] Backend (`./mvnw verify`) y frontend (build, tests y lint) en verde.
+- [ ] Backend (`./mvnw verify`), frontend y app móvil (build, tests y lint) en verde.
 - [ ] Textos de interfaz en español.
 - [ ] `docs/` actualizado si cambia la arquitectura, una convención, el modelo o el alcance.
 

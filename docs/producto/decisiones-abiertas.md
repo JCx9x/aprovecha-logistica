@@ -13,6 +13,7 @@ Decisiones de negocio y técnicas que afectan al modelo y todavía no están cer
 | Comisión de la plataforma | Socio | Campo `platform_fee_cents`; afecta al precio mostrado | Porcentaje fijo sobre el precio pactado durante el piloto |
 | Una mercancía en varios viajes | JC | Hoy `bookings.shipment_id` es único | No en el MVP; quitar el `unique` si el piloto lo pide |
 | Proveedor de rutas y región AWS | JC | Calidad de las restricciones de camión en España y dónde viven los datos | Amazon Location en una región UE; HERE directo si la prueba de rutas falla |
-| Plugin de GPS en segundo plano para Capacitor | JC | Fiabilidad del seguimiento con la app cerrada o la pantalla apagada | Probar uno gratuito y uno comercial en la fase 1 con un móvil Android y un iPhone |
+| Plugin de GPS en segundo plano para Capacitor | JC | Fiabilidad del seguimiento con la app cerrada o la pantalla apagada | Integrado el gratuito (`@capacitor-community/background-geolocation`) tras `mobile/src/native/tracking.ts`; probarlo frente a uno comercial en la fase 1 con un móvil Android y un iPhone |
+| Nombre e identificador de la app móvil | JC + socio | El identificador (`es.aprovechalogistica.conductor`) no se puede cambiar tras publicar en las tiendas | Provisional en `mobile/capacitor.config.ts`; fijarlo con la marca y el dominio antes de la primera publicación |
 
 **Siguientes pasos:** revisar el modelo y el backlog con el socio, cerrar la figura legal y el corredor piloto (E0-1 y E0-2), y empezar el prototipo de la fase 1 sobre estas entidades.

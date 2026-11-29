@@ -1,0 +1,10 @@
+# Contexto de mobile/android.Dockerfile (la raíz del repo): solo lo que necesita el build.
+*
+!frontend/
+!mobile/
+**/node_modules
+**/dist
+mobile/android-build
+mobile/android/.gradle
+mobile/android/**/build
+mobile/ios

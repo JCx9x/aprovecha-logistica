@@ -19,16 +19,21 @@ Contexto de producto en [docs/producto/](docs/producto/).
   `local` en `application-local.properties`).
 - `juncan/src/main/resources/db/migration/` — migraciones Flyway (PostgreSQL 16 + PostGIS).
 - `frontend/` — web en Vue 3 + Vite + TypeScript, con Vue Router y Pinia.
+- `mobile/` — app del conductor (iOS y Android) con Capacitor; reutiliza `frontend/src` con el
+  alias `@web`. Proyectos nativos en `mobile/android/` y `mobile/ios/`.
 - `docker-compose.yml` — entorno local: `db` (PostGIS), `backend` (build de `juncan/`) y
   `frontend` (Vite en :5173).
-- `.github/workflows/ci.yml` — CI de backend y frontend.
+- `.github/workflows/ci.yml` — CI de backend, frontend y app móvil; `mobile-native.yml` compila
+  el APK de Android (y iOS a mano).
 - `docs/` — documentación. Lee el documento de la zona antes de tocarla
   (índice en [docs/README.md](docs/README.md)):
   - [docs/arquitectura.md](docs/arquitectura.md): visión general, módulos, stack y despliegue en AWS.
   - [docs/backend.md](docs/backend.md): estructura y convenciones Java/Spring.
+  - [docs/api.md](docs/api.md): endpoints REST implementados.
   - [docs/base-de-datos.md](docs/base-de-datos.md): migraciones, unidades y PostGIS.
   - [docs/frontend.md](docs/frontend.md): estructura, paleta y convenciones Vue.
   - [docs/diseno/](docs/diseno/README.md): maquetas de Stitch de las pantallas y su vista Vue.
+  - [docs/movil.md](docs/movil.md): app móvil con Capacitor, permisos nativos y cómo compilar.
   - [docs/flujo-de-trabajo.md](docs/flujo-de-trabajo.md): ramas, commits, PR y checklist.
   - [docs/producto/](docs/producto/): modelo de datos, backlog, decisiones abiertas y viabilidad.
 
@@ -47,6 +52,9 @@ cd juncan && DB_URL=jdbc:postgresql://localhost:5432/logistica ./mvnw verify   #
 cd frontend && npm install && npm run dev              # web en :5173
 cd frontend && npm run build && npx vitest run && npm run lint   # comprobaciones del frontend
 cd frontend && npm run format                          # Prettier
+cd mobile && npm install && npm run dev                # app móvil en el navegador (antes, npm install en frontend/)
+cd mobile && npm run build && npx vitest run && npm run lint   # comprobaciones de la app móvil
+docker build -f mobile/android.Dockerfile --output mobile/android-build .   # APK de Android solo con Docker
 ```
 
 ## Reglas que no se negocian
@@ -70,7 +78,10 @@ cd frontend && npm run format                          # Prettier
 ## Antes de dar algo por terminado
 
 - Backend: `./mvnw verify` en verde. Endpoints nuevos con test de integración.
-- Frontend: build, tests y lint sin errores.
+- Frontend: build, tests y lint sin errores. Si tocas `frontend/src`, comprueba también que
+  `mobile/` sigue compilando (importa de ahí).
+- App móvil: build, tests y lint sin errores; si añades un plugin, `npm run sync` y sube los
+  cambios de `android/` e `ios/`.
 - Si cambias comportamiento, arquitectura o convenciones, actualiza el `docs/` correspondiente
   en el mismo PR. Si cambia el modelo de datos o el alcance, actualiza `docs/producto/`.
 - Si no has podido ejecutar algo (p. ej. no hay Docker), dilo explícitamente en el PR.

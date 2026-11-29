@@ -37,3 +37,10 @@ variables y clases, no valores hexadecimales sueltos. Importes con `formatEuros(
 `src/utils/format.ts`. Una sola `.btn-primary` (naranja) por pantalla: un test lo comprueba.
 
 Debe funcionar en móvil: el conductor usa la web desde el teléfono hasta tener la app.
+
+## Código compartido con la app móvil
+
+La app del conductor (`mobile/`, ver [movil.md](movil.md)) importa ficheros de `frontend/src`
+con el alias `@web` (hoy `assets/main.css` y `components/CapacityBar.vue`). En los ficheros que
+use la app, importa con rutas relativas y no con `@/`, y comprueba que `mobile/` sigue
+compilando si los cambias.

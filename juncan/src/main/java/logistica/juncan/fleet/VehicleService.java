@@ -25,6 +25,13 @@ public class VehicleService {
         return repository.findByOrgIdOrderByPlate(orgId);
     }
 
+    /** Vehículo de la empresa; 404 si no existe o es de otra empresa. */
+    public Vehicle getOwned(UUID orgId, UUID vehicleId) {
+        return repository.findById(vehicleId)
+                .filter(v -> v.getOrgId().equals(orgId))
+                .orElseThrow(() -> new NotFoundException("Vehículo", vehicleId));
+    }
+
     @Transactional
     public Vehicle create(UUID orgId, CreateVehicleRequest request) {
         requireOrganization(orgId);

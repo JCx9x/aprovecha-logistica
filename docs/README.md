@@ -9,6 +9,7 @@ Punto de entrada para personas y agentes. Las reglas comunes para agentes están
 | --- | --- |
 | [arquitectura.md](arquitectura.md) | Visión general, stack, módulos, seguridad y configuración |
 | [backend.md](backend.md) | Estructura y convenciones Java/Spring, tests |
+| [api.md](api.md) | Endpoints REST implementados y formatos comunes |
 | [base-de-datos.md](base-de-datos.md) | Migraciones Flyway, unidades, PostGIS y conceptos clave |
 | [frontend.md](frontend.md) | Estructura y convenciones Vue |
 | [movil.md](movil.md) | App del conductor con Capacitor: permisos nativos y qué hace falta para compilar Android e iOS |

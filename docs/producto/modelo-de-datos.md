@@ -130,7 +130,7 @@ Distancias en metros, pesos en kg, volúmenes en m³, importes en céntimos (`in
 
 ## Lo que falta por implementar sobre este modelo
 
-- Servicio Java `TripCapacityService` que regenera `trip_legs` en la misma transacción que cambia `trip_stops` o `trip_loads` (con tests de integración sobre Testcontainers + PostGIS).
+- ~~Servicio Java `TripCapacityService` que regenera `trip_legs`~~: hecho al crear el viaje (E3-2, E6-2), con el ejemplo Albacete–Córdoba–Sevilla–Cádiz como test. Falta llamarlo al añadir paradas o cargas de reservas.
 - Caso de uso `confirmBooking(offerId)` en Spring (`@Transactional`) que bloquea el viaje con `SELECT … FOR UPDATE`, inserta paradas y carga, valida capacidad y crea el pago pendiente.
 - Autorización en Spring Security: cada empresa ve sus filas; la contraparte ve viaje y mercancía solo a través de `matches` y `bookings`; las posiciones GPS solo las ve el cargador con una reserva activa en esa sesión.
 - Tarea programada que purga `location_pings` según `purge_after`.

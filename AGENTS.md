@@ -29,6 +29,7 @@ Contexto de producto en [docs/producto/](docs/producto/).
   (índice en [docs/README.md](docs/README.md)):
   - [docs/arquitectura.md](docs/arquitectura.md): visión general, módulos, stack y despliegue en AWS.
   - [docs/backend.md](docs/backend.md): estructura y convenciones Java/Spring.
+  - [docs/api.md](docs/api.md): endpoints REST implementados.
   - [docs/base-de-datos.md](docs/base-de-datos.md): migraciones, unidades y PostGIS.
   - [docs/frontend.md](docs/frontend.md): estructura, paleta y convenciones Vue.
   - [docs/movil.md](docs/movil.md): app móvil con Capacitor, permisos nativos y cómo compilar.

@@ -2,9 +2,9 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
-import { startLogin } from '@/auth/cognito'
+import { startLogin } from '@/auth/oidc'
 
-// Pantalla de entrada cuando Cognito está activo: login o registro en la página de Cognito.
+// Pantalla de entrada cuando el login está activo: login o registro en la página del proveedor.
 const route = useRoute()
 const returnTo = computed(() =>
   typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')

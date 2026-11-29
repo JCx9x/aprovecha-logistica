@@ -23,7 +23,7 @@ public class CurrentUserService {
 
     static final String LOCAL_SUB = "local-dev";
     static final String PLACEHOLDER_EMAIL_DOMAIN = "@sin-email.invalid";
-    /** Grupo de Cognito del operador de la plataforma (backoffice): ve todas las empresas. */
+    /** Grupo del operador de la plataforma (backoffice): ve todas las empresas. */
     public static final String OPERATOR_GROUP = "operators";
 
     private final UserRepository users;
@@ -41,13 +41,17 @@ public class CurrentUserService {
         return resolve(jwt.getSubject(), jwt.getClaimAsString("email"), jwt.getClaimAsString("name"));
     }
 
-    /** Pertenece al grupo {@value #OPERATOR_GROUP} de Cognito. */
+    /** Pertenece al grupo {@value #OPERATOR_GROUP} ({@code cognito:groups} en Cognito, {@code groups} en Keycloak). */
     public boolean isOperator() {
         Jwt jwt = currentJwt();
         if (jwt == null) {
             return false;
         }
-        List<String> groups = jwt.getClaimAsStringList("cognito:groups");
+        return hasGroup(jwt, "cognito:groups") || hasGroup(jwt, "groups");
+    }
+
+    private static boolean hasGroup(Jwt jwt, String claim) {
+        List<String> groups = jwt.getClaimAsStringList(claim);
         return groups != null && groups.contains(OPERATOR_GROUP);
     }
 

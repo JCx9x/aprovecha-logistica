@@ -22,7 +22,8 @@ Contexto de producto en [docs/producto/](docs/producto/).
 - `mobile/` — app del conductor (iOS y Android) con Capacitor; reutiliza `frontend/src` con el
   alias `@web`. Proyectos nativos en `mobile/android/` y `mobile/ios/`.
 - `docker-compose.yml` — entorno local: `db` (PostGIS), `backend` (build de `juncan/`) y
-  `frontend` (Vite en :5173).
+  `frontend` (Vite en :5173). `docker-compose.auth.yml` se superpone para probar el login con
+  Keycloak (realm de desarrollo en `keycloak/`).
 - `.github/workflows/ci.yml` — CI de backend, frontend y app móvil; `mobile-native.yml` compila
   el APK de Android (y iOS a mano).
 - `docs/` — documentación. Lee el documento de la zona antes de tocarla
@@ -30,7 +31,7 @@ Contexto de producto en [docs/producto/](docs/producto/).
   - [docs/arquitectura.md](docs/arquitectura.md): visión general, módulos, stack y despliegue en AWS.
   - [docs/backend.md](docs/backend.md): estructura y convenciones Java/Spring.
   - [docs/api.md](docs/api.md): endpoints REST implementados.
-  - [docs/autenticacion.md](docs/autenticacion.md): Cognito, permisos por empresa y cómo configurarlo.
+  - [docs/autenticacion.md](docs/autenticacion.md): Cognito (Keycloak en desarrollo), permisos por empresa y cómo configurarlo.
   - [docs/base-de-datos.md](docs/base-de-datos.md): migraciones, unidades y PostGIS.
   - [docs/frontend.md](docs/frontend.md): estructura, paleta y convenciones Vue.
   - [docs/diseno/](docs/diseno/README.md): maquetas de Stitch de las pantallas y su vista Vue.
@@ -46,6 +47,7 @@ inventes, pregunta o espera a que se fusione.
 ```bash
 docker compose up -d                                   # todo el entorno local (db, backend, frontend)
 docker compose up -d db                                # solo la base de datos
+docker compose -f docker-compose.yml -f docker-compose.auth.yml up -d --build   # con login (Keycloak)
 cd juncan && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # API en :8080, sin seguridad
 cd juncan && ./mvnw spring-boot:test-run               # API con PostGIS en Testcontainers (sin compose)
 cd juncan && ./mvnw verify                             # tests (Testcontainers: necesita Docker)

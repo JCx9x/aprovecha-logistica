@@ -4,11 +4,11 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import { useSessionStore } from '@/stores/session'
-import { authEnabled, currentUser, isLoggedIn, logout } from '@/auth/cognito'
+import { authEnabled, currentUser, isLoggedIn, logout } from '@/auth/oidc'
 
 const session = useSessionStore()
 const route = useRoute()
-// Login y vuelta de Cognito: sin navegación ni llamadas a la API.
+// Login y vuelta del proveedor de identidad: sin navegación ni llamadas a la API.
 const isPublic = computed(() => Boolean(route.meta.public))
 const user = computed(() => (authEnabled && !isPublic.value ? currentUser() : null))
 onMounted(() => {

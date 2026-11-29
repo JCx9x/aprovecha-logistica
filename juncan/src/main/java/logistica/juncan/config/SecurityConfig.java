@@ -20,9 +20,9 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Seguridad de la API.
  *
- * <p>Con {@code app.security.enabled=true} (por defecto) la API exige un JWT emitido por
- * Amazon Cognito; el emisor se configura con {@code COGNITO_ISSUER_URI} y el cliente de
- * aplicación con {@code COGNITO_CLIENT_ID}. Los permisos por empresa los aplica
+ * <p>Con {@code app.security.enabled=true} (por defecto) la API exige un JWT de Amazon Cognito (o,
+ * en desarrollo, de Keycloak); el emisor se configura con {@code OIDC_ISSUER_URI} y el cliente de
+ * aplicación con {@code OIDC_CLIENT_ID}. Los permisos por empresa los aplica
  * {@link OrganizationAccessInterceptor}. Configuración paso a paso en docs/autenticacion.md. En local se puede
  * desactivar con el perfil {@code local} mientras no exista el user pool.
  */
@@ -51,20 +51,25 @@ public class SecurityConfig {
     }
 
     /**
-     * Decodificador de JWT de Cognito: emisor ({@code COGNITO_ISSUER_URI}) y, si se define
-     * {@code COGNITO_CLIENT_ID}, cliente de aplicación. Las claves se descargan en la primera
-     * petición, no al arrancar.
+     * Decodificador de JWT del proveedor OIDC (Cognito o, en desarrollo, Keycloak): emisor
+     * ({@code OIDC_ISSUER_URI}) y, si se define {@code OIDC_CLIENT_ID}, cliente de aplicación. Las
+     * claves se descargan en la primera petición, no al arrancar, del emisor o de
+     * {@code OIDC_JWK_SET_URI} si el backend no llega al emisor por la misma URL que el navegador
+     * (Keycloak en docker compose).
      */
     @Bean
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true", matchIfMissing = true)
     JwtDecoder jwtDecoder(@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
-            @Value("${app.security.cognito-client-id:}") String clientId) {
+            @Value("${app.security.client-id:}") String clientId,
+            @Value("${app.security.jwk-set-uri:}") String jwkSetUri) {
         return new SupplierJwtDecoder(() -> {
-            NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuer);
+            NimbusJwtDecoder decoder = jwkSetUri.isBlank()
+                    ? JwtDecoders.fromIssuerLocation(issuer)
+                    : NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
             OAuth2TokenValidator<Jwt> validator = clientId.isBlank()
                     ? JwtValidators.createDefaultWithIssuer(issuer)
                     : new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),
-                            new CognitoTokenValidator(clientId));
+                            new ClientTokenValidator(clientId));
             decoder.setJwtValidator(validator);
             return decoder;
         });

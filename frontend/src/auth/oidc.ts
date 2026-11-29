@@ -1,18 +1,35 @@
 /**
- * Login con Amazon Cognito (flujo authorization code + PKCE, sin librerías). Detalle y
- * configuración en docs/autenticacion.md.
+ * Login OIDC (flujo authorization code + PKCE, sin librerías) contra Amazon Cognito o, en
+ * desarrollo, Keycloak. Detalle y configuración en docs/autenticacion.md.
  *
- * Si no se definen VITE_COGNITO_DOMAIN y VITE_COGNITO_CLIENT_ID, la autenticación está
- * desactivada y la web funciona como hasta ahora contra el backend con el perfil `local`.
+ * Si no se definen VITE_AUTH_URL y VITE_AUTH_CLIENT_ID, la autenticación está desactivada y la
+ * web funciona como hasta ahora contra el backend con el perfil `local`.
  *
  * Se comparte con la app del conductor (mobile/): solo imports relativos.
  */
 
 const env = import.meta.env
-const domain = (env.VITE_COGNITO_DOMAIN ?? '').replace(/\/$/, '')
-const clientId = env.VITE_COGNITO_CLIENT_ID ?? ''
+const baseUrl = (env.VITE_AUTH_URL ?? '').replace(/\/$/, '')
+const clientId = env.VITE_AUTH_CLIENT_ID ?? ''
+const provider = env.VITE_AUTH_PROVIDER === 'keycloak' ? 'keycloak' : 'cognito'
 
-export const authEnabled = Boolean(domain && clientId)
+export const authEnabled = Boolean(baseUrl && clientId)
+
+/** Rutas de cada proveedor: dominio del login de Cognito o URL del realm de Keycloak. */
+const endpoints =
+  provider === 'keycloak'
+    ? {
+        authorize: `${baseUrl}/protocol/openid-connect/auth`,
+        signup: `${baseUrl}/protocol/openid-connect/registrations`,
+        token: `${baseUrl}/protocol/openid-connect/token`,
+        logout: `${baseUrl}/protocol/openid-connect/logout`,
+      }
+    : {
+        authorize: `${baseUrl}/oauth2/authorize`,
+        signup: `${baseUrl}/signup`,
+        token: `${baseUrl}/oauth2/token`,
+        logout: `${baseUrl}/logout`,
+      }
 
 const TOKENS_KEY = 'juncan.auth'
 const PENDING_KEY = 'juncan.auth.pending'
@@ -40,7 +57,7 @@ export interface AuthUser {
 }
 
 function redirectUri(): string {
-  return env.VITE_COGNITO_REDIRECT_URI ?? `${window.location.origin}/auth/callback`
+  return env.VITE_AUTH_REDIRECT_URI ?? `${window.location.origin}/auth/callback`
 }
 
 function read<T>(storage: Storage, key: string): T | null {
@@ -106,7 +123,7 @@ export function currentUser(): AuthUser | null {
   return tokens ? decodeIdToken(tokens.idToken) : null
 }
 
-/** Lleva al login (o al registro) de Cognito; al volver se abre `returnTo`. */
+/** Lleva al login (o al registro) del proveedor; al volver se abre `returnTo`. */
 export async function startLogin(mode: 'login' | 'signup' = 'login', returnTo = '/') {
   const pending: Pending = { state: randomString(16), verifier: randomString(48), returnTo }
   write(sessionStorage, PENDING_KEY, pending)
@@ -119,16 +136,16 @@ export async function startLogin(mode: 'login' | 'signup' = 'login', returnTo = 
     code_challenge: await pkceChallenge(pending.verifier),
     code_challenge_method: 'S256',
   })
-  window.location.assign(`${domain}/${mode === 'signup' ? 'signup' : 'oauth2/authorize'}?${params}`)
+  window.location.assign(`${mode === 'signup' ? endpoints.signup : endpoints.authorize}?${params}`)
 }
 
 async function tokenRequest(body: Record<string, string>): Promise<Tokens> {
-  const response = await fetch(`${domain}/oauth2/token`, {
+  const response = await fetch(endpoints.token, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: clientId, ...body }),
   })
-  if (!response.ok) throw new Error('Cognito ha rechazado el inicio de sesión')
+  if (!response.ok) throw new Error('El proveedor de identidad ha rechazado el inicio de sesión')
   const data = await response.json()
   return {
     idToken: data.id_token,
@@ -138,7 +155,7 @@ async function tokenRequest(body: Record<string, string>): Promise<Tokens> {
   }
 }
 
-/** Procesa la vuelta de Cognito (`/auth/callback?code=…&state=…`) y devuelve adónde ir. */
+/** Procesa la vuelta del login (`/auth/callback?code=…&state=…`) y devuelve adónde ir. */
 export async function handleCallback(search: string): Promise<string> {
   const params = new URLSearchParams(search)
   const pending = read<Pending>(sessionStorage, PENDING_KEY)
@@ -189,12 +206,18 @@ export function clearSession() {
   write(localStorage, TOKENS_KEY, null)
 }
 
-/** Cierra la sesión en la web y en Cognito. */
+/** Cierra la sesión en la web y en el proveedor. */
 export function logout() {
+  const idToken = storedTokens()?.idToken
   clearSession()
-  const params = new URLSearchParams({
-    client_id: clientId,
-    logout_uri: `${window.location.origin}/`,
-  })
-  window.location.assign(`${domain}/logout?${params}`)
+  const back = `${window.location.origin}/`
+  const params =
+    provider === 'keycloak'
+      ? new URLSearchParams({
+          client_id: clientId,
+          post_logout_redirect_uri: back,
+          ...(idToken ? { id_token_hint: idToken } : {}),
+        })
+      : new URLSearchParams({ client_id: clientId, logout_uri: back })
+  window.location.assign(`${endpoints.logout}?${params}`)
 }

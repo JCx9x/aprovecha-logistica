@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// La configuración de Cognito se lee al cargar el módulo: se importa después de fijar el entorno.
-async function loadAuth() {
+// La configuración se lee al cargar el módulo: se importa después de fijar el entorno.
+async function loadAuth(
+  provider = 'cognito',
+  url = 'https://juncan.auth.eu-west-3.amazoncognito.com',
+) {
+  vi.stubEnv('VITE_AUTH_PROVIDER', provider)
+  vi.stubEnv('VITE_AUTH_URL', url)
+  vi.stubEnv('VITE_AUTH_CLIENT_ID', 'cliente-web')
   vi.resetModules()
-  vi.stubEnv('VITE_COGNITO_DOMAIN', 'https://juncan.auth.eu-west-3.amazoncognito.com')
-  vi.stubEnv('VITE_COGNITO_CLIENT_ID', 'cliente-web')
-  return import('../cognito')
+  return import('../oidc')
 }
 
 function idToken(claims: Record<string, unknown>) {
@@ -31,6 +35,41 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+})
+
+describe('login con Keycloak', () => {
+  const realm = 'http://localhost:8180/realms/juncan'
+
+  it('usa las rutas OIDC del realm', async () => {
+    const auth = await loadAuth('keycloak', realm)
+    await auth.startLogin()
+    expect(assign.mock.calls[0]![0]).toContain(`${realm}/protocol/openid-connect/auth?`)
+    await auth.startLogin('signup')
+    expect(assign.mock.calls[1]![0]).toContain(`${realm}/protocol/openid-connect/registrations?`)
+
+    const fetchMock = vi.fn<FetchFn>(
+      async () =>
+        new Response(JSON.stringify({ id_token: 'id', access_token: 'acc', expires_in: 300 })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const state = new URL(assign.mock.calls[1]![0] as string).searchParams.get('state')
+    await auth.handleCallback(`?code=xyz&state=${state}`)
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${realm}/protocol/openid-connect/token`)
+  })
+
+  it('cierra la sesión con id_token_hint y vuelve a la web', async () => {
+    const auth = await loadAuth('keycloak', realm)
+    localStorage.setItem(
+      'juncan.auth',
+      JSON.stringify({ idToken: 'tok', accessToken: 'a', refreshToken: null, expiresAt: 0 }),
+    )
+    auth.logout()
+    const url = new URL(assign.mock.calls[0]![0] as string)
+    expect(url.origin + url.pathname).toBe(`${realm}/protocol/openid-connect/logout`)
+    expect(url.searchParams.get('post_logout_redirect_uri')).toBe('http://localhost:5173/')
+    expect(url.searchParams.get('id_token_hint')).toBe('tok')
+    expect(auth.isLoggedIn()).toBe(false)
+  })
 })
 
 describe('login con Cognito', () => {

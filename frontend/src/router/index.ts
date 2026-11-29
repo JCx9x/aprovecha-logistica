@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
-import { authEnabled, isLoggedIn } from '../auth/cognito'
+import { authEnabled, isLoggedIn } from '../auth/oidc'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -58,7 +58,7 @@ const router = createRouter({
   ],
 })
 
-// Con Cognito activo, todas las pantallas salvo las públicas exigen sesión.
+// Con el login activo, todas las pantallas salvo las públicas exigen sesión.
 router.beforeEach((to) => {
   if (authEnabled && !to.meta.public && !isLoggedIn()) {
     return { name: 'login', query: { redirect: to.fullPath } }

@@ -74,7 +74,7 @@ mercancías → matching y precio → reserva y pago → seguimiento.
 
 ## Seguridad
 
-- La API es un *resource server* OAuth2: cada petición a `/api/**` lleva un JWT de Cognito.
+- La API es un *resource server* OAuth2: cada petición a `/api/**` lleva un JWT de Cognito (en desarrollo, opcionalmente de Keycloak).
 - Públicos: `/actuator/health`, `/actuator/info` y `/api/public/**`.
 - Configuración en `config/SecurityConfig` y `config/CorsConfig`.
 - Perfil `local` (`application-local.properties`): `app.security.enabled=false` deja la API
@@ -82,7 +82,7 @@ mercancías → matching y precio → reserva y pago → seguimiento.
 - La autorización por empresa (quién ve qué) sale del `sub` del JWT → `users.cognito_sub` →
   `memberships`: `OrganizationAccessInterceptor` exige ser miembro en todas las rutas
   `/api/organizations/{orgId}/…` (`403` si no) y los servicios limitan a la contraparte a lo
-  compartido. El grupo de Cognito `operators` accede a todo.
+  compartido. El grupo `operators` accede a todo.
 - Detalle, creación del user pool y pruebas en [autenticacion.md](autenticacion.md).
 
 ## Configuración
@@ -95,12 +95,13 @@ desarrollo local. Si añades una variable, documéntala aquí.
 | --- | --- |
 | `DB_URL` | JDBC de PostgreSQL (si está definida, los tests la usan en vez de Testcontainers) |
 | `DB_USER` / `DB_PASSWORD` | Credenciales de la BD |
-| `COGNITO_ISSUER_URI` | `https://cognito-idp.<región>.amazonaws.com/<pool-id>` |
-| `COGNITO_CLIENT_ID` | Cliente de aplicación del user pool; si se define, el token tiene que ser de ese cliente |
+| `OIDC_ISSUER_URI` | Emisor de los JWT: `https://cognito-idp.<región>.amazonaws.com/<pool-id>` (en desarrollo, Keycloak) |
+| `OIDC_CLIENT_ID` | Cliente de aplicación; si se define, el token tiene que ser de ese cliente |
+| `OIDC_JWK_SET_URI` | Opcional: claves públicas si no se descargan desde el emisor (Keycloak en `docker compose`) |
 | `APP_SECURITY_ENABLED` | `false` solo en local |
 | `APP_CORS_ORIGINS` | Orígenes permitidos, separados por comas |
 | `API_PROXY_TARGET` | (frontend, compose) destino del proxy de Vite, p. ej. `http://backend:8080` |
-| `VITE_COGNITO_DOMAIN` / `VITE_COGNITO_CLIENT_ID` | (frontend, al compilar) login con Cognito; sin ellas la web no pide login (ver [autenticacion.md](autenticacion.md#configurar-la-web)) |
+| `VITE_AUTH_PROVIDER` / `VITE_AUTH_URL` / `VITE_AUTH_CLIENT_ID` | (frontend, al compilar) login con Cognito o Keycloak; sin ellas la web no pide login (ver [autenticacion.md](autenticacion.md#configurar-la-web)) |
 | `VITE_API_BASE_URL` | (frontend y app móvil, al compilar) base absoluta de la API; en la app nativa, obligatoria y HTTPS |
 | `VITE_PUSH_ENABLED` | (app móvil, al compilar) `true` cuando Firebase y APNs están configurados |
 | `CAP_SERVER_URL` | (app móvil, solo desarrollo) URL del Vite del portátil para recarga en caliente en el móvil |

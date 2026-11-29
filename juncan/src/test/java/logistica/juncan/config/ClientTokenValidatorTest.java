@@ -7,9 +7,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-class CognitoTokenValidatorTest {
+class ClientTokenValidatorTest {
 
-    private final CognitoTokenValidator validator = new CognitoTokenValidator("cliente-web");
+    private final ClientTokenValidator validator = new ClientTokenValidator("cliente-web");
 
     private static Jwt.Builder token() {
         return Jwt.withTokenValue("t").header("alg", "RS256").subject("sub")
@@ -34,6 +34,21 @@ class CognitoTokenValidatorTest {
                 .hasErrors()).isTrue();
         assertThat(validator.validate(token().claim("token_use", "access").claim("client_id", "otro").build())
                 .hasErrors()).isTrue();
-        assertThat(validator.validate(token().audience(List.of("cliente-web")).build()).hasErrors()).isTrue();
+        assertThat(validator.validate(token().claim("token_use", "refresh").audience(List.of("cliente-web")).build())
+                .hasErrors()).isTrue();
+    }
+
+    @Test
+    void aceptaTokenDeKeycloakPorAzpOAud() {
+        assertThat(validator.validate(token().claim("azp", "cliente-web").audience(List.of("account")).build())
+                .hasErrors()).isFalse();
+        assertThat(validator.validate(token().audience(List.of("cliente-web")).build()).hasErrors()).isFalse();
+    }
+
+    @Test
+    void rechazaTokenDeKeycloakDeOtroCliente() {
+        assertThat(validator.validate(token().claim("azp", "otro").audience(List.of("account")).build())
+                .hasErrors()).isTrue();
+        assertThat(validator.validate(token().build()).hasErrors()).isTrue();
     }
 }

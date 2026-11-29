@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Aprovecha Conductor</string>
+    <string name="title_activity_main">Aprovecha Conductor</string>
+    <string name="package_name">es.aprovechalogistica.conductor</string>
+    <string name="custom_url_scheme">es.aprovechalogistica.conductor</string>
+    <!-- Canal de la notificación fija mientras el seguimiento GPS está activo. -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Seguimiento del viaje</string>
+</resources>

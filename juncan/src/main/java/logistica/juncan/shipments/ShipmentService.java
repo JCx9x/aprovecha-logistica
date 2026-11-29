@@ -1,6 +1,7 @@
 package logistica.juncan.shipments;
 
 import jakarta.persistence.EntityManager;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.organizations.CurrentUserService;
@@ -41,6 +42,21 @@ public class ShipmentService {
     public Shipment get(UUID orgId, UUID shipmentId) {
         return shipments.findByIdAndOrgId(shipmentId, orgId)
                 .orElseThrow(() -> new NotFoundException("Mercancía", shipmentId));
+    }
+
+    /** Mercancías por id, para mostrarlas desde otros módulos (p. ej. en una coincidencia). */
+    public List<Shipment> findByIds(Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : shipments.findByIdIn(ids);
+    }
+
+    /** El matching encontró al menos una coincidencia: {@code open → matched}. */
+    @Transactional
+    public void markMatched(UUID shipmentId) {
+        Shipment shipment = shipments.findById(shipmentId)
+                .orElseThrow(() -> new NotFoundException("Mercancía", shipmentId));
+        if (shipment.getStatus() == ShipmentStatus.OPEN) {
+            shipment.changeStatus(ShipmentStatus.MATCHED);
+        }
     }
 
     @Transactional

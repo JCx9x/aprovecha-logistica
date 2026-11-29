@@ -1,5 +1,6 @@
 package logistica.juncan.shipments;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +12,8 @@ public interface ShipmentRepository extends JpaRepository<Shipment, UUID> {
     List<Shipment> findByOrgIdOrderByCreatedAtDesc(UUID orgId);
 
     List<Shipment> findByOrgIdAndStatusOrderByCreatedAtDesc(UUID orgId, ShipmentStatus status);
+
+    List<Shipment> findByIdIn(Collection<UUID> ids);
 
     @EntityGraph(attributePaths = "items")
     Optional<Shipment> findByIdAndOrgId(UUID id, UUID orgId);

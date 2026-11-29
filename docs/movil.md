@@ -100,7 +100,7 @@ nativo: no se recorta en segundo plano y no necesita CORS.
 Mientras no estén configurados, el botón «Activar avisos» informa de que no están disponibles
 (registrar push sin Firebase cierra la app en Android). Para activarlos:
 
-1. Crea un proyecto en Firebase con la app Android `es.aprovechalogistica.conductor` y deja
+1. Crea un proyecto en Firebase con la app Android `es.juncan.conductor` y deja
    `google-services.json` en `mobile/android/app/` (no se versiona).
 2. En iOS, activa en Xcode la capacidad *Push Notifications* (requiere Apple Developer Program)
    y sube la clave APNs a Firebase.

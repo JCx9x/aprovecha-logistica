@@ -1,4 +1,4 @@
-package es.aprovechalogistica.conductor;
+package es.juncan.conductor;
 
 import com.getcapacitor.BridgeActivity;
 

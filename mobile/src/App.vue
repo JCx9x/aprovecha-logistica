@@ -14,8 +14,7 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
   <header class="topbar">
     <span class="brand-icon"><AppIcon name="truck" :size="20" /></span>
     <div>
-      <!-- TODO: nombre y logotipo pendientes (docs/producto/decisiones-abiertas.md) -->
-      <p class="brand">[Nombre] <span class="role">Conductor</span></p>
+      <p class="brand">JunCan <span class="role">Conductor</span></p>
       <p class="sub">{{ activeTrip.plate }} · {{ activeTrip.driver }}</p>
     </div>
   </header>

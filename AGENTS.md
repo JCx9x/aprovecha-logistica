@@ -6,7 +6,7 @@ agentes se escribe aquí y el detalle va en `docs/`. No copies contenido entre f
 
 ## Qué es el proyecto
 
-Plataforma B2B de aprovechamiento logístico. Los transportistas publican viajes (previstos o en
+**JunCan** es una plataforma B2B de aprovechamiento logístico. Los transportistas publican viajes (previstos o en
 curso) con su capacidad libre por tramo (palés, kg, m³); los cargadores publican mercancía
 paletizada y la plataforma propone viajes compatibles con un precio de "aprovechamiento".
 MVP: España, carretera, tráiler de lona y carga general paletizada.

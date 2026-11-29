@@ -1,6 +1,6 @@
-# aprovecha-logistica
+# JunCan
 
-Plataforma de aprovechamiento logístico: los transportistas publican viajes con su capacidad
+Plataforma de aprovechamiento logístico (repositorio `aprovecha-logistica`): los transportistas publican viajes con su capacidad
 libre por tramos y los cargadores publican mercancía paletizada para encontrar viajes compatibles.
 
 | Carpeta | Qué es |

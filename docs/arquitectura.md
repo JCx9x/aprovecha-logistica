@@ -75,14 +75,23 @@ mercancías → matching y precio → reserva y pago → seguimiento.
 
 - La API es un *resource server* OAuth2: cada petición a `/api/**` lleva un JWT de Cognito.
 - Públicos: `/actuator/health`, `/actuator/info` y `/api/public/**`.
-- En desarrollo local puede haber un perfil que desactive la seguridad mientras no exista el
-  user pool. **Nunca** se usa en un entorno desplegado.
+- Configuración en `config/SecurityConfig` y `config/CorsConfig`.
+- Perfil `local` (`application-local.properties`): `app.security.enabled=false` deja la API
+  abierta mientras no exista el user pool. **Nunca** se usa en un entorno desplegado.
 - La autorización por empresa (quién ve qué) se resuelve en los servicios a partir del `sub` del
   JWT → `users.cognito_sub` → `memberships`.
 
 ## Configuración
 
-Toda la configuración sensible o dependiente del entorno (URL y credenciales de la BD, issuer
-de Cognito, orígenes CORS…) entra por variables de entorno referenciadas desde
-`application.properties`. Los valores por defecto solo sirven para desarrollo local. Si añades
-una variable, documéntala aquí.
+La configuración dependiente del entorno entra por variables de entorno referenciadas desde
+`juncan/src/main/resources/application.properties`. Los valores por defecto solo sirven para
+desarrollo local. Si añades una variable, documéntala aquí.
+
+| Variable | Uso |
+| --- | --- |
+| `DB_URL` | JDBC de PostgreSQL (si está definida, los tests la usan en vez de Testcontainers) |
+| `DB_USER` / `DB_PASSWORD` | Credenciales de la BD |
+| `COGNITO_ISSUER_URI` | `https://cognito-idp.<región>.amazonaws.com/<pool-id>` |
+| `APP_SECURITY_ENABLED` | `false` solo en local |
+| `APP_CORS_ORIGINS` | Orígenes permitidos, separados por comas |
+| `API_PROXY_TARGET` | (frontend, compose) destino del proxy de Vite, p. ej. `http://backend:8080` |

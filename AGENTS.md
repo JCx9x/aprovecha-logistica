@@ -15,10 +15,13 @@ Contexto de producto en [docs/producto/](docs/producto/).
 ## Mapa del repositorio
 
 - `juncan/` — backend: Java 25 + Spring Boot 4.2 (Maven, `./mvnw`). Paquete raíz
-  `logistica.juncan`. Configuración en `src/main/resources/application.properties`.
+  `logistica.juncan`. Configuración en `src/main/resources/application.properties` (perfil
+  `local` en `application-local.properties`).
 - `juncan/src/main/resources/db/migration/` — migraciones Flyway (PostgreSQL 16 + PostGIS).
 - `frontend/` — web en Vue 3 + Vite + TypeScript, con Vue Router y Pinia.
-- `docker-compose.yml` — PostgreSQL + PostGIS para desarrollo local.
+- `docker-compose.yml` — entorno local: `db` (PostGIS), `backend` (build de `juncan/`) y
+  `frontend` (Vite en :5173).
+- `.github/workflows/ci.yml` — CI de backend y frontend.
 - `docs/` — documentación. Lee el documento de la zona antes de tocarla
   (índice en [docs/README.md](docs/README.md)):
   - [docs/arquitectura.md](docs/arquitectura.md): visión general, módulos, stack y despliegue en AWS.
@@ -34,12 +37,15 @@ inventes, pregunta o espera a que se fusione.
 ## Comandos
 
 ```bash
-docker compose up -d                                   # base de datos local (PostGIS)
-cd juncan && ./mvnw spring-boot:run                    # API en :8080
+docker compose up -d                                   # todo el entorno local (db, backend, frontend)
+docker compose up -d db                                # solo la base de datos
+cd juncan && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # API en :8080, sin seguridad
 cd juncan && ./mvnw spring-boot:test-run               # API con PostGIS en Testcontainers (sin compose)
 cd juncan && ./mvnw verify                             # tests (Testcontainers: necesita Docker)
+cd juncan && DB_URL=jdbc:postgresql://localhost:5432/logistica ./mvnw verify   # tests contra una BD ya arrancada
 cd frontend && npm install && npm run dev              # web en :5173
 cd frontend && npm run build && npx vitest run && npm run lint   # comprobaciones del frontend
+cd frontend && npm run format                          # Prettier
 ```
 
 ## Reglas que no se negocian

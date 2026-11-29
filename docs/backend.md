@@ -8,14 +8,19 @@ tiene configurado otro JDK para el proyecto, cámbialo antes de compilar.
 ```
 juncan/src/main/java/logistica/juncan/
 ├── JuncanApplication.java
-├── config/          # seguridad, CORS y otra configuración transversal
-├── shared/          # excepciones, manejo de errores y utilidades comunes
-└── <modulo>/        # un paquete por dominio: organizations, fleet, trips, ...
+├── config/          # SecurityConfig, CorsConfig y otra configuración transversal
+├── shared/          # ApiExceptionHandler, NotFoundException y utilidades comunes
+├── organizations/   # módulo: empresas
+├── fleet/           # módulo: vehículos (úsalo como ejemplo)
+└── <modulo>/        # un paquete por dominio: trips, shipments, matching, ...
 juncan/src/main/resources/
 ├── application.properties
+├── application-local.properties   # perfil local (seguridad desactivada)
 └── db/migration/    # migraciones Flyway (ver base-de-datos.md)
 juncan/src/test/java/logistica/juncan/
-├── TestcontainersConfiguration.java   # PostgreSQL de Testcontainers para los tests
+├── ApiIntegrationTest.java            # tests de integración de la API (MockMvc)
+├── JuncanApplicationTests.java        # arranque del contexto
+├── TestcontainersConfiguration.java   # postgis/postgis:16-3.5, salvo que se defina DB_URL
 └── TestJuncanApplication.java         # arranque local con Testcontainers (spring-boot:test-run)
 ```
 
@@ -42,8 +47,8 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
   (`@JsonValue`); en la entidad, `@Enumerated(STRING)` + `@JdbcTypeCode(SqlTypes.NAMED_ENUM)`.
 - **Columnas con valor por defecto en BD** (`created_at`): `insertable = false, updatable = false`
   y `refresh()` tras el alta si hay que devolverlas.
-- **Errores**: excepciones de dominio (p. ej. no encontrado) traducidas por un
-  `@RestControllerAdvice` común a RFC 9457 (`application/problem+json`). Las violaciones de
+- **Errores**: lanza `NotFoundException` (u otra excepción de dominio) y deja que
+  `ApiExceptionHandler` responda en formato RFC 9457 (`application/problem+json`). Las violaciones de
   unicidad responden `409`.
 - **Rutas REST**: en plural y anidadas cuando hay pertenencia
   (`/api/organizations/{orgId}/vehicles`). JSON en camelCase.
@@ -57,8 +62,8 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
 
 ## Tests
 
-- Integración con `@SpringBootTest` + MockMvc contra un PostgreSQL/PostGIS real en
-  Testcontainers (`TestcontainersConfiguration`). Necesita Docker.
+- `ApiIntegrationTest`: `@SpringBootTest` + MockMvc contra un PostGIS real en Testcontainers
+  (`TestcontainersConfiguration`, necesita Docker) o contra la BD de `DB_URL` si está definida.
 - Con seguridad activa, las peticiones se autentican con `jwt()` de `spring-security-test` y el
   `JwtDecoder` se sustituye por un mock.
 - Cada endpoint nuevo: al menos el caso feliz, la validación (400) y el no encontrado (404).

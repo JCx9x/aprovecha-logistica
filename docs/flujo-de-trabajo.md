@@ -7,7 +7,7 @@
   `docs/<descripcion>`. Los agentes usan su prefijo: `claude/…` o `codex/…`.
 - Un PR = una historia del [backlog](producto/backlog.md) o un cambio acotado. Pon el id de la
   historia (p. ej. `E3-1`) en el título o la descripción si existe.
-- La CI (GitHub Actions) ejecuta los tests del backend y el build, lint y tests del frontend;
+- La CI (GitHub Actions, `.github/workflows/ci.yml`) ejecuta los tests del backend y el build, lint y tests del frontend;
   tiene que estar en verde para fusionar.
 
 ## Commits

@@ -20,8 +20,10 @@ frontend/src/
 - Los tipos de `src/api/*.ts` coinciden con los DTO del backend (camelCase). Los enums viajan
   con su valor de BD en minúsculas (`'carrier'`, `'curtainsider'`).
 - Textos en español de España. Números y fechas con `toLocaleString('es-ES')`.
-- En desarrollo, Vite reenvía `/api` y `/actuator` a `http://localhost:8080`. En producción la
-  base de la API se configura con `VITE_API_BASE_URL`.
+- En desarrollo, Vite reenvía `/api` y `/actuator` al backend (`http://localhost:8080`, o
+  `API_PROXY_TARGET` en Docker Compose). En producción la base de la API se configura con
+  `VITE_API_BASE_URL`.
+- Comandos: `npm run dev`, `npm run build`, `npx vitest run`, `npm run lint`, `npm run format`.
 - Formato con Prettier (`npm run format`) y lint con `npm run lint`.
 
 ## Diseño

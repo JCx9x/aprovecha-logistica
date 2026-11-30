@@ -1,18 +1,37 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@web/components/AppIcon.vue'
 import OfficialSeal from '@web/components/OfficialSeal.vue'
 import { useTrip } from '@web/composables/useTrip'
 import { tripStatusLabel } from '@web/api/trips'
+import {
+  getBooking,
+  listMyTrackingSessions,
+  recordDropoff,
+  recordPickup,
+  sendTrackingPings,
+  startBookingTracking,
+  stopBookingTracking,
+  type Booking,
+  type TrackingSession,
+} from '@web/api/bookings'
+import { useSessionStore } from '@web/stores/session'
 import { formatTime, nextStop } from '@web/utils/trip'
 import { stopActivity } from '@/stop-activity'
+import { PingUploader } from '@/ping-uploader'
+import SignaturePad from '@/components/SignaturePad.vue'
 
-import { takeDeliveryNotePhoto } from '@/native/camera'
+import { photoBlob, takeDeliveryNotePhoto } from '@/native/camera'
 import type { LocationPing } from '@/native/location-ping'
-import { openLocationSettings, startTracking, TrackingPermissionError } from '@/native/tracking'
+import {
+  currentPosition,
+  openLocationSettings,
+  startTracking,
+  TrackingPermissionError,
+} from '@/native/tracking'
 
-// Siguiente parada del viaje activo. TODO(E10): la operación (reserva) cuando exista su API.
-const { trip, loading, error } = useTrip()
+const session = useSessionStore()
+const { trip, loading, error, reload } = useTrip()
 const next = computed(() => (trip.value ? nextStop(trip.value) : undefined))
 const steps = computed(() => {
   const t = trip.value
@@ -34,40 +53,40 @@ const steps = computed(() => {
   }))
 })
 
-// --- Seguimiento GPS (E11-1). TODO(E11-2): enviar las posiciones a la API.
-let stopTracking: (() => Promise<void>) | null = null
-const tracking = ref(false)
-const lastPing = ref<LocationPing | null>(null)
-const trackingError = ref<string | null>(null)
-const permissionDenied = ref(false)
+// --- Operación de la siguiente parada: recogida o entrega de una reserva (E11-3)
+const operation = computed(() => {
+  const t = trip.value
+  const stop = next.value
+  if (!t || !stop) return null
+  const load = t.loads.find(
+    (l) => l.bookingId && (l.pickupStopId === stop.id || l.dropoffStopId === stop.id),
+  )
+  if (!load?.bookingId) return null
+  return {
+    bookingId: load.bookingId,
+    stage: (load.pickupStopId === stop.id ? 'pickup' : 'dropoff') as 'pickup' | 'dropoff',
+  }
+})
+const booking = ref<Booking | null>(null)
 
-async function toggleTracking() {
-  trackingError.value = null
-  if (stopTracking) {
-    await stopTracking()
-    stopTracking = null
-    tracking.value = false
-    return
-  }
-  try {
-    stopTracking = await startTracking(
-      (ping) => (lastPing.value = ping),
-      (error) => {
-        permissionDenied.value = error instanceof TrackingPermissionError
-        trackingError.value = error.message
-      },
-    )
-    tracking.value = true
-  } catch (error) {
-    trackingError.value = error instanceof Error ? error.message : 'No se pudo iniciar.'
-  }
+async function loadBooking() {
+  const orgId = session.orgId
+  booking.value =
+    orgId && operation.value
+      ? await getBooking(orgId, operation.value.bookingId).catch(() => null)
+      : null
 }
+watch(() => operation.value?.bookingId, loadBooking, { immediate: true })
 
-onBeforeUnmount(() => stopTracking?.())
-
-// --- Fotos del albarán (E11-3). TODO: subir a S3 con URL prefirmada y guardar en delivery_proofs.
 const photos = ref<string[]>([])
 const photoError = ref<string | null>(null)
+const remarks = ref('')
+const receiverName = ref('')
+const trackingConsent = ref(false)
+const signaturePad = ref<InstanceType<typeof SignaturePad> | null>(null)
+const submitting = ref(false)
+const submitError = ref<string | null>(null)
+const notice = ref<string | null>(null)
 
 async function addPhoto() {
   photoError.value = null
@@ -78,10 +97,132 @@ async function addPhoto() {
   }
 }
 
-// TODO(E11-4): firma del receptor con QR y apertura de incidencias contra la API.
-const notice = ref<string | null>(null)
+function resetForm() {
+  photos.value = []
+  remarks.value = ''
+  receiverName.value = ''
+  trackingConsent.value = false
+  signaturePad.value?.clear()
+}
+
+async function confirmOperation() {
+  const op = operation.value
+  const orgId = session.orgId
+  if (!op || !orgId) return
+  submitting.value = true
+  submitError.value = null
+  notice.value = null
+  try {
+    const input = {
+      photos: await Promise.all(photos.value.map(photoBlob)),
+      signature: (await signaturePad.value?.toBlob()) ?? null,
+      receiverName: receiverName.value.trim(),
+      remarks: remarks.value.trim(),
+      location: await currentPosition(),
+      trackingConsent: trackingConsent.value,
+    }
+    if (op.stage === 'pickup') {
+      await recordPickup(orgId, op.bookingId, input)
+      notice.value = 'Recogida registrada. El cargador ya puede ver las fotos.'
+    } else {
+      await recordDropoff(orgId, op.bookingId, input)
+      notice.value = 'Entrega registrada con la firma del receptor.'
+    }
+    resetForm()
+    await reload()
+    await refreshSessions()
+  } catch (error) {
+    submitError.value = error instanceof Error ? error.message : 'No se pudo registrar.'
+  } finally {
+    submitting.value = false
+  }
+}
+
+// --- Seguimiento GPS (E11-1, E11-2). Solo se envía con una sesión activa, que abre el
+// consentimiento del conductor y cierra la entrega.
+const sessions = ref<TrackingSession[]>([])
+const tracking = computed(() => sessions.value.length > 0)
+const lastPing = ref<LocationPing | null>(null)
+const trackingError = ref<string | null>(null)
+const permissionDenied = ref(false)
+let stopWatcher: (() => Promise<void>) | null = null
+let flushTimer: ReturnType<typeof setInterval> | undefined
+
+const uploader = new PingUploader(
+  (pings) => sendTrackingPings(session.orgId!, pings),
+  () => void refreshSessions(),
+)
+
+/** Reserva con la mercancía a bordo para la que se puede activar el seguimiento. */
+const onBoard = computed(() =>
+  booking.value && ['picked_up', 'in_transit'].includes(booking.value.status)
+    ? booking.value
+    : null,
+)
+
+async function refreshSessions() {
+  const orgId = session.orgId
+  sessions.value = orgId ? await listMyTrackingSessions(orgId).catch(() => sessions.value) : []
+  await syncWatcher()
+}
+
+/** Arranca o para el GPS del móvil según haya o no sesiones activas. */
+async function syncWatcher() {
+  if (tracking.value && !stopWatcher) {
+    try {
+      stopWatcher = await startTracking(
+        (ping) => {
+          lastPing.value = ping
+          void uploader.add(ping)
+        },
+        (error) => {
+          permissionDenied.value = error instanceof TrackingPermissionError
+          trackingError.value = error.message
+        },
+      )
+      flushTimer = setInterval(() => void uploader.flush(), 30_000)
+    } catch (error) {
+      trackingError.value = error instanceof Error ? error.message : 'No se pudo iniciar.'
+    }
+  } else if (!tracking.value && stopWatcher) {
+    await uploader.flush()
+    await stopWatcher()
+    stopWatcher = null
+    clearInterval(flushTimer)
+  }
+}
+
+async function toggleTracking() {
+  const orgId = session.orgId
+  if (!orgId) return
+  trackingError.value = null
+  try {
+    if (tracking.value) {
+      await uploader.flush()
+      await Promise.all(sessions.value.map((s) => stopBookingTracking(orgId, s.bookingId)))
+    } else if (onBoard.value) {
+      await startBookingTracking(orgId, onBoard.value.id)
+    }
+    await refreshSessions()
+  } catch (error) {
+    trackingError.value =
+      error instanceof Error ? error.message : 'No se pudo cambiar el seguimiento.'
+  }
+}
+
+onMounted(async () => {
+  await session.ensureLoaded()
+  await refreshSessions()
+})
+onBeforeUnmount(() => {
+  clearInterval(flushTimer)
+  void uploader.flush()
+  void stopWatcher?.()
+})
+
+// TODO(E11-4): apertura de incidencias contra la API.
 function notAvailable(what: string) {
-  notice.value = `${what}: disponible cuando la API de operaciones esté lista.`
+  notice.value = `${what}: disponible cuando la API de incidencias esté lista.`
 }
 </script>
 
@@ -125,7 +266,8 @@ function notAvailable(what: string) {
   <section class="card stack-sm">
     <h2>Seguimiento GPS</h2>
     <p v-if="!tracking" class="muted">
-      Solo se comparte tu ubicación durante el viaje, desde la recogida hasta la entrega.
+      Solo se comparte tu ubicación con el cargador desde la recogida hasta la entrega, y solo si lo
+      aceptas.
     </p>
     <p v-else class="status-active" role="status">
       <span class="live" aria-hidden="true" /> Seguimiento activo
@@ -135,13 +277,13 @@ function notAvailable(what: string) {
       </span>
     </p>
     <button
-      class="btn btn-block"
-      :class="tracking ? '' : 'btn-primary'"
+      v-if="tracking || onBoard"
+      class="btn btn-secondary btn-block"
       type="button"
       @click="toggleTracking"
     >
       <AppIcon name="navigation" />
-      {{ tracking ? 'Detener seguimiento' : 'Iniciar seguimiento' }}
+      {{ tracking ? 'Detener seguimiento' : 'Compartir mi ubicación hasta la entrega' }}
     </button>
     <p v-if="trackingError" class="error" role="alert">
       {{ trackingError }}
@@ -151,15 +293,19 @@ function notAvailable(what: string) {
     </p>
   </section>
 
-  <section class="card stack-sm">
+  <section v-if="operation" class="card stack-sm proof">
     <div class="row">
-      <h2>Prueba de entrega</h2>
+      <h2>{{ operation.stage === 'pickup' ? 'Prueba de recogida' : 'Prueba de entrega' }}</h2>
       <span class="badge">e-CMR</span>
     </div>
     <div class="seal-row">
       <OfficialSeal :size="72" />
       <p class="small muted">
-        Cuando el receptor firme, el e-CMR quedará sellado por JunCan y se liberará el pago.
+        {{
+          operation.stage === 'pickup'
+            ? 'Haz al menos una foto del albarán o de la carga antes de salir.'
+            : 'Cuando el receptor firme, el e-CMR quedará sellado por JunCan.'
+        }}
       </p>
     </div>
     <p class="small strong">Fotos de la carga y del albarán</p>
@@ -171,21 +317,44 @@ function notAvailable(what: string) {
       </button>
     </div>
     <p v-if="photoError" class="error" role="alert">{{ photoError }}</p>
-    <div class="panel stack-sm">
-      <p class="small">
-        <strong>Firma del receptor</strong> · <span class="muted">Pendiente</span>
-      </p>
-      <p class="small muted">{{ next?.address ?? 'Sin parada pendiente' }}</p>
-      <button
-        type="button"
-        class="btn btn-secondary btn-block"
-        @click="notAvailable('Firma con QR')"
-      >
-        <AppIcon name="qr" /> Mostrar QR para la firma
-      </button>
-    </div>
-    <p v-if="notice" class="small notice" role="status">{{ notice }}</p>
+    <template v-if="operation.stage === 'dropoff'">
+      <label class="field">
+        Nombre de quien recibe
+        <input v-model="receiverName" type="text" autocomplete="name" />
+      </label>
+      <div class="field">
+        Firma del receptor
+        <SignaturePad ref="signaturePad" />
+      </div>
+    </template>
+    <label class="field">
+      Observaciones (opcional)
+      <textarea v-model="remarks" rows="2" placeholder="Palés dañados, faltas, retrasos…" />
+    </label>
+    <label v-if="operation.stage === 'pickup'" class="consent">
+      <input v-model="trackingConsent" type="checkbox" />
+      <span class="small">
+        Compartir mi ubicación con el cargador hasta la entrega. Se detiene sola al entregar.
+      </span>
+    </label>
+    <button
+      type="button"
+      class="btn btn-primary btn-block"
+      :disabled="submitting"
+      @click="confirmOperation"
+    >
+      <AppIcon name="check" />
+      {{
+        submitting
+          ? 'Enviando…'
+          : operation.stage === 'pickup'
+            ? 'Confirmar recogida'
+            : 'Confirmar entrega'
+      }}
+    </button>
+    <p v-if="submitError" class="error" role="alert">{{ submitError }}</p>
   </section>
+  <p v-if="notice" class="small notice" role="status">{{ notice }}</p>
 
   <!-- TODO: enlace tel: cuando exista el teléfono de asistencia. -->
   <div class="help card">
@@ -331,6 +500,16 @@ h2 {
   color: var(--color-primary-light);
   font: inherit;
   cursor: pointer;
+}
+.consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.consent input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
 }
 .notice {
   padding: 10px 12px;

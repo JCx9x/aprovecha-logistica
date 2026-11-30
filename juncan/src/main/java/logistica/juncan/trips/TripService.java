@@ -182,6 +182,21 @@ public class TripService {
     }
 
     /**
+     * Recogida o entrega de una reserva registrada con su prueba (E11-3): el viaje tiene que estar
+     * en curso y, si el conductor no había marcado la llegada a esa parada, se marca ahora.
+     */
+    @Transactional
+    public void markBookingStopReached(UUID tripId, UUID stopId) {
+        Trip trip = trips.findById(tripId).orElseThrow(() -> new NotFoundException("Viaje", tripId));
+        if (trip.getStatus() != TripStatus.IN_PROGRESS) {
+            throw new BusinessRuleException("Inicia el viaje antes de registrar la recogida o la entrega");
+        }
+        trip.getStops().stream().filter(s -> s.getId().equals(stopId)).findFirst()
+                .filter(s -> s.getArrivedAt() == null)
+                .ifPresent(s -> s.arrive(OffsetDateTime.now(ZoneOffset.UTC)));
+    }
+
+    /**
      * Inserta en el viaje las paradas de recogida y entrega de una reserva y su carga (E9), y
      * regenera los tramos. Bloquea el viaje ({@code SELECT … FOR UPDATE}) para que dos reservas
      * simultáneas no vendan el mismo hueco: si algún tramo queda sin capacidad, lanza

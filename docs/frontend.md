@@ -95,11 +95,12 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   backend (oferta caducada, coincidencia cerrada, ya no cabe en el viaje…) se muestran tal cual.
   Con la coincidencia aceptada, «Ver la operación» lleva a su reserva
   (`GET …/bookings?matchId=`).
-- **Operación en curso** (`/operaciones/:id`, `:id` = reserva, `api/bookings.ts`): lee la reserva.
-  Mientras la reserva no cambie de estado (cobro y operación, E9-2 y E11), los pasos «Recogida»,
-  «En tránsito» y «Entregada» salen de la llegada y salida que marca el conductor en las paradas
-  `pickup`/`dropoff` que la reserva insertó en el viaje. GPS, fotos, firma e incidencias no se
-  muestran hasta tener su API. La app del conductor no negocia, así que no cambia.
+- **Operación en curso** (`/operaciones/:id`, `:id` = reserva, `api/bookings.ts`): lee la reserva
+  y su seguimiento. Los pasos salen del estado de la reserva (`picked_up`, `delivered`), con la
+  hora de su evento; «Pagada» sigue pendiente hasta el cobro (E9-2). Con el seguimiento activo
+  muestra la última posición del camión (enlace a OpenStreetMap hasta tener mapas, E6-1) y se
+  refresca cada 30 s. Las pruebas de recogida y entrega (`ProofCard.vue`) descargan fotos y firma
+  con el token (`requestBlob`) y las muestran como `blob:`. Las incidencias siguen sin API.
 
 ## Endpoints que faltan para el frontend
 
@@ -111,7 +112,7 @@ Las filas marcadas «API lista» ya están en el backend (detalle en [api.md](ap
 | Abrir una coincidencia por enlace | API lista: `GET /api/organizations/{orgId}/matches/{matchId}` | Se busca en las del viaje o mercancía |
 | Mapa con la recogida real | API lista: `pickupLocation`/`dropoffLocation` en `MatchResponse.shipment` | Marcador en el centro del tramo |
 | Inicio del transportista | API lista: `GET /api/organizations/{orgId}/matches` | Una llamada por viaje abierto |
-| Operación en curso y «Entrega» | Cobro (E9-2), seguimiento GPS, fotos, firma e incidencias (E11) | Reserva real con la recogida y la entrega que marca el conductor; «Entrega» de la app sigue con la siguiente parada |
+| Operación en curso y «Entrega» | Cobro (E9-2), incidencias (E11-4) y mapa real (E6-1) | Recogida y entrega con prueba, y GPS, contra la API |
 | «Mi viaje» del conductor | API lista: `GET /api/me/trips` y `PUT …/trips/{id}/driver` | Viaje activo de la empresa |
 | Llegada a una parada | API lista: `POST …/stops/{stopId}/arrive` y `/depart` | Solo lectura |
 | Distancias y tiempos por tramo | Longitud y duración de cada tramo en `LegResponse` (con Amazon Location, E6-1) | Línea recta en el navegador |

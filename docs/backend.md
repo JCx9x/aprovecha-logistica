@@ -16,7 +16,8 @@ juncan/src/main/java/logistica/juncan/
 ├── trips/           # módulo: viajes, paradas, cargas a bordo y tramos (TripCapacityService)
 ├── shipments/       # módulo: mercancías y sus líneas (ShipmentTotals)
 ├── matching/        # módulo: coincidencias viaje × mercancía (MatchingService) y ofertas
-├── bookings/        # módulo: reservas (BookingService.confirm al aceptar una oferta)
+├── bookings/        # módulo: reservas (BookingService.confirm al aceptar una oferta), pruebas de
+│                    #   recogida y entrega (DeliveryProofService) y seguimiento GPS (TrackingService)
 └── <modulo>/        # un paquete por dominio: bookings, payments, ...
 juncan/src/main/resources/
 ├── application.properties
@@ -70,6 +71,14 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
 - **Documentos de verificación**: el módulo `verification` recibe multipart, valida el tipo y la
   caducidad y usa `VerificationDocumentStorage`. En local la implementación guarda el fichero en
   `app.verification.storage-dir`; se puede sustituir por S3 sin cambiar el servicio.
+- **Pruebas de recogida y entrega**: igual que la verificación, los ficheros pasan por una
+  interfaz (`DeliveryProofStorage`); la implementación local escribe en `app.proofs.storage-dir`
+  y la extensión sale del tipo MIME validado, no del nombre que manda el móvil. Las fotos se
+  sirven por la API a las dos partes; no hay URL públicas.
+- **Posiciones GPS**: `location_pings` está particionada, así que se escribe con `JdbcTemplate`
+  (`insert … on conflict do nothing`) y no con una entidad JPA. Solo se guardan dentro de una
+  `tracking_sessions` activa; `juncan.tracking.retention-days` fija `purge_after` (falta la tarea
+  que purga, E11-6).
 - **Usuario actual**: `organizations.CurrentUserService.currentUserId()` devuelve el id de
   `users` del `sub` del JWT y lo da de alta la primera vez; con el perfil `local` usa un usuario
   de desarrollo fijo (`cognito_sub = local-dev`).

@@ -188,7 +188,8 @@ Oferta: `{"amountCents": 15000, "conditions": "Descarga con transpaleta", "expir
 ## Reservas (E9)
 
 Una reserva nace al aceptar una oferta y solo la ven sus dos empresas (transportista y cargador);
-para cualquier otra, `404`. El cobro (E9-1, E9-2) todavía no existe.
+para cualquier otra, `404`. El cobro (E9-1, E9-2) todavía no existe; la operación (recogida,
+entrega y GPS) está en [la sección siguiente](#operación-recogida-entrega-y-seguimiento-gps-e11-1-e11-2-e11-3).
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
@@ -212,5 +213,54 @@ Respuesta: `status`, `myRole` (`carrier` o `shipper`, el papel de `orgId`), `pri
 `platformFeeCents`, `termsVersion`, `confirmedAt`, `carrier` y `shipper` (`orgId`, `legalName`),
 `trip` (`id`, `status`, `departureAt`, `vehiclePlate`, `driverName`), `shipment` (totales y
 `notes`), `pickup` y `dropoff` (la parada del viaje con `arrivedAt`/`departedAt`, que marca el
-conductor) y `events` (historial de estados). Hoy la reserva se queda en `confirmed`: los cambios
-a `paid`, `picked_up`… llegan con el cobro y la operación (E9-2, E11).
+conductor), `events` (historial de estados) y `proofs` (pruebas de recogida y entrega, ver
+abajo). El paso a `paid` llegará con el cobro (E9-2).
+
+## Operación: recogida, entrega y seguimiento GPS (E11-1, E11-2, E11-3)
+
+Estados que recorre hoy la reserva: `confirmed → picked_up → delivered`. Sin cobro, la recogida
+se admite desde `confirmed` (o `paid` cuando exista); `in_transit`, `closed`, `incident` y
+`cancelled` llegan con el resto de la operación.
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `POST` | `/api/organizations/{orgId}/bookings/{bookingId}/pickup` | Recogida con su prueba (multipart) → `picked_up` |
+| `POST` | `/api/organizations/{orgId}/bookings/{bookingId}/dropoff` | Entrega con su prueba (multipart) → `delivered` |
+| `GET` | `/api/organizations/{orgId}/bookings/{bookingId}/proofs/{proofId}/photos/{n}` | Foto `n` (desde 0) de una prueba |
+| `GET` | `/api/organizations/{orgId}/bookings/{bookingId}/proofs/{proofId}/signature` | Firma de una prueba (PNG) |
+| `GET` | `/api/organizations/{orgId}/bookings/{bookingId}/tracking` | Estado del seguimiento y última posición |
+| `POST` | `/api/organizations/{orgId}/bookings/{bookingId}/tracking` | El conductor lo activa con `{"consent": true}` |
+| `POST` | `/api/organizations/{orgId}/bookings/{bookingId}/tracking/stop` | El conductor lo detiene |
+| `GET` | `/api/organizations/{orgId}/tracking/sessions` | Sesiones activas del usuario en reservas de la empresa |
+| `POST` | `/api/organizations/{orgId}/tracking/pings` | Lote de posiciones del conductor |
+
+**Recogida y entrega.** Solo las registra el transportista (el cargador recibe `403`) con el
+viaje `in_progress` (si no, `422`). Campos multipart: `photos` (0 a 6 imágenes JPEG, PNG, WebP o
+HEIC, de hasta 10 MB), `signature` (imagen), `receiverName`, `remarks`, `lat` y `lon` (posición
+del móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
+
+- Recogida: exige al menos una foto. Pasa la reserva a `picked_up` y, con `trackingConsent`, abre
+  el seguimiento.
+- Entrega: exige `signature` y `receiverName` y que la recogida esté hecha. Pasa la reserva y la
+  mercancía a `delivered` y cierra el seguimiento.
+- En los dos casos se marca la llegada a la parada `pickup`/`dropoff` de la reserva si el
+  conductor no lo había hecho, se guarda el evento en `events` y la prueba en `proofs`: `id`,
+  `stage` (`pickup` o `dropoff`), `receiverName`, `remarks`, `photoCount`, `hasSignature`,
+  `location` y `createdAt`. Responde la reserva actualizada. Repetir la recogida o la entrega,
+  `422`.
+
+Las dos partes descargan fotos y firma con las rutas de la tabla (`Cache-Control: no-store`).
+
+**Seguimiento.** Una sesión (`tracking_sessions`) por reserva, ligada al conductor que dio su
+consentimiento. Solo se activa con la mercancía a bordo (`picked_up` o `in_transit`; si no, `422`)
+y con `consent: true` (`false`, `422`; sin el campo, `400`). La entrega o `…/tracking/stop` la
+cierran. `GET …/tracking` responde a las dos partes con `state` (`none`, `active` o `ended`),
+`startedAt`, `endedAt` y `lastPosition` (`location`, `recordedAt`, `speedKmh`, `accuracyM`), que
+**solo llega mientras la sesión está activa**.
+
+`POST …/tracking/pings` recibe `{"pings": [{"recordedAt", "location": {"lat", "lon"}, "speedKmh",
+"accuracyM"}]}` (1 a 500; la app acumula las que no pudo enviar sin cobertura). Cada posición se
+guarda en todas las sesiones activas del usuario en esa empresa (un camión con dos reservas a
+bordo informa a los dos cargadores); se ignoran las anteriores al inicio de la sesión, las de
+más de 5 minutos en el futuro y las repetidas. Responde `{"sessions", "accepted"}`; sin ninguna
+sesión activa, `422`, y la app deja de enviar.

@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import logistica.juncan.shared.BusinessRuleException;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -80,6 +81,15 @@ public class Booking {
     /** La empresa es una de las dos partes de la reserva. */
     boolean involves(UUID orgId) {
         return carrierOrgId.equals(orgId) || shipperOrgId.equals(orgId);
+    }
+
+    /** Cambia de estado si la transición está permitida ({@link BookingStatus#canChangeTo}). */
+    void changeStatus(BookingStatus target) {
+        if (!status.canChangeTo(target)) {
+            throw new BusinessRuleException(
+                    "No se puede pasar la reserva de '%s' a '%s'".formatted(status.value(), target.value()));
+        }
+        status = target;
     }
 
     public UUID getId() { return id; }

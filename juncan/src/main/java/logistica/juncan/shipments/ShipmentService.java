@@ -71,6 +71,14 @@ public class ShipmentService {
         return shipment;
     }
 
+    /** El conductor registró la entrega de la reserva (E11-3): {@code booked → delivered}. */
+    @Transactional
+    public void markDelivered(UUID shipmentId) {
+        Shipment shipment = shipments.findById(shipmentId)
+                .orElseThrow(() -> new NotFoundException("Mercancía", shipmentId));
+        shipment.changeStatus(ShipmentStatus.DELIVERED);
+    }
+
     @Transactional
     public Shipment create(UUID orgId, CreateShipmentRequest request) {
         if (organizations.get(orgId).getKind() == OrgKind.CARRIER) {

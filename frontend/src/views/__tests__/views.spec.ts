@@ -93,6 +93,9 @@ describe('pantallas', () => {
     expect(wrapper.find('.facts').text()).toContain('Camiones Ejemplo S.L.')
     expect(wrapper.find('.facts').text()).toContain('Manuel R.')
     expect(wrapper.find('.payment').text()).toContain('300')
+    expect(wrapper.find('.tracking-head').text()).toContain('Última posición')
+    expect(wrapper.find('.position').text()).toContain('82.5 km/h')
+    expect(wrapper.find('.pod').text()).toContain('Un palé con el film roto')
     wrapper.unmount()
   })
 

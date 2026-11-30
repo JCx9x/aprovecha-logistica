@@ -1,11 +1,83 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import OfficialSeal from '@/components/OfficialSeal.vue'
-import { demoOperation, operationSteps } from '@/demo/data'
-import { formatEuros, formatKg } from '@/utils/format'
+import { bookingStatusLabel, getBooking, type Booking } from '@/api/bookings'
+import { useSessionStore } from '@/stores/session'
+import { formatEuros, formatKg, formatM3 } from '@/utils/format'
+import { formatDateTime } from '@/utils/trip'
 
-const op = demoOperation
+const props = defineProps<{ id: string }>()
+const session = useSessionStore()
+
+const booking = ref<Booking | null>(null)
+const loading = ref(true)
+const error = ref('')
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    await session.ensureLoaded()
+    booking.value = session.orgId ? await getBooking(session.orgId, props.id) : null
+  } catch (e) {
+    booking.value = null
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    loading.value = false
+  }
+}
+watch(() => [props.id, session.orgId], load, { immediate: true })
+
+type StepState = 'done' | 'current' | 'pending'
+
+/**
+ * Pasos de la operación. La reserva aún no cambia de estado tras confirmarse (cobro y operación
+ * llegan con E9-2 y E11), así que recogida y entrega salen de las paradas que marca el conductor.
+ */
+const steps = computed(() => {
+  const b = booking.value
+  if (!b) return []
+  const picked = b.pickup?.departedAt
+  const atPickup = b.pickup?.arrivedAt
+  const delivered = b.dropoff?.arrivedAt
+  const state = (done: unknown, current: boolean): StepState =>
+    done ? 'done' : current ? 'current' : 'pending'
+  const time = (iso: string | null | undefined) => (iso ? formatDateTime(iso) : '')
+  return [
+    { label: 'Confirmada', detail: time(b.confirmedAt), state: 'done' as StepState },
+    { label: 'Pagada', detail: 'Cobro pendiente', state: 'pending' as StepState },
+    {
+      label: 'Recogida',
+      detail: picked ? time(picked) : atPickup ? `En muelle desde ${time(atPickup)}` : 'Pendiente',
+      state: state(picked, !!atPickup),
+    },
+    {
+      label: 'En tránsito',
+      detail: picked && !delivered ? 'En curso' : '',
+      state: state(delivered, !!picked),
+    },
+    {
+      label: 'Entregada',
+      detail: delivered ? time(delivered) : 'Pendiente',
+      state: state(delivered, false),
+    },
+  ]
+})
+
+const current = computed(() => {
+  const list = steps.value
+  return [...list].reverse().find((s) => s.state !== 'pending')?.label ?? ''
+})
+const counterpart = computed(() =>
+  booking.value?.myRole === 'carrier' ? booking.value.shipper : booking.value?.carrier,
+)
+const route = computed(() =>
+  booking.value?.pickup && booking.value.dropoff
+    ? `${booking.value.pickup.address} → ${booking.value.dropoff.address}`
+    : '',
+)
 </script>
 
 <template>
@@ -13,173 +85,150 @@ const op = demoOperation
     ><AppIcon name="arrow-left" :size="16" /> Volver a Inicio</RouterLink
   >
 
-  <section class="card head">
-    <h1>
-      Operación en curso · {{ op.origin }} → {{ op.destination }}
-      <span class="badge badge-info badge-dot">En tránsito</span>
-    </h1>
-    <div class="head-actions">
-      <button type="button" class="btn btn-danger-soft">
-        <AppIcon name="alert" :size="16" /> Abrir incidencia
-      </button>
-      <button type="button" class="btn"><AppIcon name="file" :size="16" /> Ver e-CMR</button>
-    </div>
-  </section>
+  <template v-if="!booking">
+    <h1>Operación en curso</h1>
+    <p v-if="loading" class="muted">Cargando…</p>
+    <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-else class="card muted">No encontramos esta operación.</p>
+  </template>
 
-  <p class="demo-note small" role="note">
-    <AppIcon name="alert" :size="14" /> Datos de ejemplo: esta pantalla se conectará cuando exista
-    la API de reservas y seguimiento.
-  </p>
-  <ol class="card timeline" aria-label="Estado de la operación">
-    <li v-for="(s, i) in operationSteps" :key="s.label" :class="s.state">
-      <span class="step-dot">
-        <AppIcon
-          :name="s.state === 'done' ? 'check' : s.state === 'current' ? 'truck' : 'package'"
-          :size="16"
-        />
-      </span>
-      <span class="strong">{{ i + 1 }}. {{ s.label }}</span>
-      <span class="small muted">{{ s.detail }}</span>
-    </li>
-  </ol>
-
-  <div class="layout">
-    <section class="card tracking">
-      <header class="tracking-head">
-        <AppIcon name="navigation" :size="20" />
-        <div>
-          <p class="strong">Última posición GPS: A-4 P.K. 278 (Andújar)</p>
-          <p class="small light">Actualizado hoy, 13:12 h (hace 2 min)</p>
-        </div>
-        <span class="speed small"><AppIcon name="gauge" :size="14" /> 86 km/h · ETA 14:25 h</span>
-      </header>
-      <div class="map" aria-hidden="true">
-        <svg viewBox="0 0 400 200">
-          <path d="M30 40 L210 120" stroke="var(--color-primary)" stroke-width="4" />
-          <path
-            d="M210 120 L370 170"
-            stroke="var(--color-primary)"
-            stroke-width="4"
-            stroke-dasharray="8 6"
-          />
-          <circle cx="30" cy="40" r="6" fill="var(--color-primary)" />
-          <circle
-            cx="210"
-            cy="120"
-            r="9"
-            fill="var(--color-primary-light)"
-            stroke="#fff"
-            stroke-width="3"
-          />
-          <circle
-            cx="370"
-            cy="170"
-            r="6"
-            fill="#fff"
-            stroke="var(--color-primary)"
-            stroke-width="3"
-          />
-          <text x="42" y="36">{{ op.origin }}</text>
-          <text x="222" y="114">{{ op.plate }}</text>
-          <text x="250" y="190">{{ op.destination }}</text>
-        </svg>
-      </div>
-      <dl class="facts">
-        <div class="panel">
-          <dt class="eyebrow">Carga y mercancía</dt>
-          <dd>{{ op.pallets }} palés ({{ formatKg(op.weightKg) }}) · {{ op.goods }}</dd>
-        </div>
-        <div class="panel">
-          <dt class="eyebrow">Vehículo asignado</dt>
-          <dd>{{ op.vehicle }} ({{ op.plate }})</dd>
-        </div>
-        <div class="panel">
-          <dt class="eyebrow">Conductor</dt>
-          <dd>{{ op.driver }}</dd>
-        </div>
-        <div class="panel">
-          <dt class="eyebrow">Cargador</dt>
-          <dd>{{ op.shipper }}</dd>
-        </div>
-      </dl>
+  <template v-else>
+    <section class="card head">
+      <h1>
+        Operación en curso<template v-if="route"> · {{ route }}</template>
+        <span class="badge badge-info badge-dot">{{ current }}</span>
+      </h1>
+      <p class="small muted">
+        Reserva {{ bookingStatusLabel[booking.status].toLowerCase() }} el
+        {{ formatDateTime(booking.confirmedAt) }} ·
+        {{ booking.myRole === 'carrier' ? 'Cargador' : 'Transportista' }}:
+        <strong>{{ counterpart?.legalName }}</strong>
+      </p>
     </section>
 
-    <aside class="stack">
-      <section class="card payment">
-        <div class="row">
-          <span class="badge badge-info"
-            ><AppIcon name="shield" :size="14" /> Pago retenido hasta la entrega</span
-          >
-          <span class="eyebrow">Custodia segura</span>
+    <ol class="card timeline" aria-label="Estado de la operación">
+      <li v-for="(s, i) in steps" :key="s.label" :class="s.state">
+        <span class="step-dot">
+          <AppIcon
+            :name="s.state === 'done' ? 'check' : s.state === 'current' ? 'truck' : 'package'"
+            :size="16"
+          />
+        </span>
+        <span class="strong">{{ i + 1 }}. {{ s.label }}</span>
+        <span class="small muted">{{ s.detail }}</span>
+      </li>
+    </ol>
+
+    <div class="layout">
+      <section class="card tracking">
+        <header class="tracking-head">
+          <AppIcon name="navigation" :size="20" />
+          <div>
+            <p class="strong">Seguimiento GPS</p>
+            <p class="small light">
+              La posición del camión se verá aquí cuando el conductor active el seguimiento.
+            </p>
+          </div>
+        </header>
+        <div class="map" aria-hidden="true">
+          <svg viewBox="0 0 400 200">
+            <path d="M30 40 L370 170" stroke="var(--color-primary)" stroke-width="4" />
+            <circle cx="30" cy="40" r="6" fill="var(--color-primary)" />
+            <circle
+              cx="370"
+              cy="170"
+              r="6"
+              fill="#fff"
+              stroke="var(--color-primary)"
+              stroke-width="3"
+            />
+            <text x="42" y="36">{{ booking.pickup?.address }}</text>
+            <text x="230" y="190">{{ booking.dropoff?.address }}</text>
+          </svg>
         </div>
-        <div class="panel row">
-          <span class="muted">Importe en custodia</span>
-          <span class="price">{{ formatEuros(op.priceCents, true) }}</span>
-        </div>
-        <p class="small muted">
-          La liberación se ejecuta al confirmar la entrega y registrar la firma digital del e-CMR en
-          destino.
-        </p>
+        <dl class="facts">
+          <div class="panel">
+            <dt class="eyebrow">Carga y mercancía</dt>
+            <dd>
+              {{ booking.shipment.totalPositions }} palés ·
+              {{ formatKg(booking.shipment.totalWeightKg) }} ·
+              {{ formatM3(Number(booking.shipment.totalVolumeM3)) }}
+            </dd>
+            <dd v-if="booking.shipment.notes" class="small muted">
+              {{ booking.shipment.notes }}
+            </dd>
+          </div>
+          <div class="panel">
+            <dt class="eyebrow">Vehículo asignado</dt>
+            <dd>{{ booking.trip.vehiclePlate }}</dd>
+          </div>
+          <div class="panel">
+            <dt class="eyebrow">Conductor</dt>
+            <dd>{{ booking.trip.driverName ?? 'Sin asignar' }}</dd>
+          </div>
+          <div v-if="booking.pickup" class="panel">
+            <dt class="eyebrow">Recogida</dt>
+            <dd>{{ booking.pickup.address }}</dd>
+            <dd class="small muted">
+              {{ formatDateTime(booking.pickup.windowStart) }} -
+              {{ formatDateTime(booking.pickup.windowEnd) }}
+            </dd>
+          </div>
+          <div v-if="booking.dropoff" class="panel">
+            <dt class="eyebrow">Entrega</dt>
+            <dd>{{ booking.dropoff.address }}</dd>
+            <dd class="small muted">
+              {{ formatDateTime(booking.dropoff.windowStart) }} -
+              {{ formatDateTime(booking.dropoff.windowEnd) }}
+            </dd>
+          </div>
+          <div class="panel">
+            <dt class="eyebrow">
+              {{ booking.myRole === 'carrier' ? 'Cargador' : 'Transportista' }}
+            </dt>
+            <dd>{{ counterpart?.legalName }}</dd>
+          </div>
+        </dl>
       </section>
 
-      <section class="card pod">
-        <div class="row">
-          <h2>Prueba de entrega</h2>
-          <span class="badge">e-CMR activo</span>
-        </div>
-        <div class="seal-row">
-          <OfficialSeal :size="72" />
-          <p class="small muted">
-            Cuando el receptor firme, el e-CMR quedará sellado por JunCan y se liberará el pago.
+      <aside class="stack">
+        <section class="card payment">
+          <div class="row">
+            <span class="badge badge-info"
+              ><AppIcon name="shield" :size="14" /> Precio pactado</span
+            >
+            <span class="eyebrow">Cobro pendiente</span>
+          </div>
+          <div class="panel row">
+            <span class="muted">Importe (IVA no incl.)</span>
+            <span class="price">{{ formatEuros(booking.priceCents, true) }}</span>
+          </div>
+          <p v-if="booking.platformFeeCents" class="small muted">
+            Comisión de JunCan: {{ formatEuros(booking.platformFeeCents, true) }}
           </p>
-        </div>
-        <p class="row small strong">
-          Fotos de la carga y entrega <span class="muted">2 de 3</span>
-        </p>
-        <div class="photos">
-          <div class="photo">
-            <AppIcon name="pallet" :size="28" /><span class="small">11:42 h · Origen</span>
-          </div>
-          <div class="photo">
-            <AppIcon name="pallet" :size="28" /><span class="small">11:42 h · Origen</span>
-          </div>
-          <button type="button" class="photo add">
-            <AppIcon name="camera" :size="24" /><span class="small">Añadir foto en destino</span>
-          </button>
-        </div>
-        <p class="small strong">Firma del receptor</p>
-        <div class="panel signature small">
-          <p><AppIcon name="edit" :size="14" /> <strong>Pendiente de firma en destino</strong></p>
-          <p class="muted">{{ op.destination }}</p>
-          <button type="button" class="btn btn-secondary btn-block">
-            <AppIcon name="qr" :size="16" /> Mostrar código QR para firma rápida
-          </button>
-        </div>
-      </section>
+          <p class="small muted">
+            El pago con custodia hasta la entrega todavía no está disponible en la plataforma.
+          </p>
+        </section>
 
-      <section class="card problem">
-        <div>
-          <h3>¿Algún problema en ruta?</h3>
-          <p class="small muted">Asistencia de tráfico 24 h</p>
-        </div>
-        <button type="button" class="btn btn-danger-soft">
-          <AppIcon name="alert" :size="16" /> Abrir incidencia
-        </button>
-      </section>
-    </aside>
-  </div>
+        <section class="card pod">
+          <div class="row">
+            <h2>Prueba de entrega</h2>
+          </div>
+          <div class="seal-row">
+            <OfficialSeal :size="72" />
+            <p class="small muted">
+              El conductor registrará las fotos de la carga y la firma del receptor desde la app;
+              entonces el albarán quedará sellado por JunCan.
+            </p>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </template>
 </template>
 
 <style scoped>
-.demo-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  background: var(--color-warning-soft);
-}
 .head {
   display: flex;
   flex-wrap: wrap;
@@ -194,10 +243,6 @@ const op = demoOperation
   align-items: center;
   gap: 12px;
   font-size: 24px;
-}
-.head-actions {
-  display: flex;
-  gap: 8px;
 }
 .timeline {
   display: grid;
@@ -265,15 +310,6 @@ const op = demoOperation
 .light {
   color: #a9c6d8;
 }
-.speed {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  padding: 6px 10px;
-  border-radius: var(--radius);
-  background: rgb(255 255 255 / 0.1);
-}
 .map {
   background: var(--color-surface-alt);
 }
@@ -310,41 +346,8 @@ const op = demoOperation
   align-items: center;
   gap: 8px;
 }
-.photos {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.photo {
-  display: grid;
-  place-items: center;
-  gap: 4px;
-  aspect-ratio: 1;
-  border-radius: var(--radius);
-  background: var(--color-surface-alt);
-  color: var(--color-text-muted);
-  text-align: center;
-  padding: 6px;
-}
-.photo.add {
-  border: 1px dashed var(--color-border-strong);
-  font: inherit;
-  color: var(--color-primary-light);
-  cursor: pointer;
-}
 .seal-row {
   display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.signature {
-  display: grid;
-  gap: 8px;
-}
-.problem {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
   gap: 12px;
 }

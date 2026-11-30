@@ -10,7 +10,7 @@ Decisiones de negocio y técnicas que afectan al modelo y todavía no están cer
 | Quién custodia el dinero entre el cobro y la entrega | Socio + abogado | Retener fondos de terceros puede requerir licencia de pagos; Stripe Connect lo cubre según el tipo de cuenta | Stripe Connect Express con *separate charges and transfers* |
 | Unidad de capacidad | JC + socio | Posiciones de suelo vs metros lineales vs palés apilados | Posiciones de europalé + kg + m³, sin doble apilado |
 | Plazo de retención del GPS | Abogado | Define `purge_after` y la política de privacidad | Borrado tras cerrar la reserva y su plazo de reclamaciones |
-| Comisión de la plataforma | Socio | Campo `platform_fee_cents`; afecta al precio mostrado | Porcentaje fijo sobre el precio pactado durante el piloto |
+| Comisión de la plataforma | Socio | Campo `platform_fee_cents`; afecta al precio mostrado | Porcentaje fijo sobre el precio pactado durante el piloto. En el código, `BOOKING_FEE_PERCENT` (0 hasta decidirlo) |
 | Una mercancía en varios viajes | JC | Hoy `bookings.shipment_id` es único | No en el MVP; quitar el `unique` si el piloto lo pide |
 | Proveedor de rutas y región AWS | JC | Calidad de las restricciones de camión en España y dónde viven los datos | Amazon Location en una región UE; HERE directo si la prueba de rutas falla |
 | Plugin de GPS en segundo plano para Capacitor | JC | Fiabilidad del seguimiento con la app cerrada o la pantalla apagada | Integrado el gratuito (`@capacitor-community/background-geolocation`) tras `mobile/src/native/tracking.ts`; probarlo frente a uno comercial en la fase 1 con un móvil Android y un iPhone |

@@ -41,6 +41,7 @@ public enum ShipmentStatus {
             case OPEN -> this == DRAFT;
             case CANCELLED -> this == DRAFT || this == OPEN || this == MATCHED;
             case MATCHED -> this == OPEN;
+            case BOOKED -> this == OPEN || this == MATCHED;
             default -> false;
         };
     }

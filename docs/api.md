@@ -181,4 +181,36 @@ Oferta: `{"amountCents": 15000, "conditions": "Descarga con transpaleta", "expir
   cerrada (`accepted`, `rejected`, `expired`), el viaje fuera de `published`/`in_progress` o la
   mercancía fuera de `open`/`matched`, `422`.
 - `madeByMe` indica si la oferta es de la empresa `orgId` de la ruta.
-- Aceptar **no crea todavía la reserva** ni el cobro: llegan con E9 (`confirmBooking`).
+- Aceptar **crea la reserva** en la misma transacción (ver [Reservas](#reservas-e9)). Si la
+  mercancía ya no cabe en los tramos del viaje, `422` y no se acepta nada: la oferta sigue
+  `pending`.
+
+## Reservas (E9)
+
+Una reserva nace al aceptar una oferta y solo la ven sus dos empresas (transportista y cargador);
+para cualquier otra, `404`. El cobro (E9-1, E9-2) todavía no existe.
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/organizations/{orgId}/bookings[?status=&matchId=]` | Reservas de la empresa como transportista o cargador, de la más reciente a la más antigua |
+| `GET` | `/api/organizations/{orgId}/bookings/{bookingId}` | Detalle |
+
+Al aceptar la oferta, en una sola transacción:
+
+1. La mercancía pasa a `booked` (1 mercancía = 1 reserva; una segunda reserva de la misma, `409`).
+2. Se guarda la reserva en `confirmed` con el importe de la oferta (`priceCents`), la comisión
+   (`platformFeeCents`, porcentaje de `BOOKING_FEE_PERCENT`, 0 por defecto) y la versión de
+   condiciones (`termsVersion`, de `BOOKING_TERMS_VERSION`), y su primer evento.
+3. Se bloquea el viaje (`SELECT … FOR UPDATE`) y se insertan dos paradas, `pickup` y `dropoff`,
+   con la dirección y las ventanas de la mercancía, en el tramo donde cae cada una sobre la ruta
+   (como en el matching). Si las dos caen en el mismo tramo, van a un tercio y dos tercios de su
+   `seq`. No se inserta en un tramo que el camión ya ha recorrido (`422`).
+4. Se añade la carga (`trip_loads`, `source = booking`) con los totales de la mercancía y se
+   regeneran los tramos; si alguno queda sin capacidad, `422` y se deshace todo.
+
+Respuesta: `status`, `myRole` (`carrier` o `shipper`, el papel de `orgId`), `priceCents`,
+`platformFeeCents`, `termsVersion`, `confirmedAt`, `carrier` y `shipper` (`orgId`, `legalName`),
+`trip` (`id`, `status`, `departureAt`, `vehiclePlate`, `driverName`), `shipment` (totales y
+`notes`), `pickup` y `dropoff` (la parada del viaje con `arrivedAt`/`departedAt`, que marca el
+conductor) y `events` (historial de estados). Hoy la reserva se queda en `confirmed`: los cambios
+a `paid`, `picked_up`… llegan con el cobro y la operación (E9-2, E11).

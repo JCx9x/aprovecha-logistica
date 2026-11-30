@@ -1,10 +1,12 @@
 package logistica.juncan.trips;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.fleet.Vehicle;
@@ -20,7 +22,9 @@ import logistica.juncan.trips.TripDtos.CreateTripRequest;
 import logistica.juncan.trips.TripDtos.OwnLoadRequest;
 import logistica.juncan.trips.TripDtos.StopRequest;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.locationtech.jts.geom.Point;
+import org.locationtech.jts.linearref.LengthIndexedLine;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +34,15 @@ public class TripService {
 
     /** Viaje con sus tramos ya calculados, listo para mapear a la respuesta. */
     public record TripDetails(Trip trip, List<TripLeg> legs) {
+    }
+
+    /** Lugar y ventana de una parada que se inserta en el viaje. */
+    public record BookedPlace(Point location, String address, OffsetDateTime windowStart, OffsetDateTime windowEnd) {
+    }
+
+    /** Carga de una reserva: la recogida y la entrega se insertan como paradas del viaje. */
+    public record BookingLoad(UUID bookingId, BookedPlace pickup, BookedPlace dropoff, int palletPositions,
+            int weightKg, BigDecimal volumeM3) {
     }
 
     private final TripRepository trips;
@@ -146,7 +159,7 @@ public class TripService {
         UUID userId = currentUser.currentUserId();
         return trips.findByDriverIdAndStatusInOrderByDepartureAt(userId,
                         List.of(TripStatus.PUBLISHED, TripStatus.IN_PROGRESS)).stream()
-                .map(t -> new TripDetails(t, legs.findByTripIdOrderByIdx(t.getId())))
+                .map(t -> new TripDetails(withLoads(t), legs.findByTripIdOrderByIdx(t.getId())))
                 .toList();
     }
 
@@ -168,6 +181,85 @@ public class TripService {
         return new TripDetails(trip, legs.findByTripIdOrderByIdx(tripId));
     }
 
+    /**
+     * Inserta en el viaje las paradas de recogida y entrega de una reserva y su carga (E9), y
+     * regenera los tramos. Bloquea el viaje ({@code SELECT … FOR UPDATE}) para que dos reservas
+     * simultáneas no vendan el mismo hueco: si algún tramo queda sin capacidad, lanza
+     * {@link BusinessRuleException} y la transacción entera (aceptación incluida) se deshace.
+     *
+     * <p>Cada parada va en el tramo donde cae su proyección sobre la ruta, como en el matching
+     * ({@code MatchRepository.findCandidates}); si recogida y entrega caen en el mismo tramo, se
+     * reparten a un tercio y dos tercios de su {@code seq}. No se inserta en un tramo que el camión
+     * ya ha recorrido.
+     */
+    @Transactional
+    public TripDetails addBookingLoad(UUID tripId, BookingLoad load) {
+        Trip trip = trips.findById(tripId).orElseThrow(() -> new NotFoundException("Viaje", tripId));
+        // refresh con bloqueo: relee paradas y cargas aunque ya estuvieran en memoria
+        entityManager.refresh(trip, LockModeType.PESSIMISTIC_WRITE);
+        if (!trip.getStatus().isOpenForMatching()) {
+            throw new BusinessRuleException("El viaje ya no admite mercancía");
+        }
+        if (trip.getRoute() == null) {
+            throw new BusinessRuleException("El viaje no tiene ruta");
+        }
+        List<TripStop> stops = sortedStops(trip);
+        LengthIndexedLine route = new LengthIndexedLine(trip.getRoute());
+        double[] positions = stops.stream().mapToDouble(s -> route.project(s.getLocation().getCoordinate())).toArray();
+        double pickupAt = route.project(load.pickup().location().getCoordinate());
+        double dropoffAt = route.project(load.dropoff().location().getCoordinate());
+        int lastLeg = stops.size() - 2;
+        int fromLeg = Math.clamp(countUpTo(positions, pickupAt, true) - 1, 0, lastLeg);
+        int toLeg = Math.clamp(countUpTo(positions, dropoffAt, false) - 1, fromLeg, lastLeg);
+        if (stops.get(fromLeg + 1).getArrivedAt() != null) {
+            throw new BusinessRuleException("El camión ya ha pasado por el punto de recogida");
+        }
+
+        BigDecimal pickupSeq;
+        BigDecimal dropoffSeq;
+        if (fromLeg == toLeg) {
+            BigDecimal a = stops.get(fromLeg).getSeq();
+            BigDecimal third = stops.get(fromLeg + 1).getSeq().subtract(a).divide(BigDecimal.valueOf(3), MathContext.DECIMAL64);
+            pickupSeq = a.add(third);
+            dropoffSeq = a.add(third).add(third);
+        } else {
+            pickupSeq = midpoint(stops.get(fromLeg), stops.get(fromLeg + 1));
+            dropoffSeq = midpoint(stops.get(toLeg), stops.get(toLeg + 1));
+        }
+        TripStop pickup = trip.addStop(new TripStop(trip, pickupSeq, StopKind.PICKUP, load.pickup().location(),
+                load.pickup().address(), load.pickup().windowStart(), load.pickup().windowEnd()));
+        TripStop dropoff = trip.addStop(new TripStop(trip, dropoffSeq, StopKind.DROPOFF, load.dropoff().location(),
+                load.dropoff().address(), load.dropoff().windowStart(), load.dropoff().windowEnd()));
+        trip.addLoad(TripLoad.booking(trip, load.bookingId(), pickup, dropoff, load.palletPositions(),
+                load.weightKg(), load.volumeM3()));
+
+        // Ruta provisional otra vez en línea recta, ahora pasando por las paradas nuevas (E6-1).
+        trip.setRoute(GeoPoint.line(sortedStops(trip).stream().map(TripStop::getLocation).toArray(Point[]::new)));
+        // Las paradas nuevas necesitan id antes de calcular los tramos
+        entityManager.flush();
+        List<TripLeg> tripLegs = capacity.regenerate(trip, vehicles.getOwned(trip.getOrgId(), trip.getVehicleId()));
+        trips.updateRouteLength(trip.getId());
+        return new TripDetails(trip, tripLegs);
+    }
+
+    private static List<TripStop> sortedStops(Trip trip) {
+        return trip.getStops().stream().sorted(Comparator.comparing(TripStop::getSeq)).toList();
+    }
+
+    /** Paradas cuya posición sobre la ruta es anterior (o igual, si {@code inclusive}) a {@code at}. */
+    private static int countUpTo(double[] positions, double at, boolean inclusive) {
+        double eps = 1e-9;
+        int n = 0;
+        for (double p : positions) {
+            if (inclusive ? p <= at + eps : p < at - eps) n++;
+        }
+        return n;
+    }
+
+    private static BigDecimal midpoint(TripStop a, TripStop b) {
+        return a.getSeq().add(b.getSeq()).divide(BigDecimal.valueOf(2), MathContext.DECIMAL64);
+    }
+
     private void requireMember(UUID orgId, UUID userId) {
         if (!organizations.isMember(orgId, userId)) {
             throw new BusinessRuleException("El conductor tiene que pertenecer a la empresa");
@@ -175,6 +267,12 @@ public class TripService {
     }
 
     private Trip load(UUID orgId, UUID tripId) {
-        return trips.findByIdAndOrgId(tripId, orgId).orElseThrow(() -> new NotFoundException("Viaje", tripId));
+        return withLoads(trips.findByIdAndOrgId(tripId, orgId).orElseThrow(() -> new NotFoundException("Viaje", tripId)));
+    }
+
+    /** Inicializa las cargas (perezosas) dentro de la transacción, para mapear la respuesta después. */
+    private static Trip withLoads(Trip trip) {
+        trip.getLoads().size();
+        return trip;
     }
 }

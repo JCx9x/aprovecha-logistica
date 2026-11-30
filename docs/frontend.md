@@ -9,7 +9,6 @@ frontend/src/
 ├── assets/       # main.css con la paleta y estilos base; brand/ con la marca y el sello de JunCan
 ├── components/   # componentes reutilizables (+ __tests__/ con Vitest); iconos en AppIcon.vue
 ├── composables/  # useTrip: viaje activo (o uno concreto) de la empresa con su vehículo
-├── demo/         # datos de ejemplo de lo que aún no tiene API (hoy solo «Operación en curso»)
 ├── router/       # rutas (vistas cargadas de forma diferida salvo la de inicio)
 ├── stores/       # Pinia: session.ts guarda la empresa activa
 ├── utils/        # formateo, localidades (places.ts), lectura de viajes (trip.ts) y coincidencias
@@ -27,7 +26,7 @@ frontend/src/
 - En desarrollo, Vite reenvía `/api` y `/actuator` al backend (`http://localhost:8080`, o
   `API_PROXY_TARGET` en Docker Compose). En producción la base de la API se configura con
   `VITE_API_BASE_URL`.
-- Todas las pantallas leen de la API salvo «Operación en curso» (falta la API de reservas).
+- Todas las pantallas leen de la API.
   Cada vista espera a `useSessionStore().ensureLoaded()` y trabaja con la empresa activa.
 - Tests de pantallas: montan `App` con `installFakeApi()` de `src/__tests__/fake-api.ts`. Si
   cambia un DTO, cambia el tipo de `src/api/` y el dato de la API falsa.
@@ -88,6 +87,19 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   del backend, hasta tener el proveedor de rutas.
 - **Coincidencia**: se abre como `/coincidencias/:id?viaje=…` (transportista) o `?envio=…`
   (cargador) y se busca en la lista de ese viaje o mercancía.
+- **Negociación** (`api/offers.ts`, E8-2): la pantalla Coincidencia lee el historial de ofertas y
+  ofrece lo que permite la API según la oferta pendiente. Sin oferta pendiente, «Enviar oferta»
+  (naranja); con una de la otra parte, «Aceptar» (naranja, pide una segunda pulsación para
+  confirmar), «Contraofertar» y «Rechazar»; con una propia, solo «Retirar». El importe se escribe
+  en euros y viaja en céntimos; la justificación va en `conditions`. Los errores `422` del
+  backend (oferta caducada, coincidencia cerrada, ya no cabe en el viaje…) se muestran tal cual.
+  Con la coincidencia aceptada, «Ver la operación» lleva a su reserva
+  (`GET …/bookings?matchId=`).
+- **Operación en curso** (`/operaciones/:id`, `:id` = reserva, `api/bookings.ts`): lee la reserva.
+  Mientras la reserva no cambie de estado (cobro y operación, E9-2 y E11), los pasos «Recogida»,
+  «En tránsito» y «Entregada» salen de la llegada y salida que marca el conductor en las paradas
+  `pickup`/`dropoff` que la reserva insertó en el viaje. GPS, fotos, firma e incidencias no se
+  muestran hasta tener su API. La app del conductor no negocia, así que no cambia.
 
 ## Endpoints que faltan para el frontend
 
@@ -97,10 +109,9 @@ Las filas marcadas «API lista» ya están en el backend (detalle en [api.md](ap
 | --- | --- | --- |
 | Saber la empresa del usuario | API lista: `GET /api/me` con sus membresías | Se elige de la lista |
 | Abrir una coincidencia por enlace | API lista: `GET /api/organizations/{orgId}/matches/{matchId}` | Se busca en las del viaje o mercancía |
-| Negociar (aceptar, contraofertar, rechazar) | API lista: ofertas (E8-2) | Botones con aviso |
 | Mapa con la recogida real | API lista: `pickupLocation`/`dropoffLocation` en `MatchResponse.shipment` | Marcador en el centro del tramo |
 | Inicio del transportista | API lista: `GET /api/organizations/{orgId}/matches` | Una llamada por viaje abierto |
-| Operación en curso y «Entrega» | Reservas, seguimiento, fotos y firma (E9-E11) | Datos de ejemplo / siguiente parada |
+| Operación en curso y «Entrega» | Cobro (E9-2), seguimiento GPS, fotos, firma e incidencias (E11) | Reserva real con la recogida y la entrega que marca el conductor; «Entrega» de la app sigue con la siguiente parada |
 | «Mi viaje» del conductor | API lista: `GET /api/me/trips` y `PUT …/trips/{id}/driver` | Viaje activo de la empresa |
 | Llegada a una parada | API lista: `POST …/stops/{stopId}/arrive` y `/depart` | Solo lectura |
 | Distancias y tiempos por tramo | Longitud y duración de cada tramo en `LegResponse` (con Amazon Location, E6-1) | Línea recta en el navegador |

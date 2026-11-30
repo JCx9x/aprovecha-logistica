@@ -14,7 +14,7 @@ const screens: [string, string][] = [
   ['/mapa', 'Mapa de oportunidades de carga'],
   ['/coincidencias/match-1?viaje=trip-1', 'Coincidencia · Valdepeñas → Córdoba'],
   ['/coincidencias/match-1?envio=shp-1', 'Coincidencia · Valdepeñas → Córdoba'],
-  ['/operaciones/demo', 'Operación en curso'],
+  ['/operaciones/booking-1', 'Operación en curso · Valdepeñas → Córdoba'],
   ['/viajes', 'Mis viajes'],
   ['/envios', 'Mis envíos'],
 ]
@@ -56,6 +56,59 @@ describe('pantallas', () => {
     expect(wrapper.findAll('.slot.free')).toHaveLength(12)
     expect(wrapper.findAll('.slot.occ')).toHaveLength(21)
     expect(wrapper.find('.opportunity').text()).toContain('Valdepeñas')
+    wrapper.unmount()
+  })
+
+  it('Coincidencia muestra la oferta de la otra parte y la acepta tras confirmar', async () => {
+    const wrapper = await open('/coincidencias/match-1?envio=shp-1')
+    expect(wrapper.find('.pricing-head').text()).toContain('Oferta del transportista')
+    expect(wrapper.find('.pricing-head').text()).toContain('300')
+    expect(wrapper.find('.history').text()).toContain('Pendiente')
+
+    const accept = wrapper.find('.counter-actions .btn-primary')
+    await accept.trigger('click')
+    expect(accept.text()).toContain('Confirmar')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+
+    await accept.trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/matches/match-1/offers/offer-1/accept',
+    ])
+    wrapper.unmount()
+  })
+
+  it('Operación en curso sigue la reserva: recogida hecha y en tránsito', async () => {
+    const wrapper = await open('/operaciones/booking-1')
+    const steps = wrapper.findAll('.timeline li')
+    expect(steps.map((s) => s.classes().find((c) => c !== 'strong'))).toEqual([
+      'done',
+      'pending',
+      'done',
+      'current',
+      'pending',
+    ])
+    expect(wrapper.find('.head .badge').text()).toBe('En tránsito')
+    expect(wrapper.find('.facts').text()).toContain('Camiones Ejemplo S.L.')
+    expect(wrapper.find('.facts').text()).toContain('Manuel R.')
+    expect(wrapper.find('.payment').text()).toContain('300')
+    wrapper.unmount()
+  })
+
+  it('Coincidencia envía una contraoferta con importe en céntimos y condiciones', async () => {
+    const wrapper = await open('/coincidencias/match-1?envio=shp-1')
+    await wrapper.find('.counter input[type="number"]').setValue(285)
+    await wrapper.find('.counter input:not([type])').setValue('Carga a primera hora')
+    await wrapper.find('form.counter').trigger('submit')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/organizations/org-1/matches/match-1/offers'])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toEqual({
+      amountCents: 28500,
+      conditions: 'Carga a primera hora',
+    })
     wrapper.unmount()
   })
 

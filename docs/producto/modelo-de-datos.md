@@ -130,8 +130,8 @@ Distancias en metros, pesos en kg, volúmenes en m³, importes en céntimos (`in
 
 ## Lo que falta por implementar sobre este modelo
 
-- ~~Servicio Java `TripCapacityService` que regenera `trip_legs`~~: hecho al crear el viaje (E3-2, E6-2), con el ejemplo Albacete–Córdoba–Sevilla–Cádiz como test. Falta llamarlo al añadir paradas o cargas de reservas.
-- Caso de uso `confirmBooking(offerId)` en Spring (`@Transactional`) que bloquea el viaje con `SELECT … FOR UPDATE`, inserta paradas y carga, valida capacidad y crea el pago pendiente.
+- ~~Servicio Java `TripCapacityService` que regenera `trip_legs`~~: hecho al crear el viaje (E3-2, E6-2), con el ejemplo Albacete–Córdoba–Sevilla–Cádiz como test. También al confirmar una reserva (E9).
+- ~~Caso de uso `confirmBooking(offerId)`~~: hecho (`BookingService.confirm`, al aceptar una oferta) salvo crear el pago pendiente, que llega con Stripe (E9-1, E9-2).
 - Autorización en Spring Security: cada empresa ve sus filas; la contraparte ve viaje y mercancía solo a través de `matches` y `bookings`; las posiciones GPS solo las ve el cargador con una reserva activa en esa sesión.
 - Tarea programada que purga `location_pings` según `purge_after`.
 - **Pago retenido:** una autorización de tarjeta en Stripe caduca a los pocos días, así que no sirve para retener hasta la entrega. El modelo asume *separate charges and transfers*: se cobra al confirmar y se transfiere al transportista al cerrar la entrega. Quien custodia ese dinero entretanto es una pregunta para el abogado (ver [decisiones-abiertas.md](decisiones-abiertas.md)).

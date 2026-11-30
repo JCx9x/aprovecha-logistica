@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import OfficialSeal from '@/components/OfficialSeal.vue'
+import PaymentCard from '@/components/PaymentCard.vue'
 import ProofCard from '@/components/ProofCard.vue'
 import {
   bookingStatusLabel,
@@ -12,8 +13,9 @@ import {
   type BookingStatus,
   type BookingTracking,
 } from '@/api/bookings'
+import { getBookingPayment, type BookingPayment } from '@/api/payments'
 import { useSessionStore } from '@/stores/session'
-import { formatEuros, formatKg, formatM3 } from '@/utils/format'
+import { formatKg, formatM3 } from '@/utils/format'
 import { formatDateTime, formatTime } from '@/utils/trip'
 
 const props = defineProps<{ id: string }>()
@@ -21,6 +23,13 @@ const session = useSessionStore()
 
 const booking = ref<Booking | null>(null)
 const tracking = ref<BookingTracking | null>(null)
+const payment = ref<BookingPayment | null>(null)
+/** Vuelta de Stripe Checkout: `?pago=ok` o `?pago=cancelado`. */
+const currentRoute = useRoute()
+const returned = computed(() => {
+  const value = currentRoute.query.pago
+  return typeof value === 'string' ? value : undefined
+})
 const loading = ref(true)
 const error = ref('')
 
@@ -36,6 +45,9 @@ async function load(silent = false) {
     const orgId = session.orgId
     booking.value = orgId ? await getBooking(orgId, props.id) : null
     tracking.value = orgId && booking.value ? await getTracking(orgId, props.id) : null
+    // Si el cobro falla, la operación se sigue viendo
+    payment.value =
+      orgId && booking.value ? await getBookingPayment(orgId, props.id).catch(() => null) : null
   } catch (e) {
     if (!silent) booking.value = null
     error.value = e instanceof Error ? e.message : String(e)
@@ -43,7 +55,12 @@ async function load(silent = false) {
     loading.value = false
   }
   clearInterval(timer)
-  timer = tracking.value?.state === 'active' ? setInterval(() => load(true), REFRESH_MS) : undefined
+  // También mientras se confirma un pago recién hecho en Stripe
+  const confirming = returned.value === 'ok' && payment.value?.status === 'pending'
+  timer =
+    tracking.value?.state === 'active' || confirming
+      ? setInterval(() => load(true), confirming ? 3_000 : REFRESH_MS)
+      : undefined
 }
 watch(
   () => [props.id, session.orgId],
@@ -65,7 +82,8 @@ const ORDER: BookingStatus[] = [
 
 /**
  * Pasos de la operación según el estado de la reserva (E11-3): la recogida y la entrega las
- * registra el conductor con su prueba. El cobro (E9-2) todavía no existe.
+ * registra el conductor con su prueba. «Pagada» sale del pago en Stripe (E9-2), que puede llegar
+ * después de la recogida.
  */
 const steps = computed(() => {
   const b = booking.value
@@ -80,7 +98,7 @@ const steps = computed(() => {
   const atPickup = b.pickup?.arrivedAt
   return [
     { label: 'Confirmada', detail: formatDateTime(b.confirmedAt), state: 'done' as StepState },
-    { label: 'Pagada', detail: 'Cobro pendiente', state: 'pending' as StepState },
+    paidStep(b.status),
     {
       label: 'Recogida',
       detail: picked
@@ -102,6 +120,24 @@ const steps = computed(() => {
     },
   ]
 })
+
+function paidStep(status: BookingStatus) {
+  const p = payment.value
+  const paid = p?.status === 'held' || p?.status === 'released'
+  const detail = !p?.paymentsEnabled
+    ? 'Cobro fuera de JunCan'
+    : paid
+      ? formatDateTime(p.heldAt)
+      : p.status === 'refunded'
+        ? 'Reembolsado'
+        : 'Pendiente de pago'
+  const state: StepState = paid
+    ? 'done'
+    : p?.paymentsEnabled && status === 'confirmed'
+      ? 'current'
+      : 'pending'
+  return { label: 'Pagada', detail, state }
+}
 
 const position = computed(() => tracking.value?.lastPosition ?? null)
 const osmLink = computed(() => {
@@ -260,24 +296,14 @@ const route = computed(() =>
       </section>
 
       <aside class="stack">
-        <section class="card payment">
-          <div class="row">
-            <span class="badge badge-info"
-              ><AppIcon name="shield" :size="14" /> Precio pactado</span
-            >
-            <span class="eyebrow">Cobro pendiente</span>
-          </div>
-          <div class="panel row">
-            <span class="muted">Importe (IVA no incl.)</span>
-            <span class="price">{{ formatEuros(booking.priceCents, true) }}</span>
-          </div>
-          <p v-if="booking.platformFeeCents" class="small muted">
-            Comisión de JunCan: {{ formatEuros(booking.platformFeeCents, true) }}
-          </p>
-          <p class="small muted">
-            El pago con custodia hasta la entrega todavía no está disponible en la plataforma.
-          </p>
-        </section>
+        <PaymentCard
+          :org-id="session.orgId!"
+          :booking-id="booking.id"
+          :my-role="booking.myRole"
+          :price-cents="booking.priceCents"
+          :payment="payment"
+          :returned="returned"
+        />
 
         <section class="card pod">
           <div class="row">
@@ -426,7 +452,6 @@ const route = computed(() =>
   font-weight: 600;
   color: var(--color-primary);
 }
-.payment,
 .pod {
   display: grid;
   gap: 12px;

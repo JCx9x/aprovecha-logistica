@@ -31,6 +31,7 @@ Contexto de producto en [docs/producto/](docs/producto/).
   - [docs/arquitectura.md](docs/arquitectura.md): visión general, módulos, stack y despliegue en AWS.
   - [docs/backend.md](docs/backend.md): estructura y convenciones Java/Spring.
   - [docs/api.md](docs/api.md): endpoints REST implementados.
+  - [docs/pagos.md](docs/pagos.md): cobro con Stripe Connect (solo modo de pruebas) y cómo probarlo en local.
   - [docs/autenticacion.md](docs/autenticacion.md): Cognito (Keycloak en desarrollo), permisos por empresa y cómo configurarlo.
   - [docs/base-de-datos.md](docs/base-de-datos.md): migraciones, unidades y PostGIS.
   - [docs/frontend.md](docs/frontend.md): estructura, paleta y convenciones Vue.

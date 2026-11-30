@@ -10,6 +10,7 @@ import logistica.juncan.bookings.BookingService;
 import logistica.juncan.bookings.BookingService.ConfirmBooking;
 import logistica.juncan.matching.OfferDtos.CreateOfferRequest;
 import logistica.juncan.organizations.CurrentUserService;
+import logistica.juncan.payments.PayoutAccountService;
 import logistica.juncan.shared.BusinessRuleException;
 import logistica.juncan.shared.NotFoundException;
 import logistica.juncan.shipments.Shipment;
@@ -28,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  * una pendiente la marca como {@code countered}; solo la otra parte acepta o rechaza; quien ofertó
  * puede retirarla. Las ofertas caducadas se marcan {@code expired} al tocar la negociación.
  * Aceptar deja la coincidencia en {@code accepted} y crea la reserva ({@link BookingService#confirm});
- * el cobro llega con E9-2.
+ * con los pagos activos, exige que el transportista tenga la cuenta de cobros activa (E9-1).
  */
 @Service
 public class OfferService {
@@ -42,11 +43,13 @@ public class OfferService {
     private final CurrentUserService currentUser;
     private final EntityManager entityManager;
     private final BookingService bookings;
+    private final PayoutAccountService payoutAccounts;
 
     public OfferService(OfferRepository offers, MatchRepository matches, TripService trips,
             ShipmentService shipments, CurrentUserService currentUser, EntityManager entityManager,
-            BookingService bookings) {
+            BookingService bookings, PayoutAccountService payoutAccounts) {
         this.bookings = bookings;
+        this.payoutAccounts = payoutAccounts;
         this.offers = offers;
         this.matches = matches;
         this.trips = trips;
@@ -98,6 +101,8 @@ public class OfferService {
     public Offer accept(UUID orgId, UUID matchId, UUID offerId) {
         Negotiation n = respond(orgId, matchId);
         Offer offer = counterpartOffer(orgId, matchId, offerId, "aceptar");
+        // E9-1: sin cuenta de cobros activa no se puede pagar al transportista
+        payoutAccounts.requireReadyToBeBooked(n.trip().getOrgId());
         offer.changeStatus(OfferStatus.ACCEPTED);
         n.match().accept();
         offers.flush();

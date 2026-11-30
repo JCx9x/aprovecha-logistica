@@ -21,6 +21,13 @@ nombre original, tipo MIME, tamaño, fecha de alta, fecha de revisión y motivo 
 fichero no se guarda en PostgreSQL: `storage_path` apunta al adaptador de almacenamiento local o,
 en el futuro, a S3.
 
+La migración `V5__pagos_stripe_connect.sql` (cobro con Stripe, ver [pagos.md](pagos.md)) añade
+`stripe_accounts` (cuenta Express de cada transportista y si ya puede cobrar), un índice único
+`payments(booking_id)` (un pago por reserva), las columnas de la sesión de Checkout y
+`failure_reason` en `payments`, y `stripe_webhook_events` (ids de webhooks ya procesados, para
+que un reenvío de Stripe no se aplique dos veces). `organizations.stripe_account_id` y
+`stripe_customer_id` quedan sin uso.
+
 ## Unidades y tipos
 
 | Magnitud | Tipo | Unidad |

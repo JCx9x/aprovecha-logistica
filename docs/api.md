@@ -188,8 +188,8 @@ Oferta: `{"amountCents": 15000, "conditions": "Descarga con transpaleta", "expir
 ## Reservas (E9)
 
 Una reserva nace al aceptar una oferta y solo la ven sus dos empresas (transportista y cargador);
-para cualquier otra, `404`. El cobro (E9-1, E9-2) todavía no existe; la operación (recogida,
-entrega y GPS) está en [la sección siguiente](#operación-recogida-entrega-y-seguimiento-gps-e11-1-e11-2-e11-3).
+para cualquier otra, `404`. El cobro está en [Pagos](#pagos-con-stripe-connect-e9-1-e9-2); la
+operación (recogida, entrega y GPS), en [la sección siguiente](#operación-recogida-entrega-y-seguimiento-gps-e11-1-e11-2-e11-3).
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
@@ -200,7 +200,8 @@ Al aceptar la oferta, en una sola transacción:
 
 1. La mercancía pasa a `booked` (1 mercancía = 1 reserva; una segunda reserva de la misma, `409`).
 2. Se guarda la reserva en `confirmed` con el importe de la oferta (`priceCents`), la comisión
-   (`platformFeeCents`, porcentaje de `BOOKING_FEE_PERCENT`, 0 por defecto) y la versión de
+   (`platformFeeCents`, porcentaje de `BOOKING_FEE_PERCENT`, 5 por defecto, a cargo del
+   transportista) y la versión de
    condiciones (`termsVersion`, de `BOOKING_TERMS_VERSION`), y su primer evento.
 3. Se bloquea el viaje (`SELECT … FOR UPDATE`) y se insertan dos paradas, `pickup` y `dropoff`,
    con la dirección y las ventanas de la mercancía, en el tramo donde cae cada una sobre la ruta
@@ -214,12 +215,41 @@ Respuesta: `status`, `myRole` (`carrier` o `shipper`, el papel de `orgId`), `pri
 `trip` (`id`, `status`, `departureAt`, `vehiclePlate`, `driverName`), `shipment` (totales y
 `notes`), `pickup` y `dropoff` (la parada del viaje con `arrivedAt`/`departedAt`, que marca el
 conductor), `events` (historial de estados) y `proofs` (pruebas de recogida y entrega, ver
-abajo). El paso a `paid` llegará con el cobro (E9-2).
+abajo). Pasa a `paid` cuando Stripe confirma el pago del cargador (ver [Pagos](#pagos-con-stripe-connect-e9-1-e9-2)).
+
+## Pagos con Stripe Connect (E9-1, E9-2)
+
+Solo en modo de pruebas y solo si hay `STRIPE_SECRET_KEY`; modelo, configuración y pruebas en
+[pagos.md](pagos.md). Sin claves, `paymentsEnabled` es `false`, las acciones responden `422` y el
+webhook `404`. Los errores de Stripe responden `502` con el motivo.
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/organizations/{orgId}/payout-account` | Cuenta de cobros: `paymentsEnabled`, `status` (`disabled`, `not_connected`, `pending`, `active`), `detailsSubmitted`, `transfersActive`, `payoutsEnabled`. Si está a medias, consulta a Stripe |
+| `POST` | `/api/organizations/{orgId}/payout-account/onboarding-link` | `{"url"}` del alta de Stripe; crea la cuenta Express la primera vez. Empresa cargadora, `422` |
+| `POST` | `/api/organizations/{orgId}/payout-account/dashboard-link` | `{"url"}` del panel Express (exige el alta enviada) |
+| `GET` | `/api/organizations/{orgId}/bookings/{bookingId}/payment` | Pago de la reserva (solo sus dos partes; si no, `404`) |
+| `POST` | `/api/organizations/{orgId}/bookings/{bookingId}/payment/checkout` | `{"url"}` de Stripe Checkout. Solo el cargador (`422` para el transportista), con la reserva sin pagar y la cuenta del transportista activa |
+| `POST` | `/api/operator/bookings/{bookingId}/payment/release` | El operador reintenta la transferencia de una reserva entregada |
+| `POST` | `/api/public/stripe/webhook` | Webhook de Stripe (sin JWT; firma `Stripe-Signature`, `400` si no es válida) |
+
+- **Aceptar una oferta** con los pagos activos exige que el transportista tenga la cuenta
+  `active`; si no, `422`.
+- **Pago** (`GET …/payment`): `paymentsEnabled`, `status` (`null` si aún no se ha empezado,
+  `pending`, `held`, `released`, `refunded`, `failed`), `amountCents`, `feeCents`,
+  `carrierAmountCents` (precio menos comisión), `canPay` (la empresa es el cargador y puede pagar),
+  `heldAt`, `releasedAt` y `failureReason`.
+- **Webhooks** que se procesan, una sola vez por id de evento: `checkout.session.completed` y
+  `checkout.session.async_payment_succeeded` (pago `held`, reserva `paid`),
+  `checkout.session.async_payment_failed` (`failed`), `checkout.session.expired`,
+  `charge.refunded` (`refunded`) y `account.updated` (estado de la cuenta del transportista).
+- **Transferencia**: al pasar la reserva a `delivered`, precio menos comisión a la cuenta del
+  transportista; el pago queda `released`.
 
 ## Operación: recogida, entrega y seguimiento GPS (E11-1, E11-2, E11-3)
 
-Estados que recorre hoy la reserva: `confirmed → picked_up → delivered`. Sin cobro, la recogida
-se admite desde `confirmed` (o `paid` cuando exista); `in_transit`, `closed`, `incident` y
+Estados que recorre hoy la reserva: `confirmed → [paid] → picked_up → delivered`. La recogida
+se admite desde `confirmed` o `paid` (no espera al pago); `in_transit`, `closed`, `incident` y
 `cancelled` llegan con el resto de la operación.
 
 | Método | Ruta | Qué hace |

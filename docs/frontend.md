@@ -97,10 +97,20 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   (`GET …/bookings?matchId=`).
 - **Operación en curso** (`/operaciones/:id`, `:id` = reserva, `api/bookings.ts`): lee la reserva
   y su seguimiento. Los pasos salen del estado de la reserva (`picked_up`, `delivered`), con la
-  hora de su evento; «Pagada» sigue pendiente hasta el cobro (E9-2). Con el seguimiento activo
+  hora de su evento; «Pagada» sale del pago (`api/payments.ts`, E9-2), que puede llegar después
+  de la recogida. La tarjeta del precio (`components/PaymentCard.vue`) da al cargador «Pagar»
+  (naranja; lleva a Stripe Checkout y vuelve con `?pago=ok`, y mientras Stripe confirma la
+  pantalla se refresca cada 3 s) y al transportista lo que recibirá tras la comisión. Sin Stripe
+  configurado dice que el pago no está disponible. Con el seguimiento activo
   muestra la última posición del camión (enlace a OpenStreetMap hasta tener mapas, E6-1) y se
   refresca cada 30 s. Las pruebas de recogida y entrega (`ProofCard.vue`) descargan fotos y firma
   con el token (`requestBlob`) y las muestran como `blob:`. Las incidencias siguen sin API.
+
+- **Cuenta de cobros** (`components/PayoutAccountCard.vue`, E9-1): en «Empresas y vehículos»,
+  para transportistas. «Activar cobros con Stripe» (secundario) lleva al alta de Stripe, que
+  vuelve a `/empresas?stripe=return` (o `?stripe=refresh` si el enlace caducó: se pide otro).
+  Las páginas de Stripe se abren con `redirectTo` de `api/payments.ts`, que los tests sustituyen.
+  Detalle en [pagos.md](pagos.md).
 
 ## Endpoints que faltan para el frontend
 
@@ -112,7 +122,7 @@ Las filas marcadas «API lista» ya están en el backend (detalle en [api.md](ap
 | Abrir una coincidencia por enlace | API lista: `GET /api/organizations/{orgId}/matches/{matchId}` | Se busca en las del viaje o mercancía |
 | Mapa con la recogida real | API lista: `pickupLocation`/`dropoffLocation` en `MatchResponse.shipment` | Marcador en el centro del tramo |
 | Inicio del transportista | API lista: `GET /api/organizations/{orgId}/matches` | Una llamada por viaje abierto |
-| Operación en curso y «Entrega» | Cobro (E9-2), incidencias (E11-4) y mapa real (E6-1) | Recogida y entrega con prueba, y GPS, contra la API |
+| Operación en curso y «Entrega» | Incidencias (E11-4) y mapa real (E6-1) | Recogida y entrega con prueba, GPS y pago con Stripe, contra la API |
 | «Mi viaje» del conductor | API lista: `GET /api/me/trips` y `PUT …/trips/{id}/driver` | Viaje activo de la empresa |
 | Llegada a una parada | API lista: `POST …/stops/{stopId}/arrive` y `/depart` | Solo lectura |
 | Distancias y tiempos por tramo | Longitud y duración de cada tramo en `LegResponse` (con Amazon Location, E6-1) | Línea recta en el navegador |

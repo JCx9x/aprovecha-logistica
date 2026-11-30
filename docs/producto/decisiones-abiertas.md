@@ -7,10 +7,10 @@ Decisiones de negocio y técnicas que afectan al modelo y todavía no están cer
 | Decisión | Quién | Por qué afecta al modelo | Propuesta por defecto |
 |---|---|---|---|
 | Figura legal (intermediario, agencia u operador) | Socio + abogado | Cambia quién firma el contrato con el cargador y quién factura | Modelo neutro: `bookings` admite las tres; se fija en fase 0 |
-| Quién custodia el dinero entre el cobro y la entrega | Socio + abogado | Retener fondos de terceros puede requerir licencia de pagos; Stripe Connect lo cubre según el tipo de cuenta | Stripe Connect Express con *separate charges and transfers* |
+| Quién custodia el dinero entre el cobro y la entrega | Socio + abogado | Retener fondos de terceros puede requerir licencia de pagos; Stripe Connect lo cubre según el tipo de cuenta | Stripe Connect Express con *separate charges and transfers*: implementado solo en modo de pruebas ([pagos.md](../pagos.md)); el backend no arranca con claves `live` hasta validarlo |
 | Unidad de capacidad | JC + socio | Posiciones de suelo vs metros lineales vs palés apilados | Posiciones de europalé + kg + m³, sin doble apilado |
 | Plazo de retención del GPS | Abogado | Define `purge_after` y la política de privacidad | Borrado tras cerrar la reserva y su plazo de reclamaciones |
-| Comisión de la plataforma | Socio | Campo `platform_fee_cents`; afecta al precio mostrado | Porcentaje fijo sobre el precio pactado durante el piloto. En el código, `BOOKING_FEE_PERCENT` (0 hasta decidirlo) |
+| Comisión de la plataforma | Socio | Campo `platform_fee_cents`; afecta al precio mostrado | Porcentaje fijo sobre el precio pactado, a cargo del transportista (se descuenta de lo que recibe). En el código, `BOOKING_FEE_PERCENT`: 5 % por defecto (las bolsas de carga digitales cobran entre un 5 y un 10 %); 0 para no cobrar los primeros meses |
 | Una mercancía en varios viajes | JC | Hoy `bookings.shipment_id` es único | No en el MVP; quitar el `unique` si el piloto lo pide |
 | Proveedor de rutas y región AWS | JC | Calidad de las restricciones de camión en España y dónde viven los datos | Amazon Location en una región UE; HERE directo si la prueba de rutas falla |
 | Plugin de GPS en segundo plano para Capacitor | JC | Fiabilidad del seguimiento con la app cerrada o la pantalla apagada | Integrado el gratuito (`@capacitor-community/background-geolocation`) tras `mobile/src/native/tracking.ts`; probarlo frente a uno comercial en la fase 1 con un móvil Android y un iPhone |

@@ -8,6 +8,7 @@ import type { Booking, BookingTracking } from '../api/bookings'
 import type { Match } from '../api/matches'
 import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
+import type { BookingPayment, PayoutAccount } from '../api/payments'
 import type { Shipment, ShipmentSummary } from '../api/shipments'
 import type { Trip, TripSummary } from '../api/trips'
 import type { Vehicle } from '../api/vehicles'
@@ -308,6 +309,28 @@ export const tracking: BookingTracking = {
   },
 }
 
+/** Pago de la reserva: el cargador ya pagó y Stripe lo retiene hasta la entrega (E9-2). */
+export const payment: BookingPayment = {
+  paymentsEnabled: true,
+  status: 'held',
+  amountCents: 30000,
+  feeCents: 1500,
+  carrierAmountCents: 28500,
+  canPay: false,
+  heldAt: '2026-12-01T10:05:00Z',
+  releasedAt: null,
+  failureReason: null,
+}
+
+/** Cuenta de cobros de la empresa (transportista y cargador): sin activar todavía (E9-1). */
+export const payoutAccount: PayoutAccount = {
+  paymentsEnabled: true,
+  status: 'not_connected',
+  detailsSubmitted: false,
+  transfersActive: false,
+  payoutsEnabled: false,
+}
+
 const api = `/api/organizations/${ORG}`
 const routes: Record<string, unknown> = {
   '/actuator/health': { status: 'UP' },
@@ -324,6 +347,8 @@ const routes: Record<string, unknown> = {
   [`${api}/bookings/${booking.id}`]: booking,
   [`${api}/bookings/${booking.id}/tracking`]: tracking,
   [`${api}/tracking/sessions`]: [],
+  [`${api}/bookings/${booking.id}/payment`]: payment,
+  [`${api}/payout-account`]: payoutAccount,
 }
 
 const json = (status: number, body: unknown) => ({
@@ -335,14 +360,19 @@ const json = (status: number, body: unknown) => ({
 
 /**
  * Sustituye `fetch` por la API falsa. Las altas (POST) devuelven el viaje, la mercancía o la
- * oferta; las acciones sobre una oferta la devuelven con el estado nuevo.
+ * oferta; las acciones sobre una oferta la devuelven con el estado nuevo; los enlaces a Stripe,
+ * una URL de Stripe. `overrides` cambia la respuesta de algunas rutas GET en un test.
  */
-export function installFakeApi() {
+export function installFakeApi(overrides: Record<string, unknown> = {}) {
+  const responses = { ...routes, ...overrides }
   const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<ReturnType<typeof json>>>(
     async (url, init) => {
       const path = url.split('?')[0]!
       if (init?.method === 'POST') {
         if (path.endsWith('/matches/search')) return json(200, [match])
+        if (path.endsWith('/payment/checkout') || path.includes('/payout-account/')) {
+          return json(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' })
+        }
         if (path.endsWith('/offers')) return json(201, { ...offer, id: 'offer-2', madeByMe: true })
         if (path.includes('/offers/')) {
           const status = { accept: 'accepted', reject: 'rejected', withdraw: 'withdrawn' }
@@ -352,8 +382,8 @@ export function installFakeApi() {
         if (path.includes('/trips')) return json(201, trip)
         if (path.includes('/shipments')) return json(201, shipment)
       }
-      return path in routes
-        ? json(200, routes[path])
+      return path in responses
+        ? json(200, responses[path])
         : json(404, { title: 'Not Found', detail: 'No existe' })
     },
   )

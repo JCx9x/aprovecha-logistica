@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import App from '@/App.vue'
 import router from '@/router'
-import { installFakeApi } from '@web/__tests__/fake-api'
+import { booking, installFakeApi, trip } from '@web/__tests__/fake-api'
 
 // Pantallas de la app del conductor (maquetas en docs/diseno/movil/) con la API (falsa).
 const screens: [string, string][] = [
@@ -12,6 +12,7 @@ const screens: [string, string][] = [
 ]
 
 let pinia: Pinia
+let fetchMock: ReturnType<typeof installFakeApi>
 
 async function open(path: string) {
   await router.push(path)
@@ -25,7 +26,7 @@ beforeEach(() => {
   localStorage.clear()
   pinia = createPinia()
   setActivePinia(pinia)
-  installFakeApi()
+  fetchMock = installFakeApi()
 })
 
 describe('pantallas del conductor', () => {
@@ -46,6 +47,44 @@ describe('pantallas del conductor', () => {
   it('la siguiente parada indica qué se recoge', async () => {
     const wrapper = await open('/')
     expect(wrapper.find('.next').text()).toContain('Recogida 4 palés')
+    wrapper.unmount()
+  })
+
+  it('en la parada de una reserva pide la prueba de entrega con firma', async () => {
+    // El viaje con la recogida de la reserva hecha: la siguiente parada es su entrega
+    const withBooking = {
+      ...trip,
+      stops: [
+        trip.stops[0]!,
+        { ...booking.pickup!, id: 's-p', seq: 1.5, arrivedAt: booking.pickup!.arrivedAt },
+        { ...booking.dropoff!, id: 's-d', seq: 1.75 },
+        ...trip.stops.slice(1),
+      ],
+      loads: [
+        ...trip.loads,
+        {
+          ...trip.loads[1]!,
+          id: 'l3',
+          source: 'booking' as const,
+          bookingId: booking.id,
+          pickupStopId: 's-p',
+          dropoffStopId: 's-d',
+        },
+      ],
+    }
+    const fallback = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url, init) =>
+      url.split('?')[0]!.endsWith(`/trips/${trip.id}`)
+        ? { ok: true, status: 200, json: async () => withBooking, blob: async () => new Blob() }
+        : fallback(url, init),
+    )
+    const wrapper = await open('/entrega')
+    expect(wrapper.find('h1').text()).toContain('Córdoba')
+    expect(wrapper.find('.proof h2').text()).toBe('Prueba de entrega')
+    expect(wrapper.find('.proof canvas').exists()).toBe(true)
+    expect(wrapper.find('.proof .btn-primary').text()).toContain('Confirmar entrega')
+    // La mercancía va a bordo: se puede compartir la ubicación
+    expect(wrapper.text()).toContain('Compartir mi ubicación hasta la entrega')
     wrapper.unmount()
   })
 })

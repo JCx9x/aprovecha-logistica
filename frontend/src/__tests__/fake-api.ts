@@ -4,7 +4,7 @@
  * Albacete → Córdoba → Sevilla → Cádiz y una coincidencia.
  */
 import { vi } from 'vitest'
-import type { Booking } from '../api/bookings'
+import type { Booking, BookingTracking } from '../api/bookings'
 import type { Match } from '../api/matches'
 import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
@@ -231,7 +231,7 @@ export const booking: Booking = {
   id: 'booking-1',
   matchId: match.id,
   offerId: offer.id,
-  status: 'confirmed',
+  status: 'picked_up',
   myRole: 'shipper',
   priceCents: 30000,
   platformFeeCents: 0,
@@ -274,7 +274,38 @@ export const booking: Booking = {
       note: 'Oferta aceptada',
       createdAt: '2026-12-01T09:52:00Z',
     },
+    {
+      fromStatus: 'confirmed',
+      toStatus: 'picked_up',
+      note: 'Recogida registrada por el conductor',
+      createdAt: '2026-12-10T08:50:00Z',
+    },
   ],
+  proofs: [
+    {
+      id: 'proof-1',
+      stage: 'pickup',
+      receiverName: null,
+      remarks: 'Un palé con el film roto',
+      photoCount: 1,
+      hasSignature: false,
+      location: { lat: 38.7622, lon: -3.3844 },
+      createdAt: '2026-12-10T08:50:00Z',
+    },
+  ],
+}
+
+/** Seguimiento activo de la reserva con la última posición del camión. */
+export const tracking: BookingTracking = {
+  state: 'active',
+  startedAt: '2026-12-10T08:50:00Z',
+  endedAt: null,
+  lastPosition: {
+    location: { lat: 38.3, lon: -3.9 },
+    recordedAt: '2026-12-10T09:40:00Z',
+    speedKmh: 82.5,
+    accuracyM: 8,
+  },
 }
 
 const api = `/api/organizations/${ORG}`
@@ -291,12 +322,15 @@ const routes: Record<string, unknown> = {
   [`${api}/matches/${match.id}/offers`]: [offer],
   [`${api}/bookings`]: [booking],
   [`${api}/bookings/${booking.id}`]: booking,
+  [`${api}/bookings/${booking.id}/tracking`]: tracking,
+  [`${api}/tracking/sessions`]: [],
 }
 
 const json = (status: number, body: unknown) => ({
   ok: status < 400,
   status,
   json: async () => body,
+  blob: async () => new Blob(['x'], { type: 'image/jpeg' }),
 })
 
 /**

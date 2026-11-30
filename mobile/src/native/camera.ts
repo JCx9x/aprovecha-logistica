@@ -14,3 +14,9 @@ export async function takeDeliveryNotePhoto(): Promise<string> {
   if (!photo.webPath) throw new Error('No se pudo leer la foto.')
   return photo.webPath
 }
+
+/** Contenido de una foto hecha con `takeDeliveryNotePhoto`, listo para subirlo a la API. */
+export async function photoBlob(webPath: string): Promise<Blob> {
+  const response = await fetch(webPath)
+  return response.blob()
+}

@@ -1,4 +1,4 @@
-import { request } from './client'
+import { request, requestBlob } from './client'
 import type { GeoPoint, StopKind, TripStatus } from './trips'
 
 export type BookingStatus =
@@ -66,6 +66,59 @@ export interface Booking {
   pickup: BookingStop | null
   dropoff: BookingStop | null
   events: BookingEvent[]
+  proofs: BookingProof[]
+}
+
+/** Prueba de recogida o entrega (E11-3). Fotos y firma se descargan con `getProofFile`. */
+export interface BookingProof {
+  id: string
+  stage: 'pickup' | 'dropoff'
+  receiverName: string | null
+  remarks: string | null
+  photoCount: number
+  hasSignature: boolean
+  location: GeoPoint | null
+  createdAt: string
+}
+
+/** Seguimiento GPS de la reserva; la posición solo llega mientras está activo (E11-2). */
+export interface BookingTracking {
+  state: 'none' | 'active' | 'ended'
+  startedAt: string | null
+  endedAt: string | null
+  lastPosition: {
+    location: GeoPoint
+    recordedAt: string
+    speedKmh: number | null
+    accuracyM: number | null
+  } | null
+}
+
+/** Sesión de seguimiento activa del conductor. */
+export interface TrackingSession {
+  id: string
+  bookingId: string
+  tripId: string
+  startedAt: string
+}
+
+/** Posición tal y como la guarda `location_pings`: hora UTC, km/h y metros. */
+export interface TrackingPing {
+  recordedAt: string
+  location: GeoPoint
+  speedKmh: number | null
+  accuracyM: number | null
+}
+
+/** Datos de una prueba. Recogida: al menos una foto. Entrega: firma y nombre de quien recibe. */
+export interface ProofInput {
+  photos: Blob[]
+  signature?: Blob | null
+  receiverName?: string
+  remarks?: string
+  location?: GeoPoint | null
+  /** Solo en la recogida: el conductor acepta compartir su ubicación hasta la entrega. */
+  trackingConsent?: boolean
 }
 
 export const bookingStatusLabel: Record<BookingStatus, string> = {
@@ -87,3 +140,70 @@ export const listBookings = (orgId: string, filter: { matchId?: string } = {}) =
 
 export const getBooking = (orgId: string, bookingId: string) =>
   request<Booking>(`${bookings(orgId)}/${bookingId}`)
+
+function proofForm(input: ProofInput): FormData {
+  const body = new FormData()
+  input.photos.forEach((photo, i) =>
+    body.append('photos', photo, `foto-${i + 1}.${extension(photo)}`),
+  )
+  if (input.signature)
+    body.append('signature', input.signature, `firma.${extension(input.signature)}`)
+  if (input.receiverName) body.append('receiverName', input.receiverName)
+  if (input.remarks) body.append('remarks', input.remarks)
+  if (input.location) {
+    body.append('lat', String(input.location.lat))
+    body.append('lon', String(input.location.lon))
+  }
+  if (input.trackingConsent) body.append('trackingConsent', 'true')
+  return body
+}
+
+const extension = (blob: Blob) => (blob.type.split('/')[1] ?? 'bin').replace('jpeg', 'jpg')
+
+/** Registra la recogida con su prueba (E11-3). */
+export const recordPickup = (orgId: string, bookingId: string, input: ProofInput) =>
+  request<Booking>(`${bookings(orgId)}/${bookingId}/pickup`, {
+    method: 'POST',
+    body: proofForm(input),
+  })
+
+/** Registra la entrega con firma; cierra el seguimiento. */
+export const recordDropoff = (orgId: string, bookingId: string, input: ProofInput) =>
+  request<Booking>(`${bookings(orgId)}/${bookingId}/dropoff`, {
+    method: 'POST',
+    body: proofForm({ ...input, trackingConsent: false }),
+  })
+
+/** Foto (`index` desde 0) o firma (`'signature'`) de una prueba. */
+export const getProofFile = (
+  orgId: string,
+  bookingId: string,
+  proofId: string,
+  file: number | 'signature',
+) =>
+  requestBlob(
+    `${bookings(orgId)}/${bookingId}/proofs/${proofId}/` +
+      (file === 'signature' ? 'signature' : `photos/${file}`),
+  )
+
+export const getTracking = (orgId: string, bookingId: string) =>
+  request<BookingTracking>(`${bookings(orgId)}/${bookingId}/tracking`)
+
+export const startBookingTracking = (orgId: string, bookingId: string) =>
+  request<BookingTracking>(`${bookings(orgId)}/${bookingId}/tracking`, {
+    method: 'POST',
+    body: JSON.stringify({ consent: true }),
+  })
+
+export const stopBookingTracking = (orgId: string, bookingId: string) =>
+  request<BookingTracking>(`${bookings(orgId)}/${bookingId}/tracking/stop`, { method: 'POST' })
+
+/** Sesiones de seguimiento activas del usuario: la app manda posiciones mientras haya alguna. */
+export const listMyTrackingSessions = (orgId: string) =>
+  request<TrackingSession[]>(`/api/organizations/${orgId}/tracking/sessions`)
+
+export const sendTrackingPings = (orgId: string, pings: TrackingPing[]) =>
+  request<{ sessions: number; accepted: number }>(`/api/organizations/${orgId}/tracking/pings`, {
+    method: 'POST',
+    body: JSON.stringify({ pings }),
+  })

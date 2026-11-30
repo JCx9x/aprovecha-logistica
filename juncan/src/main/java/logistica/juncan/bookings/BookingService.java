@@ -9,10 +9,12 @@ import logistica.juncan.bookings.BookingDtos.BookingShipmentResponse;
 import logistica.juncan.bookings.BookingDtos.BookingStopResponse;
 import logistica.juncan.bookings.BookingDtos.BookingTripResponse;
 import logistica.juncan.bookings.BookingDtos.PartyResponse;
+import logistica.juncan.bookings.BookingDtos.ProofResponse;
 import logistica.juncan.fleet.VehicleService;
 import logistica.juncan.organizations.CurrentUserService;
 import logistica.juncan.organizations.OrganizationService;
 import logistica.juncan.organizations.User;
+import logistica.juncan.shared.ForbiddenException;
 import logistica.juncan.shared.GeoPoint;
 import logistica.juncan.shared.NotFoundException;
 import logistica.juncan.shipments.Shipment;
@@ -24,6 +26,7 @@ import logistica.juncan.trips.TripStop;
 import logistica.juncan.trips.TripService.BookedPlace;
 import logistica.juncan.trips.TripService.BookingLoad;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,28 +52,33 @@ public class BookingService {
 
     private final BookingRepository bookings;
     private final BookingEventRepository events;
+    private final DeliveryProofRepository proofs;
     private final TripService trips;
     private final ShipmentService shipments;
     private final OrganizationService organizations;
     private final VehicleService vehicles;
     private final CurrentUserService currentUser;
     private final EntityManager entityManager;
+    private final ApplicationEventPublisher publisher;
     private final int feePercent;
     private final String termsVersion;
 
-    public BookingService(BookingRepository bookings, BookingEventRepository events, TripService trips,
+    public BookingService(BookingRepository bookings, BookingEventRepository events, DeliveryProofRepository proofs,
+            TripService trips,
             ShipmentService shipments, OrganizationService organizations, VehicleService vehicles,
-            CurrentUserService currentUser, EntityManager entityManager,
+            CurrentUserService currentUser, EntityManager entityManager, ApplicationEventPublisher publisher,
             @Value("${juncan.bookings.platform-fee-percent:0}") int feePercent,
             @Value("${juncan.bookings.terms-version:borrador}") String termsVersion) {
         this.bookings = bookings;
         this.events = events;
+        this.proofs = proofs;
         this.trips = trips;
         this.shipments = shipments;
         this.organizations = organizations;
         this.vehicles = vehicles;
         this.currentUser = currentUser;
         this.entityManager = entityManager;
+        this.publisher = publisher;
         this.feePercent = feePercent;
         this.termsVersion = termsVersion;
     }
@@ -111,10 +119,39 @@ public class BookingService {
     }
 
     public BookingResponse get(UUID orgId, UUID bookingId) {
-        Booking booking = bookings.findById(bookingId)
+        return toResponse(requireParty(orgId, bookingId), orgId);
+    }
+
+    /** Reserva en la que la empresa es una de las dos partes; si no, {@code 404}. */
+    Booking requireParty(UUID orgId, UUID bookingId) {
+        return bookings.findById(bookingId)
                 .filter(b -> b.involves(orgId))
                 .orElseThrow(() -> new NotFoundException("Reserva", bookingId));
-        return toResponse(booking, orgId);
+    }
+
+    /**
+     * Reserva bloqueada para un cambio que solo hace el transportista (recogida, entrega,
+     * seguimiento): {@code 404} si la empresa no es parte y {@code 403} si es el cargador.
+     */
+    Booking requireCarrierForUpdate(UUID orgId, UUID bookingId) {
+        Booking booking = bookings.findByIdForUpdate(bookingId)
+                .filter(b -> b.involves(orgId))
+                .orElseThrow(() -> new NotFoundException("Reserva", bookingId));
+        if (!booking.getCarrierOrgId().equals(orgId)) {
+            throw new ForbiddenException("Solo el transportista puede registrar la operación");
+        }
+        return booking;
+    }
+
+    /**
+     * Único punto por el que cambia el estado de una reserva: valida la transición, guarda el
+     * evento en el historial y publica {@link BookingStatusChanged}.
+     */
+    void changeStatus(Booking booking, BookingStatus target, String note) {
+        BookingStatus from = booking.getStatus();
+        booking.changeStatus(target);
+        events.save(new BookingEvent(booking.getId(), from, target, currentUser.currentUserId(), note));
+        publisher.publishEvent(new BookingStatusChanged(booking.getId(), from, target));
     }
 
     /** Junta la reserva con su viaje, mercancía y paradas (la transacción abarca las cargas perezosas). */
@@ -138,6 +175,11 @@ public class BookingService {
                 events.findByBookingIdOrderByCreatedAtAscIdAsc(b.getId()).stream()
                         .map(e -> new BookingEventResponse(e.getFromStatus(), e.getToStatus(), e.getNote(),
                                 e.getCreatedAt()))
+                        .toList(),
+                proofs.findByBookingIdOrderByCreatedAtAsc(b.getId()).stream()
+                        .map(p -> new ProofResponse(p.getId(), p.getStage(), p.getReceiverName(), p.getRemarks(),
+                                p.getPhotoPaths().size(), p.getSignaturePath() != null,
+                                GeoPoint.from(p.getLocation()), p.getCreatedAt()))
                         .toList());
     }
 

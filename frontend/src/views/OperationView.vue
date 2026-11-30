@@ -1,69 +1,126 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import OfficialSeal from '@/components/OfficialSeal.vue'
-import { bookingStatusLabel, getBooking, type Booking } from '@/api/bookings'
+import ProofCard from '@/components/ProofCard.vue'
+import {
+  bookingStatusLabel,
+  getBooking,
+  getTracking,
+  type Booking,
+  type BookingStatus,
+  type BookingTracking,
+} from '@/api/bookings'
 import { useSessionStore } from '@/stores/session'
 import { formatEuros, formatKg, formatM3 } from '@/utils/format'
-import { formatDateTime } from '@/utils/trip'
+import { formatDateTime, formatTime } from '@/utils/trip'
 
 const props = defineProps<{ id: string }>()
 const session = useSessionStore()
 
 const booking = ref<Booking | null>(null)
+const tracking = ref<BookingTracking | null>(null)
 const loading = ref(true)
 const error = ref('')
 
-async function load() {
-  loading.value = true
+/** Mientras el seguimiento está activo, la reserva y la posición se refrescan solas. */
+const REFRESH_MS = 30_000
+let timer: ReturnType<typeof setInterval> | undefined
+
+async function load(silent = false) {
+  if (!silent) loading.value = true
   error.value = ''
   try {
     await session.ensureLoaded()
-    booking.value = session.orgId ? await getBooking(session.orgId, props.id) : null
+    const orgId = session.orgId
+    booking.value = orgId ? await getBooking(orgId, props.id) : null
+    tracking.value = orgId && booking.value ? await getTracking(orgId, props.id) : null
   } catch (e) {
-    booking.value = null
+    if (!silent) booking.value = null
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
     loading.value = false
   }
+  clearInterval(timer)
+  timer = tracking.value?.state === 'active' ? setInterval(() => load(true), REFRESH_MS) : undefined
 }
-watch(() => [props.id, session.orgId], load, { immediate: true })
+watch(
+  () => [props.id, session.orgId],
+  () => load(),
+  { immediate: true },
+)
+onBeforeUnmount(() => clearInterval(timer))
 
 type StepState = 'done' | 'current' | 'pending'
 
+const ORDER: BookingStatus[] = [
+  'confirmed',
+  'paid',
+  'picked_up',
+  'in_transit',
+  'delivered',
+  'closed',
+]
+
 /**
- * Pasos de la operación. La reserva aún no cambia de estado tras confirmarse (cobro y operación
- * llegan con E9-2 y E11), así que recogida y entrega salen de las paradas que marca el conductor.
+ * Pasos de la operación según el estado de la reserva (E11-3): la recogida y la entrega las
+ * registra el conductor con su prueba. El cobro (E9-2) todavía no existe.
  */
 const steps = computed(() => {
   const b = booking.value
   if (!b) return []
-  const picked = b.pickup?.departedAt
+  const reached = (status: BookingStatus) => ORDER.indexOf(b.status) >= ORDER.indexOf(status)
+  const at = (status: BookingStatus) => {
+    const event = b.events.find((e) => e.toStatus === status)
+    return event ? formatDateTime(event.createdAt) : ''
+  }
+  const picked = reached('picked_up')
+  const delivered = reached('delivered')
   const atPickup = b.pickup?.arrivedAt
-  const delivered = b.dropoff?.arrivedAt
-  const state = (done: unknown, current: boolean): StepState =>
-    done ? 'done' : current ? 'current' : 'pending'
-  const time = (iso: string | null | undefined) => (iso ? formatDateTime(iso) : '')
   return [
-    { label: 'Confirmada', detail: time(b.confirmedAt), state: 'done' as StepState },
+    { label: 'Confirmada', detail: formatDateTime(b.confirmedAt), state: 'done' as StepState },
     { label: 'Pagada', detail: 'Cobro pendiente', state: 'pending' as StepState },
     {
       label: 'Recogida',
-      detail: picked ? time(picked) : atPickup ? `En muelle desde ${time(atPickup)}` : 'Pendiente',
-      state: state(picked, !!atPickup),
+      detail: picked
+        ? at('picked_up')
+        : atPickup
+          ? `En muelle desde ${formatDateTime(atPickup)}`
+          : 'Pendiente',
+      state: (picked ? 'done' : atPickup ? 'current' : 'pending') as StepState,
     },
     {
       label: 'En tránsito',
       detail: picked && !delivered ? 'En curso' : '',
-      state: state(delivered, !!picked),
+      state: (delivered ? 'done' : picked ? 'current' : 'pending') as StepState,
     },
     {
       label: 'Entregada',
-      detail: delivered ? time(delivered) : 'Pendiente',
-      state: state(delivered, false),
+      detail: delivered ? at('delivered') : 'Pendiente',
+      state: (delivered ? 'done' : 'pending') as StepState,
     },
   ]
+})
+
+const position = computed(() => tracking.value?.lastPosition ?? null)
+const osmLink = computed(() => {
+  const p = position.value?.location
+  return p
+    ? `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=12/${p.lat}/${p.lon}`
+    : ''
+})
+const trackingText = computed(() => {
+  const t = tracking.value
+  if (!t || t.state === 'none') {
+    return 'La posición del camión se verá aquí cuando el conductor active el seguimiento.'
+  }
+  if (t.state === 'ended') {
+    return `Seguimiento finalizado${t.endedAt ? ` a las ${formatTime(t.endedAt)} h` : ''}.`
+  }
+  return position.value
+    ? `Última posición a las ${formatTime(position.value.recordedAt)} h`
+    : 'Seguimiento activo; esperando la primera posición del conductor.'
 })
 
 const current = computed(() => {
@@ -124,12 +181,23 @@ const route = computed(() =>
         <header class="tracking-head">
           <AppIcon name="navigation" :size="20" />
           <div>
-            <p class="strong">Seguimiento GPS</p>
-            <p class="small light">
-              La posición del camión se verá aquí cuando el conductor active el seguimiento.
+            <p class="strong">
+              Seguimiento GPS
+              <span v-if="tracking?.state === 'active'" class="live-badge">En directo</span>
             </p>
+            <p class="small light" role="status">{{ trackingText }}</p>
           </div>
         </header>
+        <div v-if="position" class="position">
+          <span>
+            <strong
+              >{{ position.location.lat.toFixed(4) }},
+              {{ position.location.lon.toFixed(4) }}</strong
+            >
+            <template v-if="position.speedKmh != null"> · {{ position.speedKmh }} km/h</template>
+          </span>
+          <a :href="osmLink" target="_blank" rel="noopener" class="small">Ver en el mapa</a>
+        </div>
         <div class="map" aria-hidden="true">
           <svg viewBox="0 0 400 200">
             <path d="M30 40 L370 170" stroke="var(--color-primary)" stroke-width="4" />
@@ -215,13 +283,20 @@ const route = computed(() =>
           <div class="row">
             <h2>Prueba de entrega</h2>
           </div>
-          <div class="seal-row">
+          <div v-if="!booking.proofs.length" class="seal-row">
             <OfficialSeal :size="72" />
             <p class="small muted">
               El conductor registrará las fotos de la carga y la firma del receptor desde la app;
               entonces el albarán quedará sellado por JunCan.
             </p>
           </div>
+          <ProofCard
+            v-for="p in booking.proofs"
+            :key="p.id"
+            :org-id="session.orgId!"
+            :booking-id="booking.id"
+            :proof="p"
+          />
         </section>
       </aside>
     </div>
@@ -309,6 +384,23 @@ const route = computed(() =>
 }
 .light {
   color: #a9c6d8;
+}
+.live-badge {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-light);
+  font-size: 11px;
+  font-weight: 600;
+}
+.position {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-primary);
 }
 .map {
   background: var(--color-surface-alt);

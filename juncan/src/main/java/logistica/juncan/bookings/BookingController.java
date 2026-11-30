@@ -1,23 +1,41 @@
 package logistica.juncan.bookings;
 
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.bookings.BookingDtos.BookingResponse;
+import logistica.juncan.bookings.BookingDtos.StartTrackingRequest;
+import logistica.juncan.bookings.BookingDtos.TrackingResponse;
+import logistica.juncan.bookings.DeliveryProofService.ProofFile;
+import logistica.juncan.bookings.DeliveryProofService.ProofForm;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
-/** Reservas de la empresa (E9). Solo las ven sus dos partes; para cualquier otra, {@code 404}. */
+/**
+ * Reservas de la empresa (E9) y su operación (E11): recogida y entrega con prueba y seguimiento
+ * GPS. Solo las ven sus dos partes; para cualquier otra, {@code 404}.
+ */
 @RestController
 @RequestMapping("/api/organizations/{orgId}/bookings")
 public class BookingController {
 
     private final BookingService service;
+    private final DeliveryProofService proofs;
+    private final TrackingService tracking;
 
-    public BookingController(BookingService service) {
+    public BookingController(BookingService service, DeliveryProofService proofs, TrackingService tracking) {
         this.service = service;
+        this.proofs = proofs;
+        this.tracking = tracking;
     }
 
     @GetMapping
@@ -29,5 +47,61 @@ public class BookingController {
     @GetMapping("/{bookingId}")
     public BookingResponse get(@PathVariable UUID orgId, @PathVariable UUID bookingId) {
         return service.get(orgId, bookingId);
+    }
+
+    /** Recogida con fotos (multipart); {@code trackingConsent=true} activa el seguimiento GPS. */
+    @PostMapping(path = "/{bookingId}/pickup", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public BookingResponse pickup(@PathVariable UUID orgId, @PathVariable UUID bookingId,
+            @RequestParam(required = false) List<MultipartFile> photos,
+            @RequestParam(required = false) MultipartFile signature,
+            @RequestParam(required = false) String receiverName, @RequestParam(required = false) String remarks,
+            @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lon,
+            @RequestParam(defaultValue = "false") boolean trackingConsent) {
+        return proofs.record(orgId, bookingId, ProofStage.PICKUP,
+                new ProofForm(receiverName, remarks, lat, lon, trackingConsent), photos, signature);
+    }
+
+    /** Entrega con firma y nombre de quien recibe (multipart); cierra el seguimiento. */
+    @PostMapping(path = "/{bookingId}/dropoff", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public BookingResponse dropoff(@PathVariable UUID orgId, @PathVariable UUID bookingId,
+            @RequestParam(required = false) List<MultipartFile> photos,
+            @RequestParam(required = false) MultipartFile signature,
+            @RequestParam(required = false) String receiverName, @RequestParam(required = false) String remarks,
+            @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lon) {
+        return proofs.record(orgId, bookingId, ProofStage.DROPOFF,
+                new ProofForm(receiverName, remarks, lat, lon, false), photos, signature);
+    }
+
+    @GetMapping("/{bookingId}/proofs/{proofId}/photos/{index}")
+    public ResponseEntity<byte[]> photo(@PathVariable UUID orgId, @PathVariable UUID bookingId,
+            @PathVariable UUID proofId, @PathVariable int index) {
+        return file(proofs.file(orgId, bookingId, proofId, index));
+    }
+
+    @GetMapping("/{bookingId}/proofs/{proofId}/signature")
+    public ResponseEntity<byte[]> signature(@PathVariable UUID orgId, @PathVariable UUID bookingId,
+            @PathVariable UUID proofId) {
+        return file(proofs.file(orgId, bookingId, proofId, null));
+    }
+
+    @GetMapping("/{bookingId}/tracking")
+    public TrackingResponse tracking(@PathVariable UUID orgId, @PathVariable UUID bookingId) {
+        return tracking.status(orgId, bookingId);
+    }
+
+    @PostMapping("/{bookingId}/tracking")
+    public TrackingResponse startTracking(@PathVariable UUID orgId, @PathVariable UUID bookingId,
+            @Valid @RequestBody StartTrackingRequest request) {
+        return tracking.start(orgId, bookingId, request.consent());
+    }
+
+    @PostMapping("/{bookingId}/tracking/stop")
+    public TrackingResponse stopTracking(@PathVariable UUID orgId, @PathVariable UUID bookingId) {
+        return tracking.stop(orgId, bookingId);
+    }
+
+    private static ResponseEntity<byte[]> file(ProofFile file) {
+        return ResponseEntity.ok().contentType(file.contentType()).cacheControl(CacheControl.noStore())
+                .body(file.content());
     }
 }

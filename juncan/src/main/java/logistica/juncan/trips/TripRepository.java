@@ -21,6 +21,10 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @EntityGraph(attributePaths = "stops")
     List<Trip> findByIdIn(Collection<UUID> ids);
 
+    /** Viajes de todas las empresas en esos estados, por fecha de salida (backoffice, E5-1). */
+    @EntityGraph(attributePaths = "stops")
+    List<Trip> findByStatusInOrderByDepartureAt(Collection<TripStatus> statuses);
+
     // Solo "stops": traer también "loads" en el mismo join duplica las paradas (lista) cuando hay
     // más de una carga. TripService inicializa las cargas aparte.
     @EntityGraph(attributePaths = "stops")

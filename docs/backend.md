@@ -20,6 +20,8 @@ juncan/src/main/java/logistica/juncan/
 │                    #   recogida y entrega (DeliveryProofService), seguimiento GPS (TrackingService),
 │                    #   cancelación (CancellationPolicy) e incidencias (IncidentService)
 ├── pricing/         # precio recomendado de una coincidencia (PriceFormula, PricingService, E8-1)
+├── backoffice/      # operador: listas de viajes y mercancías, coincidencias manuales y
+│                    #   métricas del piloto (PilotMetricsQueries, SQL de solo lectura)
 ├── payments/        # cobro con Stripe Connect: cuenta Express, Checkout, webhooks y
 │                    #   transferencia al transportista (ver pagos.md)
 └── <modulo>/        # un paquete por dominio: bookings, payments, ...

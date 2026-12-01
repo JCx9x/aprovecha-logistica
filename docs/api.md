@@ -349,6 +349,30 @@ bordo informa a los dos cargadores); se ignoran las anteriores al inicio de la s
 más de 5 minutos en el futuro y las repetidas. Responde `{"sessions", "accepted"}`; sin ninguna
 sesión activa, `422`, y la app deja de enviar.
 
+## Backoffice del operador (E5-1, E5-2, E12-1)
+
+Solo para el grupo `operators` (ver [autenticacion.md](autenticacion.md)); si no, `403`. Filtros
+comunes: `corridor` (texto que aparece en alguna dirección; en las listas no distingue mayúsculas
+ni tildes) y `from`/`to` (`AAAA-MM-DD`, incluidos).
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/operator/trips[?corridor=&from=&to=]` | Viajes `published` o `in_progress` de todas las empresas, por salida. `from`/`to` sobre la fecha de salida; `corridor` sobre cualquier parada. Con `orgName`, paradas con posición, `freePositions` por tramo y `minFreePositions` |
+| `GET` | `/api/operator/shipments[?corridor=&from=&to=]` | Mercancías `open` o `matched` de todas las empresas. `from`/`to` sobre el inicio de la recogida; `corridor` sobre recogida o entrega |
+| `POST` | `/api/operator/matches` | Coincidencia manual `{"tripId", "shipmentId"}` → `201` con la coincidencia (`origin = manual`, `created_by` = operador). El viaje tiene que pasar el filtro del matching con 100 km de radio (si no, `422`); si ya existe, `422`; viaje o mercancía inexistente, `404` |
+| `GET` | `/api/operator/metrics[?corridor=&from=&to=]` | Métricas del piloto. Sin fechas, los últimos 90 días |
+
+La coincidencia manual pasa la mercancía a `matched` y las dos partes la ven y negocian como una
+automática. Falta avisarles (E10-2).
+
+**Métricas** (fechas de alta; `corridor` en `ilike` sobre las direcciones de la mercancía, o de
+cualquier parada para los viajes): `tripsPublished` y `shipmentsPublished` (no borradores),
+`matches` y `manualMatches`, `bookings` (no canceladas), `cancelledBookings`, `deliveredBookings`,
+`closeRate` (reservas / coincidencias, de 0 a 1; `null` sin coincidencias), `avgPriceCents` y
+`avgPricePerPalletCents` (de las reservas no canceladas), `avgHoursToMatch` (horas desde el alta
+de la mercancía hasta su reserva) y `openIncidents`. Se calculan con SQL de solo lectura
+(`backoffice.PilotMetricsQueries`).
+
 ## Invitaciones de conductores (E2-3)
 
 El propietario o gestor de una empresa transportista puede generar invitaciones de un solo uso.

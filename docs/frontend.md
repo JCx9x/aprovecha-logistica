@@ -122,6 +122,14 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   Las páginas de Stripe se abren con `redirectTo` de `api/payments.ts`, que los tests sustituyen.
   Detalle en [pagos.md](pagos.md).
 
+- **Backoffice** (`/operador/backoffice`, `/operador/metricas` y `/operador/verificacion`, solo
+  operadores; `api/backoffice.ts`): pestañas comunes en `components/OperatorNav.vue` y un único
+  enlace «Backoffice» en la navegación. «Viajes y mercancías abiertos» (E5-1, E5-2) filtra por
+  corredor y fechas, muestra listas y un mapa esquemático (`components/OperatorMap.vue`, SVG en
+  proyección equirrectangular hasta tener mapas, E6-1) y, con un viaje y una mercancía elegidos,
+  «Crear coincidencia» (naranja). «Métricas del piloto» (E12-1) muestra los indicadores en
+  tarjetas.
+
 ## Endpoints que faltan para el frontend
 
 Las filas marcadas «API lista» ya están en el backend (detalle en [api.md](api.md)) y falta usarlas en la web.

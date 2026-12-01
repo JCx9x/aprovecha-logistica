@@ -49,10 +49,10 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
           <span class="nav-label">{{ link.label }}</span>
           <span class="nav-short">{{ link.short }}</span>
         </RouterLink>
-        <RouterLink v-if="isOperator" to="/operador/verificacion">
-          <AppIcon class="nav-icon" name="verified" :size="22" />
-          <span class="nav-label">Revisión</span>
-          <span class="nav-short">Revisión</span>
+        <RouterLink v-if="isOperator" to="/operador/backoffice">
+          <AppIcon class="nav-icon" name="map" :size="22" />
+          <span class="nav-label">Backoffice</span>
+          <span class="nav-short">Operador</span>
         </RouterLink>
         <RouterLink v-if="isOperator" to="/operador/incidencias">
           <AppIcon class="nav-icon" name="alert" :size="22" />

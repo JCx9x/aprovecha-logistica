@@ -31,7 +31,7 @@ public final class MatchDtos {
             TripInfo trip,
             ShipmentInfo shipment) {
 
-        static MatchResponse from(MatchingService.MatchView v) {
+        public static MatchResponse from(MatchingService.MatchView v) {
             Match m = v.match();
             return new MatchResponse(m.getId(), m.getOrigin(), m.getStatus(), m.getFromLegIdx(), m.getToLegIdx(),
                     m.getDetourM(), m.getScore(), m.getCreatedAt(), TripInfo.from(v.trip()),

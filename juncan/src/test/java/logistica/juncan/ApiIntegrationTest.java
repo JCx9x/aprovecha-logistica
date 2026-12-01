@@ -43,7 +43,9 @@ class ApiIntegrationTest {
                   and table_name not in ('spatial_ref_sys', 'flyway_schema_history')
                   and table_name not like 'location_pings_%'
                 """, Integer.class);
-        assertThat(tablas).isEqualTo(28);
+        // 27 del esquema inicial + stripe_accounts y stripe_webhook_events (V5)
+        // + driver_invitations (V6)
+        assertThat(tablas).isEqualTo(30);
         assertThat(jdbc.queryForObject("select postgis_version()", String.class)).isNotBlank();
     }
 

@@ -78,6 +78,13 @@ public class TripLoad {
                 volumeM3);
     }
 
+    /** Carga de una reserva (E9): ocupa capacidad entre las paradas de recogida y entrega que se insertan. */
+    public static TripLoad booking(Trip trip, UUID bookingId, TripStop pickupStop, TripStop dropoffStop,
+            int palletPositions, int weightKg, BigDecimal volumeM3) {
+        return new TripLoad(trip, LoadSource.BOOKING, bookingId, pickupStop, dropoffStop, palletPositions,
+                weightKg, volumeM3);
+    }
+
     public UUID getId() { return id; }
     public LoadSource getSource() { return source; }
     public UUID getBookingId() { return bookingId; }

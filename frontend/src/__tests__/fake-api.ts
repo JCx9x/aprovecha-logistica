@@ -4,8 +4,11 @@
  * Albacete → Córdoba → Sevilla → Cádiz y una coincidencia.
  */
 import { vi } from 'vitest'
+import type { Booking, BookingTracking } from '../api/bookings'
 import type { Match } from '../api/matches'
+import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
+import type { BookingPayment, PayoutAccount } from '../api/payments'
 import type { Shipment, ShipmentSummary } from '../api/shipments'
 import type { Trip, TripSummary } from '../api/trips'
 import type { Vehicle } from '../api/vehicles'
@@ -210,6 +213,124 @@ export const match: Match = {
   },
 }
 
+/** Oferta pendiente del transportista (otra empresa) sobre la coincidencia. */
+export const offer: Offer = {
+  id: 'offer-1',
+  matchId: match.id,
+  madeByOrgId: 'org-2',
+  madeByUserId: 'user-2',
+  madeByMe: false,
+  amountCents: 30000,
+  conditions: 'Descarga con transpaleta',
+  status: 'pending',
+  expiresAt: '2026-12-03T09:00:00Z',
+  createdAt: '2026-12-01T09:00:00Z',
+}
+
+/** Reserva de la coincidencia, con la recogida ya hecha (el conductor salió de Valdepeñas). */
+export const booking: Booking = {
+  id: 'booking-1',
+  matchId: match.id,
+  offerId: offer.id,
+  status: 'picked_up',
+  myRole: 'shipper',
+  priceCents: 30000,
+  platformFeeCents: 0,
+  termsVersion: 'borrador-2026-11',
+  confirmedAt: '2026-12-01T09:52:00Z',
+  carrier: { orgId: 'org-2', legalName: 'Camiones Ejemplo S.L.' },
+  shipper: { orgId: ORG, legalName: organization.legalName },
+  trip: {
+    id: trip.id,
+    status: 'in_progress',
+    departureAt: trip.departureAt,
+    vehiclePlate: vehicle.plate,
+    driverName: 'Manuel R.',
+  },
+  shipment: {
+    id: shipment.id,
+    totalPositions: 4,
+    totalWeightKg: 2400,
+    totalVolumeM3: 6.14,
+    notes: 'Muelle 3',
+  },
+  pickup: {
+    ...stop('s-p', 1.5, 'pickup', 'Valdepeñas', 38.7622, -3.3844),
+    stopId: 's-p',
+    windowStart: shipment.pickup.from,
+    windowEnd: shipment.pickup.to,
+    arrivedAt: '2026-12-10T08:30:00Z',
+    departedAt: '2026-12-10T08:55:00Z',
+  },
+  dropoff: {
+    ...stop('s-d', 1.75, 'dropoff', 'Córdoba', 37.8882, -4.7794),
+    stopId: 's-d',
+    windowStart: shipment.dropoff.from,
+    windowEnd: shipment.dropoff.to,
+  },
+  events: [
+    {
+      fromStatus: null,
+      toStatus: 'confirmed',
+      note: 'Oferta aceptada',
+      createdAt: '2026-12-01T09:52:00Z',
+    },
+    {
+      fromStatus: 'confirmed',
+      toStatus: 'picked_up',
+      note: 'Recogida registrada por el conductor',
+      createdAt: '2026-12-10T08:50:00Z',
+    },
+  ],
+  proofs: [
+    {
+      id: 'proof-1',
+      stage: 'pickup',
+      receiverName: null,
+      remarks: 'Un palé con el film roto',
+      photoCount: 1,
+      hasSignature: false,
+      location: { lat: 38.7622, lon: -3.3844 },
+      createdAt: '2026-12-10T08:50:00Z',
+    },
+  ],
+}
+
+/** Seguimiento activo de la reserva con la última posición del camión. */
+export const tracking: BookingTracking = {
+  state: 'active',
+  startedAt: '2026-12-10T08:50:00Z',
+  endedAt: null,
+  lastPosition: {
+    location: { lat: 38.3, lon: -3.9 },
+    recordedAt: '2026-12-10T09:40:00Z',
+    speedKmh: 82.5,
+    accuracyM: 8,
+  },
+}
+
+/** Pago de la reserva: el cargador ya pagó y Stripe lo retiene hasta la entrega (E9-2). */
+export const payment: BookingPayment = {
+  paymentsEnabled: true,
+  status: 'held',
+  amountCents: 30000,
+  feeCents: 1500,
+  carrierAmountCents: 28500,
+  canPay: false,
+  heldAt: '2026-12-01T10:05:00Z',
+  releasedAt: null,
+  failureReason: null,
+}
+
+/** Cuenta de cobros de la empresa (transportista y cargador): sin activar todavía (E9-1). */
+export const payoutAccount: PayoutAccount = {
+  paymentsEnabled: true,
+  status: 'not_connected',
+  detailsSubmitted: false,
+  transfersActive: false,
+  payoutsEnabled: false,
+}
+
 const api = `/api/organizations/${ORG}`
 const routes: Record<string, unknown> = {
   '/actuator/health': { status: 'UP' },
@@ -221,26 +342,48 @@ const routes: Record<string, unknown> = {
   [`${api}/shipments`]: [shipmentSummary],
   [`${api}/shipments/${shipment.id}`]: shipment,
   [`${api}/shipments/${shipment.id}/matches`]: [match],
+  [`${api}/matches/${match.id}/offers`]: [offer],
+  [`${api}/bookings`]: [booking],
+  [`${api}/bookings/${booking.id}`]: booking,
+  [`${api}/bookings/${booking.id}/tracking`]: tracking,
+  [`${api}/tracking/sessions`]: [],
+  [`${api}/bookings/${booking.id}/payment`]: payment,
+  [`${api}/payout-account`]: payoutAccount,
 }
 
 const json = (status: number, body: unknown) => ({
   ok: status < 400,
   status,
   json: async () => body,
+  blob: async () => new Blob(['x'], { type: 'image/jpeg' }),
 })
 
-/** Sustituye `fetch` por la API falsa. Las altas (POST) devuelven el viaje o la mercancía. */
-export function installFakeApi() {
+/**
+ * Sustituye `fetch` por la API falsa. Las altas (POST) devuelven el viaje, la mercancía o la
+ * oferta; las acciones sobre una oferta la devuelven con el estado nuevo; los enlaces a Stripe,
+ * una URL de Stripe. `overrides` cambia la respuesta de algunas rutas GET en un test.
+ */
+export function installFakeApi(overrides: Record<string, unknown> = {}) {
+  const responses = { ...routes, ...overrides }
   const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<ReturnType<typeof json>>>(
     async (url, init) => {
       const path = url.split('?')[0]!
       if (init?.method === 'POST') {
         if (path.endsWith('/matches/search')) return json(200, [match])
+        if (path.endsWith('/payment/checkout') || path.includes('/payout-account/')) {
+          return json(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' })
+        }
+        if (path.endsWith('/offers')) return json(201, { ...offer, id: 'offer-2', madeByMe: true })
+        if (path.includes('/offers/')) {
+          const status = { accept: 'accepted', reject: 'rejected', withdraw: 'withdrawn' }
+          const verb = path.split('/').pop() as keyof typeof status
+          return json(200, { ...offer, status: status[verb] })
+        }
         if (path.includes('/trips')) return json(201, trip)
         if (path.includes('/shipments')) return json(201, shipment)
       }
-      return path in routes
-        ? json(200, routes[path])
+      return path in responses
+        ? json(200, responses[path])
         : json(404, { title: 'Not Found', detail: 'No existe' })
     },
   )

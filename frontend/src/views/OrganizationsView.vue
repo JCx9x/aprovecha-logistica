@@ -16,6 +16,7 @@ import {
   type VerificationDocument,
   type VerificationDocumentType,
 } from '@/api/verification'
+import PayoutAccountCard from '@/components/PayoutAccountCard.vue'
 import { useSessionStore } from '@/stores/session'
 import { createDriverInvitation, listDriverInvitations, revokeDriverInvitation, type DriverInvitation } from '@/api/invitations'
 
@@ -294,6 +295,12 @@ onMounted(loadOrganizations)
         </button>
       </form>
     </section>
+
+    <PayoutAccountCard
+      v-if="selectedId && session.isCarrier"
+      :key="selectedId"
+      :org-id="selectedId"
+    />
   </div>
 </template>
 

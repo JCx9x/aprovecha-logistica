@@ -6,8 +6,11 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import logistica.juncan.bookings.BookingService;
+import logistica.juncan.bookings.BookingService.ConfirmBooking;
 import logistica.juncan.matching.OfferDtos.CreateOfferRequest;
 import logistica.juncan.organizations.CurrentUserService;
+import logistica.juncan.payments.PayoutAccountService;
 import logistica.juncan.shared.BusinessRuleException;
 import logistica.juncan.shared.NotFoundException;
 import logistica.juncan.shipments.Shipment;
@@ -25,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Reglas: como mucho una oferta pendiente por coincidencia; ofertar cuando la otra parte tiene
  * una pendiente la marca como {@code countered}; solo la otra parte acepta o rechaza; quien ofertó
  * puede retirarla. Las ofertas caducadas se marcan {@code expired} al tocar la negociación.
- * Aceptar deja la coincidencia en {@code accepted}; la reserva y el pago llegan con E9.
+ * Aceptar deja la coincidencia en {@code accepted} y crea la reserva ({@link BookingService#confirm});
+ * con los pagos activos, exige que el transportista tenga la cuenta de cobros activa (E9-1).
  */
 @Service
 public class OfferService {
@@ -38,9 +42,14 @@ public class OfferService {
     private final ShipmentService shipments;
     private final CurrentUserService currentUser;
     private final EntityManager entityManager;
+    private final BookingService bookings;
+    private final PayoutAccountService payoutAccounts;
 
     public OfferService(OfferRepository offers, MatchRepository matches, TripService trips,
-            ShipmentService shipments, CurrentUserService currentUser, EntityManager entityManager) {
+            ShipmentService shipments, CurrentUserService currentUser, EntityManager entityManager,
+            BookingService bookings, PayoutAccountService payoutAccounts) {
+        this.bookings = bookings;
+        this.payoutAccounts = payoutAccounts;
         this.offers = offers;
         this.matches = matches;
         this.trips = trips;
@@ -92,8 +101,14 @@ public class OfferService {
     public Offer accept(UUID orgId, UUID matchId, UUID offerId) {
         Negotiation n = respond(orgId, matchId);
         Offer offer = counterpartOffer(orgId, matchId, offerId, "aceptar");
+        // E9-1: sin cuenta de cobros activa no se puede pagar al transportista
+        payoutAccounts.requireReadyToBeBooked(n.trip().getOrgId());
         offer.changeStatus(OfferStatus.ACCEPTED);
         n.match().accept();
+        offers.flush();
+        // E9: la reserva nace con la aceptación; si no cabe en el viaje, se deshace todo (422)
+        bookings.confirm(new ConfirmBooking(matchId, offer.getId(), n.trip().getId(), n.shipment().getId(),
+                n.trip().getOrgId(), n.shipment().getOrgId(), offer.getAmountCents()));
         return offer;
     }
 

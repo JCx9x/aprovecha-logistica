@@ -62,3 +62,20 @@ export async function startTracking(
 export function openLocationSettings(): Promise<void> {
   return BackgroundGeolocation.openSettings()
 }
+
+/**
+ * Posición actual para fechar la prueba de recogida o entrega. Si no hay permiso o no llega a
+ * tiempo, devuelve `null`: la prueba se registra igual, sin posición.
+ */
+export async function currentPosition(): Promise<{ lat: number; lon: number } | null> {
+  try {
+    const position = await Geolocation.getCurrentPosition({
+      enableHighAccuracy: true,
+      timeout: 10_000,
+      maximumAge: 60_000,
+    })
+    return { lat: position.coords.latitude, lon: position.coords.longitude }
+  } catch {
+    return null
+  }
+}

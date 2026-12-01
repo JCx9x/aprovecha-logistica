@@ -1,9 +1,16 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import App from '@/App.vue'
 import router from '@/router'
-import { installFakeApi } from '@/__tests__/fake-api'
+import { installFakeApi, payment } from '@/__tests__/fake-api'
+import { redirectTo } from '@/api/payments'
+
+// Las páginas de Stripe no se abren en los tests
+vi.mock('@/api/payments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/payments')>()),
+  redirectTo: vi.fn<(url: string) => void>(),
+}))
 
 // Cada pantalla de las maquetas (docs/diseno/) se monta con datos de la API (falsa).
 const screens: [string, string][] = [
@@ -14,7 +21,7 @@ const screens: [string, string][] = [
   ['/mapa', 'Mapa de oportunidades de carga'],
   ['/coincidencias/match-1?viaje=trip-1', 'Coincidencia · Valdepeñas → Córdoba'],
   ['/coincidencias/match-1?envio=shp-1', 'Coincidencia · Valdepeñas → Córdoba'],
-  ['/operaciones/demo', 'Operación en curso'],
+  ['/operaciones/booking-1', 'Operación en curso · Valdepeñas → Córdoba'],
   ['/viajes', 'Mis viajes'],
   ['/envios', 'Mis envíos'],
 ]
@@ -35,6 +42,7 @@ beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   fetchMock = installFakeApi()
+  vi.mocked(redirectTo).mockClear()
 })
 
 describe('pantallas', () => {
@@ -56,6 +64,118 @@ describe('pantallas', () => {
     expect(wrapper.findAll('.slot.free')).toHaveLength(12)
     expect(wrapper.findAll('.slot.occ')).toHaveLength(21)
     expect(wrapper.find('.opportunity').text()).toContain('Valdepeñas')
+    wrapper.unmount()
+  })
+
+  it('Coincidencia muestra la oferta de la otra parte y la acepta tras confirmar', async () => {
+    const wrapper = await open('/coincidencias/match-1?envio=shp-1')
+    expect(wrapper.find('.pricing-head').text()).toContain('Oferta del transportista')
+    expect(wrapper.find('.pricing-head').text()).toContain('300')
+    expect(wrapper.find('.history').text()).toContain('Pendiente')
+
+    const accept = wrapper.find('.counter-actions .btn-primary')
+    await accept.trigger('click')
+    expect(accept.text()).toContain('Confirmar')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+
+    await accept.trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/matches/match-1/offers/offer-1/accept',
+    ])
+    wrapper.unmount()
+  })
+
+  it('Operación en curso sigue la reserva: recogida hecha y en tránsito', async () => {
+    const wrapper = await open('/operaciones/booking-1')
+    const steps = wrapper.findAll('.timeline li')
+    expect(steps.map((s) => s.classes().find((c) => c !== 'strong'))).toEqual([
+      'done',
+      'done',
+      'done',
+      'current',
+      'pending',
+    ])
+    expect(wrapper.find('.head .badge').text()).toBe('En tránsito')
+    expect(wrapper.find('.facts').text()).toContain('Camiones Ejemplo S.L.')
+    expect(wrapper.find('.facts').text()).toContain('Manuel R.')
+    expect(wrapper.find('.payment').text()).toContain('300')
+    expect(wrapper.find('.payment').text()).toContain('Pagado · retenido')
+    expect(wrapper.find('.payment .btn-primary').exists()).toBe(false)
+    expect(wrapper.find('.tracking-head').text()).toContain('Última posición')
+    expect(wrapper.find('.position').text()).toContain('82.5 km/h')
+    expect(wrapper.find('.pod').text()).toContain('Un palé con el film roto')
+    wrapper.unmount()
+  })
+
+  it('Operación en curso deja pagar al cargador en Stripe', async () => {
+    fetchMock = installFakeApi({
+      '/api/organizations/org-1/bookings/booking-1/payment': {
+        ...payment,
+        status: null,
+        heldAt: null,
+        canPay: true,
+      },
+    })
+    const wrapper = await open('/operaciones/booking-1')
+    expect(wrapper.find('.timeline li:nth-child(2)').text()).toContain('Pendiente de pago')
+    const pay = wrapper.find('.payment .btn-primary')
+    expect(pay.text()).toContain('Pagar 300,00')
+    expect(wrapper.find('.payment').text()).toContain('Comisión de JunCan')
+
+    await pay.trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/bookings/booking-1/payment/checkout',
+    ])
+    expect(redirectTo).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1')
+    wrapper.unmount()
+  })
+
+  it('Sin Stripe configurado la operación avisa de que el cobro va fuera', async () => {
+    fetchMock = installFakeApi({
+      '/api/organizations/org-1/bookings/booking-1/payment': {
+        ...payment,
+        paymentsEnabled: false,
+        status: null,
+        canPay: false,
+      },
+    })
+    const wrapper = await open('/operaciones/booking-1')
+    expect(wrapper.find('.payment').text()).toContain('todavía no está disponible')
+    expect(wrapper.find('.timeline li:nth-child(2)').text()).toContain('Cobro fuera de JunCan')
+    wrapper.unmount()
+  })
+
+  it('Empresas: el transportista activa los cobros con Stripe', async () => {
+    const wrapper = await open('/empresas')
+    const card = wrapper.find('.payout-card')
+    expect(card.text()).toContain('Sin activar')
+    await card.find('button').trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/payout-account/onboarding-link',
+    ])
+    expect(redirectTo).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('Coincidencia envía una contraoferta con importe en céntimos y condiciones', async () => {
+    const wrapper = await open('/coincidencias/match-1?envio=shp-1')
+    await wrapper.find('.counter input[type="number"]').setValue(285)
+    await wrapper.find('.counter input:not([type])').setValue('Carga a primera hora')
+    await wrapper.find('form.counter').trigger('submit')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/organizations/org-1/matches/match-1/offers'])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toEqual({
+      amountCents: 28500,
+      conditions: 'Carga a primera hora',
+    })
     wrapper.unmount()
   })
 

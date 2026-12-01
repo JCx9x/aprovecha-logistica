@@ -124,16 +124,26 @@ El token se recibe en `src/native/push.ts`; falta el endpoint del backend que lo
   planta del tráiler del tramo en curso, capacidad por tramo y paradas pendientes con lo que se
   recoge o entrega en cada una (`src/stop-activity.ts`). Hasta el login del conductor, la empresa
   se elige en la propia pantalla si hay varias.
-- «Entrega» se centra en la siguiente parada y el progreso por paradas del viaje. GPS, fotos y
-  firma siguen sin enviarse a la API.
+- «Entrega» se centra en la siguiente parada y el progreso por paradas del viaje. Si esa parada
+  es la recogida o la entrega de una reserva, pide su prueba: fotos (al menos una en la
+  recogida), observaciones, y en la entrega nombre y firma de quien recibe
+  (`components/SignaturePad.vue`, PNG). En la recogida, una casilla sin marcar por defecto pide
+  el consentimiento para compartir la ubicación hasta la entrega. La prueba se envía a la API
+  con la posición del momento (`currentPosition()`, opcional).
+- Seguimiento: la app pregunta sus sesiones activas (`GET …/tracking/sessions`) y solo con alguna
+  arranca el GPS. Las posiciones se acumulan en `ping-uploader.ts` y se mandan cada 10 o cada
+  30 s; sin cobertura se guardan (hasta 500) y se reintentan. Si la API responde que ya no hay
+  seguimiento (tras la entrega), el GPS se para. El conductor puede detenerlo o reactivarlo
+  mientras lleva la mercancía.
 
 ## Pendiente
 
-- Enviar posiciones a la API (E11-2), subir fotos a S3 con URL prefirmada (E11-3) y guardar el
-  token push: dependen de endpoints que aún no existen.
+- Guardar el token push (E10-2) y subir las fotos directamente a S3 con URL prefirmada cuando
+  haya bucket (hoy van por la API).
 - Login con Cognito en la app (INF-3) y viaje asignado al conductor (`driverId`, E1-5).
 - Marcar llegada y salida de cada parada: falta el endpoint.
-- Funcionar sin cobertura y sincronizar después (E11-3).
+- Pruebas de recogida y entrega sin cobertura: hoy las posiciones se reintentan, pero la prueba
+  necesita conexión al confirmarla (falta guardarla en el móvil y enviarla después, E11-3).
 - Iconos, pantalla de arranque y firma para las tiendas.
 
 ## Iconos de la app

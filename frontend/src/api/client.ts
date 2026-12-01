@@ -41,7 +41,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
         ? Object.fromEntries(init.headers)
         : { ...init.headers }
   const hasContentType = Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')
-  if (!(init.body instanceof FormData) && !hasContentType) headers['Content-Type'] = 'application/json'
+  if (!(init.body instanceof FormData) && !hasContentType)
+    headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
   const response = await fetch(BASE_URL + path, {
     ...init,
@@ -62,4 +63,14 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     throw new ApiError(response.status, detail)
   }
   return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+/** Descarga un fichero protegido (p. ej. una foto de una prueba de entrega) como `Blob`. */
+export async function requestBlob(path: string): Promise<Blob> {
+  const token = authEnabled ? await getIdToken() : null
+  const response = await fetch(BASE_URL + path, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!response.ok) throw new ApiError(response.status, `Error ${response.status}`)
+  return response.blob()
 }

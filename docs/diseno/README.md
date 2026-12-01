@@ -25,8 +25,8 @@ Logística B2B Tráiler») y exportada el 29/11/2026. Las reglas de diseño que 
 
 Además hay dos vistas sin maqueta para llegar a los datos: `TripsView.vue` (`/viajes`, «Mis
 viajes») y `ShipmentsView.vue` (`/envios`, «Mis envíos», con los camiones compatibles de cada
-mercancía). Todas leen de la API salvo «Operación en curso», que sigue con datos de ejemplo de
-`frontend/src/demo/data.ts` hasta tener la API de reservas (ver [../frontend.md](../frontend.md)).
+mercancía). Todas leen de la API; en «Operación en curso» faltan el mapa real y las incidencias de la maqueta
+(ver [../frontend.md](../frontend.md)).
 
 ## Dónde nos apartamos de la maqueta (y por qué)
 

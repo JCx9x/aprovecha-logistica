@@ -4,6 +4,16 @@ import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { DEFAULT_PALLET_POSITIONS, useTrip } from '@/composables/useTrip'
 import { listShipmentMatches, listTripMatches, matchStatusLabel, type Match } from '@/api/matches'
+import { listBookings } from '@/api/bookings'
+import {
+  acceptOffer,
+  listOffers,
+  makeOffer,
+  offerStatusLabel,
+  rejectOffer,
+  withdrawOffer,
+  type Offer,
+} from '@/api/offers'
 import { tripStatusLabel } from '@/api/trips'
 import { useSessionStore } from '@/stores/session'
 import { formatEuros, formatKg, formatKm, formatM3 } from '@/utils/format'
@@ -67,19 +77,100 @@ const freeKg = computed(() =>
 const pallets = computed(() => shipment.value?.totalPositions ?? 0)
 const price = computed(() => shipment.value?.targetPriceCents ?? null)
 
+const offers = ref<Offer[]>([])
+/** Reserva que nació al aceptar (E9), para enlazar con «Operación en curso». */
+const bookingId = ref<string | null>(null)
+async function loadOffers() {
+  const orgId = session.orgId
+  offers.value = orgId && match.value ? await listOffers(orgId, match.value.id) : []
+  bookingId.value =
+    orgId && match.value?.status === 'accepted'
+      ? ((await listBookings(orgId, { matchId: match.value.id }))[0]?.id ?? null)
+      : null
+}
+watch(match, () => loadOffers().catch((e) => (actionError.value = errorText(e))))
+
+const pending = computed(() => offers.value.find((o) => o.status === 'pending'))
+const theirPending = computed(() =>
+  pending.value && !pending.value.madeByMe ? pending.value : null,
+)
+const myPending = computed(() => (pending.value?.madeByMe ? pending.value : null))
+const acceptedOffer = computed(() => offers.value.find((o) => o.status === 'accepted'))
+const closed = computed(() =>
+  ['accepted', 'rejected', 'expired'].includes(match.value?.status ?? ''),
+)
+const otherParty = computed(() => (side.value === 'carrier' ? 'cargador' : 'transportista'))
+const history = computed(() => [...offers.value].reverse())
+
+/** Importe de referencia: la oferta pendiente de la otra parte o el precio orientativo. */
+const reference = computed(() => theirPending.value?.amountCents ?? price.value)
 const counterEuros = ref<number | null>(null)
-watch(price, (p) => (counterEuros.value = p != null ? p / 100 : null), { immediate: true })
+watch(reference, (p) => (counterEuros.value = p != null ? p / 100 : null), { immediate: true })
 const suggestions = computed(() => {
-  const base = price.value != null ? price.value / 100 : null
+  const base = reference.value != null ? reference.value / 100 : null
   return base != null ? [base - 20, base, base + 20].filter((v) => v > 0) : []
 })
 const note = ref('')
 
-// TODO(E8): ofertas, contraofertas y aceptación cuando exista la API de negociación.
-const notice = ref('')
-function notAvailable() {
-  notice.value =
-    'La negociación (ofertas, contraofertas y aceptación) se activará con la API de ofertas, que está en desarrollo.'
+const busy = ref(false)
+const actionError = ref('')
+const confirming = ref(false)
+
+function errorText(e: unknown) {
+  return e instanceof Error ? e.message : String(e)
+}
+
+async function run(action: (orgId: string, matchId: string) => Promise<unknown>) {
+  const orgId = session.orgId
+  if (!orgId || !match.value || busy.value) return
+  busy.value = true
+  actionError.value = ''
+  try {
+    await action(orgId, match.value.id)
+    note.value = ''
+    confirming.value = false
+    // La coincidencia cambia de estado con la primera oferta y al aceptar
+    await load()
+  } catch (e) {
+    actionError.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+function sendOffer() {
+  const euros = counterEuros.value
+  if (euros == null || !(euros > 0)) {
+    actionError.value = 'Indica un importe mayor que cero.'
+    return
+  }
+  const conditions = note.value.trim()
+  return run((orgId, matchId) =>
+    makeOffer(orgId, matchId, {
+      amountCents: Math.round(euros * 100),
+      ...(conditions ? { conditions } : {}),
+    }),
+  )
+}
+
+function accept() {
+  const offer = theirPending.value
+  if (!offer) return
+  if (!confirming.value) {
+    confirming.value = true
+    return
+  }
+  return run((orgId, matchId) => acceptOffer(orgId, matchId, offer.id))
+}
+
+function reject() {
+  const offer = theirPending.value
+  if (offer) return run((orgId, matchId) => rejectOffer(orgId, matchId, offer.id))
+}
+
+function withdraw() {
+  const offer = myPending.value
+  if (offer) return run((orgId, matchId) => withdrawOffer(orgId, matchId, offer.id))
 }
 </script>
 
@@ -196,7 +287,50 @@ function notAvailable() {
 
         <section class="card pricing">
           <div class="pricing-head">
-            <div>
+            <div v-if="acceptedOffer">
+              <p class="small strong">
+                Acuerdo cerrado <span class="badge badge-info">Aceptado</span>
+              </p>
+              <p>
+                <span class="price">{{ formatEuros(acceptedOffer.amountCents) }}</span>
+                <span class="muted small"> (IVA no incl.)</span>
+              </p>
+              <p class="small muted">
+                Reserva creada: sigue la recogida y la entrega en la operación.
+              </p>
+              <RouterLink
+                v-if="bookingId"
+                :to="`/operaciones/${bookingId}`"
+                class="btn btn-primary"
+              >
+                <AppIcon name="truck" :size="16" /> Ver la operación
+              </RouterLink>
+            </div>
+            <div v-else-if="theirPending">
+              <p class="small strong">
+                Oferta del {{ otherParty }}
+                <span class="badge badge-warning">Pendiente de tu respuesta</span>
+              </p>
+              <p>
+                <span class="price">{{ formatEuros(theirPending.amountCents) }}</span>
+                <span class="muted small">
+                  · caduca {{ formatDateTime(theirPending.expiresAt) }}</span
+                >
+              </p>
+              <p v-if="theirPending.conditions" class="small muted">
+                «{{ theirPending.conditions }}»
+              </p>
+            </div>
+            <div v-else-if="myPending">
+              <p class="small strong">
+                Tu oferta <span class="badge badge-info">Esperando al {{ otherParty }}</span>
+              </p>
+              <p>
+                <span class="price">{{ formatEuros(myPending.amountCents) }}</span>
+                <span class="muted small"> · caduca {{ formatDateTime(myPending.expiresAt) }}</span>
+              </p>
+            </div>
+            <div v-else>
               <p class="small strong">
                 Precio orientativo del cargador
                 <span class="badge badge-info">Negociable</span>
@@ -210,16 +344,38 @@ function notAvailable() {
               <p v-else class="strong">Sin precio orientativo: a negociar</p>
             </div>
           </div>
-          <form class="counter panel" @submit.prevent="notAvailable">
-            <h3>Proponer contraoferta o ajustar importe</h3>
+
+          <p v-if="actionError" class="error small" role="alert">{{ actionError }}</p>
+
+          <p v-if="closed && !acceptedOffer" class="panel small muted">
+            La coincidencia está {{ matchStatusLabel[match.status].toLowerCase() }}: ya no admite
+            ofertas.
+          </p>
+          <div v-else-if="myPending" class="counter panel">
+            <p class="small muted">
+              Si el {{ otherParty }} la acepta, se cierra el acuerdo. Para cambiar el importe,
+              retírala y haz otra.
+            </p>
+            <div class="counter-actions">
+              <button type="button" class="btn btn-link danger" :disabled="busy" @click="withdraw">
+                Retirar mi oferta
+              </button>
+            </div>
+          </div>
+          <form v-else-if="!closed" class="counter panel" @submit.prevent="sendOffer">
+            <h3>{{ theirPending ? 'Proponer contraoferta' : 'Hacer una oferta' }}</h3>
             <div class="counter-grid">
               <label class="field"
                 >Importe neto propuesto (€)
-                <input v-model.number="counterEuros" type="number" min="1" step="1" />
+                <input v-model.number="counterEuros" type="number" min="1" step="1" required />
               </label>
               <label class="field"
-                >Justificación (opcional)
-                <input v-model="note" placeholder="Ej.: tiempo extra de amarre o carga urgente" />
+                >Condiciones (opcional)
+                <input
+                  v-model="note"
+                  maxlength="2000"
+                  placeholder="Ej.: tiempo extra de amarre o carga urgente"
+                />
               </label>
             </div>
             <p v-if="suggestions.length" class="small suggestions">
@@ -234,20 +390,56 @@ function notAvailable() {
                 {{ formatEuros(s * 100) }}
               </button>
             </p>
-            <p v-if="notice" class="small muted" role="status">{{ notice }}</p>
+            <p v-if="confirming && theirPending" class="small" role="status">
+              Al aceptar se cierra el acuerdo por {{ formatEuros(theirPending.amountCents) }} con el
+              {{ otherParty }}. ¿Lo confirmas?
+              <button type="button" class="btn-link" @click="confirming = false">Cancelar</button>
+            </p>
             <div class="counter-actions">
-              <button type="button" class="btn btn-link danger" @click="notAvailable">
-                Rechazar sin penalización
+              <button
+                v-if="theirPending"
+                type="button"
+                class="btn btn-link danger"
+                :disabled="busy"
+                @click="reject"
+              >
+                Rechazar
               </button>
-              <button type="submit" class="btn">
-                <AppIcon name="send" :size="16" /> Contraofertar
-              </button>
-              <button type="button" class="btn btn-primary" @click="notAvailable">
-                <AppIcon name="check-circle" :size="16" />
-                {{ price != null ? `Aceptar (${formatEuros(price)})` : 'Aceptar' }}
+              <template v-if="theirPending">
+                <button type="submit" class="btn" :disabled="busy">
+                  <AppIcon name="send" :size="16" /> Contraofertar
+                </button>
+                <button type="button" class="btn btn-primary" :disabled="busy" @click="accept">
+                  <AppIcon name="check-circle" :size="16" />
+                  {{
+                    confirming
+                      ? `Confirmar (${formatEuros(theirPending.amountCents)})`
+                      : `Aceptar (${formatEuros(theirPending.amountCents)})`
+                  }}
+                </button>
+              </template>
+              <button v-else type="submit" class="btn btn-primary" :disabled="busy">
+                <AppIcon name="send" :size="16" /> Enviar oferta
               </button>
             </div>
           </form>
+
+          <section v-if="history.length" class="history">
+            <h3 class="small strong">Historial de la negociación</h3>
+            <ol>
+              <li v-for="o in history" :key="o.id" class="small">
+                <span class="strong">{{
+                  o.madeByMe ? 'Tú' : side === 'carrier' ? 'Cargador' : 'Transportista'
+                }}</span>
+                <span>{{ formatEuros(o.amountCents) }}</span>
+                <span class="badge" :class="o.status === 'pending' ? 'badge-warning' : ''">{{
+                  offerStatusLabel[o.status]
+                }}</span>
+                <span class="muted">{{ formatDateTime(o.createdAt) }}</span>
+                <span v-if="o.conditions" class="muted conditions">«{{ o.conditions }}»</span>
+              </li>
+            </ol>
+          </section>
         </section>
       </div>
 
@@ -424,6 +616,24 @@ function notAvailable() {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+.history ol {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--color-border);
+}
+.history .conditions {
+  flex-basis: 100%;
 }
 .counter-actions .danger {
   color: var(--color-error);

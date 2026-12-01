@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import App from '@/App.vue'
 import router from '@/router'
-import { installFakeApi, payment } from '@/__tests__/fake-api'
+import { booking, installFakeApi, payment } from '@/__tests__/fake-api'
 import { redirectTo } from '@/api/payments'
 
 // Las páginas de Stripe no se abren en los tests
@@ -146,6 +146,108 @@ describe('pantallas', () => {
     const wrapper = await open('/operaciones/booking-1')
     expect(wrapper.find('.payment').text()).toContain('todavía no está disponible')
     expect(wrapper.find('.timeline li:nth-child(2)').text()).toContain('Cobro fuera de JunCan')
+    wrapper.unmount()
+  })
+
+  it('Operación en curso deja cancelar antes de la recogida avisando de la penalización', async () => {
+    fetchMock = installFakeApi({
+      '/api/organizations/org-1/bookings/booking-1': {
+        ...booking,
+        status: 'paid',
+        proofs: [],
+        cancellation: { ...booking.cancellation, canCancel: true, feeCents: 6000 },
+      },
+    })
+    const wrapper = await open('/operaciones/booking-1')
+    const card = wrapper.find('.cancellation')
+    expect(card.text()).toContain('60,00')
+    await card.find('button').trigger('click')
+    await card.find('input').setValue('Ya no hace falta')
+    await card.find('.btn-danger-soft').trigger('click')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/bookings/booking-1/cancel',
+    ])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toEqual({ reason: 'Ya no hace falta' })
+    expect(wrapper.find('.cancellation').text()).toContain('Reserva cancelada')
+    expect(wrapper.find('.head .badge').text()).toBe('Cancelada')
+    wrapper.unmount()
+  })
+
+  it('Operación en curso abre una incidencia y avisa de que el pago queda retenido', async () => {
+    const wrapper = await open('/operaciones/booking-1')
+    expect(wrapper.find('.cancellation').exists()).toBe(false) // ya recogida
+    const card = wrapper.find('.incidents')
+    await card.find('button').trigger('click')
+    await card.find('select').setValue('damage')
+    await card.find('textarea').setValue('Palé roto')
+    await card.find('form').trigger('submit')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/bookings/booking-1/incidents',
+    ])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toEqual({
+      kind: 'damage',
+      description: 'Palé roto',
+    })
+    wrapper.unmount()
+  })
+
+  it('Operación en curso muestra el pago retenido por una incidencia abierta', async () => {
+    fetchMock = installFakeApi({
+      '/api/organizations/org-1/bookings/booking-1/payment': {
+        ...payment,
+        blockedByIncident: true,
+        failureReason: 'Transferencia retenida: hay una incidencia abierta',
+      },
+    })
+    const wrapper = await open('/operaciones/booking-1')
+    expect(wrapper.find('.payment').text()).toContain('incidencia abierta')
+    expect(wrapper.find('.payment .error').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('Incidencias: el operador resuelve con reembolso al cargador', async () => {
+    fetchMock = installFakeApi({
+      '/api/operator/incidents': [
+        {
+          incident: {
+            id: 'inc-1',
+            kind: 'missing',
+            description: 'Faltan dos palés',
+            openedBy: 'shipper',
+            blocksPayout: true,
+            createdAt: '2026-12-10T19:00:00Z',
+            resolvedAt: null,
+            outcome: null,
+            resolution: null,
+          },
+          bookingId: 'booking-1',
+          bookingStatus: 'delivered',
+          priceCents: 30000,
+          carrier: booking.carrier,
+          shipper: booking.shipper,
+          route: 'Valdepeñas → Córdoba',
+        },
+      ],
+    })
+    const wrapper = await open('/operador/incidencias')
+    expect(wrapper.find('h1').text()).toBe('Incidencias abiertas')
+    expect(wrapper.find('.review-card').text()).toContain('Faltan dos palés')
+    await wrapper.find('.review-card input').setValue('Faltaban, según el albarán')
+    await wrapper.find('.review-card .btn-danger-soft').trigger('click')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/operator/incidents/inc-1/resolve'])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toEqual({
+      outcome: 'refund',
+      resolution: 'Faltaban, según el albarán',
+    })
     wrapper.unmount()
   })
 

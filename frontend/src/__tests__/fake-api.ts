@@ -324,6 +324,16 @@ export const booking: Booking = {
       createdAt: '2026-12-10T08:50:00Z',
     },
   ],
+  // Ya recogida: no se puede cancelar
+  cancellation: {
+    canCancel: false,
+    feeCents: 0,
+    freeUntil: '2026-12-09T08:00:00Z',
+    cancelledAt: null,
+    cancelledBy: null,
+    reason: null,
+  },
+  incidents: [],
 }
 
 /** Seguimiento activo de la reserva con la última posición del camión. */
@@ -349,6 +359,9 @@ export const payment: BookingPayment = {
   canPay: false,
   heldAt: '2026-12-01T10:05:00Z',
   releasedAt: null,
+  refundedCents: 0,
+  refundedAt: null,
+  blockedByIncident: false,
   failureReason: null,
 }
 
@@ -403,6 +416,31 @@ export function installFakeApi(overrides: Record<string, unknown> = {}) {
         if (path.endsWith('/matches/search')) return json(200, [match])
         if (path.endsWith('/payment/checkout') || path.includes('/payout-account/')) {
           return json(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' })
+        }
+        if (path.endsWith('/cancel')) {
+          return json(200, {
+            ...booking,
+            status: 'cancelled',
+            cancellation: {
+              ...booking.cancellation,
+              canCancel: false,
+              cancelledAt: '2026-12-02T10:00:00Z',
+              cancelledBy: booking.myRole,
+            },
+          })
+        }
+        if (path.endsWith('/incidents')) {
+          return json(201, {
+            id: 'inc-1',
+            kind: 'damage',
+            description: 'Palé roto',
+            openedBy: booking.myRole,
+            blocksPayout: true,
+            createdAt: '2026-12-10T19:00:00Z',
+            resolvedAt: null,
+            outcome: null,
+            resolution: null,
+          })
         }
         if (path.endsWith('/offers')) return json(201, { ...offer, id: 'offer-2', madeByMe: true })
         if (path.includes('/offers/')) {

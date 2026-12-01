@@ -89,6 +89,11 @@ public class Match {
         status = MatchStatus.ACCEPTED;
     }
 
+    /** Se canceló la reserva que nació de esta coincidencia (E9-4). */
+    void reject() {
+        status = MatchStatus.REJECTED;
+    }
+
     boolean isClosed() {
         return status == MatchStatus.ACCEPTED || status == MatchStatus.REJECTED || status == MatchStatus.EXPIRED;
     }

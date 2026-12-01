@@ -108,7 +108,13 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   configurado dice que el pago no está disponible. Con el seguimiento activo
   muestra la última posición del camión (enlace a OpenStreetMap hasta tener mapas, E6-1) y se
   refresca cada 30 s. Las pruebas de recogida y entrega (`ProofCard.vue`) descargan fotos y firma
-  con el token (`requestBlob`) y las muestran como `blob:`. Las incidencias siguen sin API.
+  con el token (`requestBlob`) y las muestran como `blob:`. `IncidentsCard.vue` (E11-4) lista
+  las incidencias y abre una nueva (secundario); `CancellationCard.vue` (E9-4) explica qué pasa
+  con el dinero y cancela tras confirmar (rojo suave), solo antes de la recogida. Si el pago está
+  retenido por una incidencia, la tarjeta del precio lo dice.
+- **Incidencias** (`/operador/incidencias`, solo operadores): incidencias abiertas con la reserva
+  y las partes; se resuelven con una explicación y «Se paga al transportista» o «Se reembolsa al
+  cargador».
 
 - **Cuenta de cobros** (`components/PayoutAccountCard.vue`, E9-1): en «Empresas y vehículos»,
   para transportistas. «Activar cobros con Stripe» (secundario) lleva al alta de Stripe, que

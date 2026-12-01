@@ -38,7 +38,8 @@ public enum ShipmentStatus {
     /** Transiciones que se piden por la API; matched, booked y delivered las pone el sistema. */
     public boolean canChangeTo(ShipmentStatus target) {
         return switch (target) {
-            case OPEN -> this == DRAFT;
+            // booked → open: se canceló la reserva (E9-4) y la mercancía se puede volver a casar
+            case OPEN -> this == DRAFT || this == BOOKED;
             case CANCELLED -> this == DRAFT || this == OPEN || this == MATCHED;
             case MATCHED -> this == OPEN;
             case BOOKED -> this == OPEN || this == MATCHED;

@@ -29,6 +29,9 @@ public interface StripeApi {
             int amountCents, String currency) {
     }
 
+    record RefundRequest(UUID bookingId, UUID paymentId, String paymentIntentId, int amountCents) {
+    }
+
     /** Crea la cuenta Express de la empresa transportista y devuelve su id ({@code acct_…}). */
     String createExpressAccount(UUID orgId, String legalName, String countryCode);
 
@@ -47,7 +50,17 @@ public interface StripeApi {
     /**
      * Transfiere a la cuenta conectada parte de un cobro ya hecho (vinculada al cargo con
      * {@code source_transaction}, así no depende del saldo disponible) y devuelve su id. Es
-     * idempotente por pago: repetirla no transfiere dos veces.
+     * idempotente por pago: repetirla no transfiere dos veces. Un pago tiene como mucho una
+     * transferencia: el cobro tras la entrega o la penalización de una cancelación tardía.
      */
     String createTransfer(TransferRequest request);
+
+    /**
+     * Reembolsa al cargador parte o todo un cobro y devuelve el id del reembolso. Es idempotente
+     * por pago: repetirlo no reembolsa dos veces.
+     */
+    String createRefund(RefundRequest request);
+
+    /** Caduca una sesión de Checkout abierta para que ya no se pueda pagar (reserva cancelada). */
+    void expireCheckoutSession(String sessionId);
 }

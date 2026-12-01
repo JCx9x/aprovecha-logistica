@@ -18,6 +18,7 @@ import logistica.juncan.shipments.ShipmentService;
 import logistica.juncan.shipments.ShipmentStatus;
 import logistica.juncan.trips.Trip;
 import logistica.juncan.trips.TripService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,10 +45,12 @@ public class OfferService {
     private final EntityManager entityManager;
     private final BookingService bookings;
     private final PayoutAccountService payoutAccounts;
+    private final ApplicationEventPublisher publisher;
 
     public OfferService(OfferRepository offers, MatchRepository matches, TripService trips,
             ShipmentService shipments, CurrentUserService currentUser, EntityManager entityManager,
-            BookingService bookings, PayoutAccountService payoutAccounts) {
+            BookingService bookings, PayoutAccountService payoutAccounts, ApplicationEventPublisher publisher) {
+        this.publisher = publisher;
         this.bookings = bookings;
         this.payoutAccounts = payoutAccounts;
         this.offers = offers;
@@ -94,6 +97,7 @@ public class OfferService {
         // created_at lo rellena la base de datos
         entityManager.refresh(offer);
         n.match().startNegotiation();
+        publish(pending.isPresent() ? OfferEvent.Type.COUNTERED : OfferEvent.Type.MADE, n, offer, null);
         return offer;
     }
 
@@ -107,16 +111,18 @@ public class OfferService {
         n.match().accept();
         offers.flush();
         // E9: la reserva nace con la aceptación; si no cabe en el viaje, se deshace todo (422)
-        bookings.confirm(new ConfirmBooking(matchId, offer.getId(), n.trip().getId(), n.shipment().getId(),
-                n.trip().getOrgId(), n.shipment().getOrgId(), offer.getAmountCents()));
+        var booking = bookings.confirm(new ConfirmBooking(matchId, offer.getId(), n.trip().getId(),
+                n.shipment().getId(), n.trip().getOrgId(), n.shipment().getOrgId(), offer.getAmountCents()));
+        publish(OfferEvent.Type.ACCEPTED, n, offer, booking.getId());
         return offer;
     }
 
     @Transactional
     public Offer reject(UUID orgId, UUID matchId, UUID offerId) {
-        respond(orgId, matchId);
+        Negotiation n = respond(orgId, matchId);
         Offer offer = counterpartOffer(orgId, matchId, offerId, "rechazar");
         offer.changeStatus(OfferStatus.REJECTED);
+        publish(OfferEvent.Type.REJECTED, n, offer, null);
         return offer;
     }
 
@@ -130,6 +136,13 @@ public class OfferService {
         }
         offer.changeStatus(OfferStatus.WITHDRAWN);
         return offer;
+    }
+
+    private void publish(OfferEvent.Type type, Negotiation n, Offer offer, UUID bookingId) {
+        publisher.publishEvent(new OfferEvent(type, n.match().getId(), offer.getId(), offer.getMadeByOrg(),
+                n.trip().getOrgId(), n.shipment().getOrgId(), n.trip().getId(), n.shipment().getId(),
+                offer.getAmountCents(), n.shipment().getPickupAddress(), n.shipment().getDropoffAddress(),
+                bookingId));
     }
 
     private Negotiation respond(UUID orgId, UUID matchId) {

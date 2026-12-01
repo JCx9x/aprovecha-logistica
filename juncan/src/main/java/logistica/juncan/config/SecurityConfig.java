@@ -29,7 +29,11 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
-    private static final String[] PUBLIC_PATHS = {"/actuator/health/**", "/actuator/info", "/api/public/**"};
+    /**
+     * {@code /ws} es el handshake del chat (STOMP): el navegador no puede mandar cabeceras ahí y
+     * el JWT se comprueba en el frame {@code CONNECT} ({@code chat.ChatWebSocketConfig}).
+     */
+    private static final String[] PUBLIC_PATHS = {"/actuator/health/**", "/actuator/info", "/api/public/**", "/ws"};
 
     @Bean
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true", matchIfMissing = true)

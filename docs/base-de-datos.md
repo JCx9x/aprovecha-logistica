@@ -36,6 +36,12 @@ penalización (`cancellation_fee_cents`); y a `payments`, el reembolso (`stripe_
 parcial (`where status <> 'cancelled'`): una mercancía cuya reserva se cancela se puede reservar
 otra vez.
 
+La migración `V8__chat_y_avisos.sql` (ver [avisos.md](avisos.md)) añade
+`messages.sender_org_id` (empresa desde la que se escribe) y un índice por conversación;
+`org_id`, `email_sent_at` y `push_sent_at` en `notifications`; `push_devices` (token de FCM de
+cada móvil, único) y `notification_settings` (email y push por persona). `notifications` se lee y
+escribe con `JdbcTemplate` porque su contenido va en `payload jsonb` (`title`, `body`, `link`).
+
 ## Unidades y tipos
 
 | Magnitud | Tipo | Unidad |

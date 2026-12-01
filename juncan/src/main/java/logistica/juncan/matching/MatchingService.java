@@ -17,6 +17,7 @@ import logistica.juncan.shipments.ShipmentService;
 import logistica.juncan.shipments.ShipmentStatus;
 import logistica.juncan.trips.Trip;
 import logistica.juncan.trips.TripService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class MatchingService {
+
+    private final ApplicationEventPublisher publisher;
 
     public static final int DEFAULT_RADIUS_KM = 30;
     /** Radio con el que el operador puede casar a mano: más amplio que el automático. */
@@ -45,7 +48,8 @@ public class MatchingService {
     private final OrganizationService organizations;
 
     public MatchingService(MatchRepository matches, ShipmentService shipments, TripService trips,
-            EntityManager entityManager, OrganizationService organizations) {
+            EntityManager entityManager, OrganizationService organizations, ApplicationEventPublisher publisher) {
+        this.publisher = publisher;
         this.organizations = organizations;
         this.matches = matches;
         this.shipments = shipments;
@@ -83,7 +87,7 @@ public class MatchingService {
      * mercancía. El viaje tiene que pasar el mismo filtro que el matching automático (cerca de
      * recogida y entrega, en orden, en fecha y con hueco en los tramos) con un radio de
      * {@value #MANUAL_RADIUS_KM} km; si no, {@code 422}. La comprobación de operador la hace quien
-     * llama. Pendiente: avisar a las partes (E10-2).
+     * llama. Las dos partes reciben un aviso ({@link ManualMatchCreated}, E10-2).
      */
     @Transactional
     public MatchView createManual(UUID tripId, UUID shipmentId, UUID operatorId) {
@@ -108,6 +112,8 @@ public class MatchingService {
                 c.getDetourM(), score(c), operatorId));
         entityManager.refresh(match);
         shipments.markMatched(shipmentId);
+        publisher.publishEvent(new ManualMatchCreated(match.getId(), tripId, shipmentId, trip.getOrgId(),
+                shipment.getOrgId(), shipment.getPickupAddress(), shipment.getDropoffAddress()));
         return views(List.of(match)).getFirst();
     }
 
@@ -137,6 +143,11 @@ public class MatchingService {
             throw new NotFoundException("Coincidencia", matchId);
         }
         return view;
+    }
+
+    /** Coincidencia por id sin comprobar permisos: solo para procesos internos (chat por WebSocket). */
+    public java.util.Optional<MatchView> findInternal(UUID matchId) {
+        return matches.findById(matchId).map(m -> views(List.of(m)).getFirst());
     }
 
     /** 100 sin desvío, 0 en el desvío máximo que acepta el transportista. */

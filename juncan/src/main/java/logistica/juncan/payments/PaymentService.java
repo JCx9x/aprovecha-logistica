@@ -17,6 +17,7 @@ import logistica.juncan.payments.StripeApi.TransferRequest;
 import logistica.juncan.shared.BusinessRuleException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,10 +50,13 @@ public class PaymentService {
     private final BookingService bookings;
     private final PayoutAccountService payoutAccounts;
     private final IncidentService incidents;
+    private final ApplicationEventPublisher publisher;
 
     public PaymentService(StripeSettings settings, StripeApi stripe, PaymentRepository payments,
-            BookingService bookings, PayoutAccountService payoutAccounts, IncidentService incidents) {
+            BookingService bookings, PayoutAccountService payoutAccounts, IncidentService incidents,
+            ApplicationEventPublisher publisher) {
         this.incidents = incidents;
+        this.publisher = publisher;
         this.settings = settings;
         this.stripe = stripe;
         this.payments = payments;
@@ -154,6 +158,8 @@ public class PaymentService {
                     payment.getStripePaymentIntent(), destination.get(), payment.carrierAmountCents(),
                     settings.currency()));
             payment.markReleased(transfer);
+            publisher.publishEvent(new PaymentReleased(bookingId, booking.getCarrierOrgId(),
+                    payment.carrierAmountCents()));
             log.info("Reserva {}: transferidos {} céntimos al transportista ({})", bookingId,
                     payment.carrierAmountCents(), transfer);
         } catch (PaymentProviderException e) {

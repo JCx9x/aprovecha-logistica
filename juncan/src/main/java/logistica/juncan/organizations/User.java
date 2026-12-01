@@ -48,6 +48,11 @@ public class User {
         }
     }
 
+    /** Teléfono de contacto; se muestra a la otra parte solo cuando hay reserva (chat, E10-1). */
+    void changePhone(String phone) {
+        this.phone = phone;
+    }
+
     public UUID getId() { return id; }
     public String getCognitoSub() { return cognitoSub; }
     public String getEmail() { return email; }

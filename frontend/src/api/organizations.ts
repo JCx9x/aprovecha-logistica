@@ -25,6 +25,8 @@ export interface CurrentUser {
   id: string
   email: string
   fullName: string
+  /** Teléfono que verá la otra parte de una reserva en el chat. */
+  phone: string | null
   locale: string
   operator: boolean
 }
@@ -41,3 +43,6 @@ export const createOrganization = (data: CreateOrganization) =>
   request<Organization>('/api/organizations', { method: 'POST', body: JSON.stringify(data) })
 
 export const getCurrentUser = () => request<CurrentUser>('/api/me')
+
+export const updateMyPhone = (phone: string) =>
+  request<CurrentUser>('/api/me/phone', { method: 'PUT', body: JSON.stringify({ phone }) })

@@ -20,6 +20,18 @@ export class ApiError extends Error {
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
+/** Token con el que se autentica ahora la API (nulo sin login). Lo usa el chat por WebSocket. */
+export async function currentApiToken(): Promise<string | null> {
+  const auth = configuredAuth ?? { enabled: authEnabled, getToken: getIdToken }
+  return auth.enabled ? await auth.getToken() : null
+}
+
+/** URL del WebSocket de la API (`/ws`), en el mismo servidor que la API. */
+export function apiWebSocketUrl(): string {
+  const base = BASE_URL || window.location.origin
+  return base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws'
+}
+
 /**
  * Con el login activo (ver auth/oidc.ts) cada petición lleva el token de ID; si la API
  * responde 401, la sesión ha caducado: se borra y se vuelve al login.

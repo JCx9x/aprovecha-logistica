@@ -6,6 +6,7 @@
 # Web:      http://localhost:5173   (recarga en caliente: edita frontend/src y se actualiza)
 # API:      http://localhost:8081 (puerto externo configurable con BACKEND_PORT)
 # Postgres: localhost:5432  (logistica / logistica)
+# Correo:   http://localhost:8025   (Mailpit: los emails de avisos que manda el backend)
 #
 # Tras cambiar código del backend: docker compose up --build backend
 services:
@@ -36,11 +37,23 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       BOOKING_FEE_PERCENT: ${BOOKING_FEE_PERCENT:-5}
+      # Avisos por email (docs/avisos.md): en local todo va a Mailpit
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: 1025
+      # Push por FCM: ruta (dentro del contenedor) al JSON de la cuenta de servicio; vacía = solo log
+      FCM_CREDENTIALS_FILE: ${FCM_CREDENTIALS_FILE:-}
     ports:
       - "${BACKEND_PORT:-8081}:8080"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "8025:8025"
 
   frontend:
     build:

@@ -35,8 +35,8 @@
 | Autenticación | Amazon Cognito + Spring Security como *resource server* JWT | No guardamos contraseñas; los roles por empresa están en nuestra BD |
 | Archivos | Amazon S3 privado con URLs prefirmadas | Documentos, fotos y firmas sin pasar por el backend |
 | Rutas, geocodificación y mapas | Amazon Location Service en modo camión (datos HERE) | Alternativa: API de HERE directa desde Java |
-| Tiempo real (chat, GPS en vivo) | WebSocket con STOMP en Spring | |
-| Avisos | Firebase Cloud Messaging (push) y Amazon SES (email) | FCM es el estándar con Capacitor |
+| Tiempo real (chat, GPS en vivo) | WebSocket con STOMP en Spring (broker simple; relay a Amazon MQ si hay varias instancias) | Ver [avisos.md](avisos.md) |
+| Avisos | Firebase Cloud Messaging (push) y Amazon SES por SMTP (email); Mailpit en local | FCM es el estándar con Capacitor; SES por SMTP evita depender del SDK de AWS |
 | Pagos | Stripe Connect (SDK Java + webhooks) | Ver [decisiones abiertas](producto/decisiones-abiertas.md) |
 | Tareas programadas | Spring `@Scheduled` con ShedLock; SQS si el matching pesa | Purga de GPS, caducidad de ofertas |
 | Despliegue | Contenedor en ECS Fargate tras un ALB; webs en S3 + CloudFront; imágenes en ECR | Sin servidores que mantener |

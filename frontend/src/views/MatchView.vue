@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import ChatPanel from '@/components/ChatPanel.vue'
 import PriceEstimateCard from '@/components/PriceEstimateCard.vue'
 import { DEFAULT_PALLET_POSITIONS, useTrip } from '@/composables/useTrip'
 import {
@@ -470,28 +471,13 @@ function withdraw() {
         </section>
       </div>
 
-      <aside class="chat card">
-        <header class="chat-head">
-          <span class="avatar" aria-hidden="true"><AppIcon name="user" /></span>
-          <div>
-            <p class="strong">{{ side === 'carrier' ? 'Cargador · Tráfico' : 'Transportista' }}</p>
-            <p class="small light">Contacto visible tras la reserva</p>
-          </div>
-        </header>
-        <ol class="messages">
-          <li class="small muted">
-            La mensajería con la otra parte se abrirá cuando haya reserva. Mientras, negocia el
-            precio con la contraoferta.
-          </li>
-        </ol>
-        <form class="composer" @submit.prevent>
-          <label class="visually-hidden" for="chat-input">Mensaje</label>
-          <input id="chat-input" placeholder="Disponible tras la reserva" disabled />
-          <button type="submit" class="btn btn-dark" aria-label="Enviar mensaje" disabled>
-            <AppIcon name="send" :size="16" />
-          </button>
-        </form>
-      </aside>
+      <ChatPanel
+        v-if="session.orgId"
+        class="chat-aside"
+        :org-id="session.orgId"
+        :match-id="props.id"
+        :title="side === 'carrier' ? 'Cargador' : 'Transportista'"
+      />
     </div>
   </template>
 </template>
@@ -666,88 +652,17 @@ function withdraw() {
   color: var(--color-error);
   margin-right: auto;
 }
-.chat {
-  display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  padding: 0;
-  overflow: hidden;
+.chat-aside {
   position: sticky;
   top: 88px;
   max-height: calc(100vh - 120px);
-}
-.chat-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  background: var(--color-primary);
-  color: #fff;
-}
-.light {
-  color: #a9c6d8;
-}
-.avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--color-primary-light);
-}
-.messages {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  list-style: none;
-  margin: 0;
-  padding: 16px;
-  overflow-y: auto;
-}
-.messages li {
-  display: grid;
-  gap: 4px;
-  max-width: 85%;
-}
-.messages li.mine {
-  justify-self: end;
-  text-align: right;
-}
-.bubble {
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--color-surface-alt);
-  text-align: left;
-}
-.mine .bubble {
-  background: var(--color-primary-light);
-  color: #fff;
-}
-.quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 16px 8px;
-}
-.composer {
-  display: flex;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--color-border);
-}
-.composer input {
-  flex: 1;
-  min-width: 0;
-  font: inherit;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius);
 }
 
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;
   }
-  .chat {
+  .chat-aside {
     position: static;
     max-height: none;
   }

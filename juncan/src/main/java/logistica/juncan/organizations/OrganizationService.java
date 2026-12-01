@@ -92,6 +92,25 @@ public class OrganizationService {
                 .toList();
     }
 
+    /** Cambia el teléfono de contacto del usuario actual (vacío lo borra). */
+    @Transactional
+    public User updateCurrentUserPhone(String phone) {
+        User user = users.findById(currentUser.currentUserId()).orElseThrow();
+        user.changePhone(phone == null || phone.isBlank() ? null : phone.trim());
+        return user;
+    }
+
+    /** El usuario actual es miembro de alguna de las empresas (o no se comprueban permisos). */
+    @Transactional
+    public boolean currentUserBelongsToAny(UUID... orgIds) {
+        if (!access.restricted()) return true;
+        UUID userId = currentUser.currentUserId();
+        for (UUID orgId : orgIds) {
+            if (memberships.existsByUserIdAndOrgId(userId, orgId)) return true;
+        }
+        return false;
+    }
+
     /** Usuario por id, para mostrar su nombre desde otros módulos (p. ej. el conductor de una reserva). */
     public Optional<User> findUser(UUID userId) {
         return users.findById(userId);

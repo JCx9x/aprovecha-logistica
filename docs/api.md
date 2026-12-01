@@ -19,8 +19,9 @@ Referencia rápida de los endpoints implementados. Convenciones (rutas, errores,
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
-| `GET` | `/api/me` | Usuario del token (`id`, `email`, `fullName`, `locale`, `operator`) y `memberships`: `orgId`, `legalName`, `kind`, `verification` y `role` (`owner`, `dispatcher`, `driver`, `shipper_user`) |
+| `GET` | `/api/me` | Usuario del token (`id`, `email`, `fullName`, `phone`, `locale`, `operator`) y `memberships`: `orgId`, `legalName`, `kind`, `verification` y `role` (`owner`, `dispatcher`, `driver`, `shipper_user`) |
 | `GET` | `/api/me/trips` | «Mi viaje»: viajes `published` o `in_progress` asignados al usuario como conductor, con el mismo formato que el detalle de viaje |
+| `PUT` | `/api/me/phone` | `{"phone":"+34 600 000 000"}` (vacío lo borra): teléfono que verá la otra parte de una reserva en el chat. `400` si no es un teléfono |
 
 El usuario se da de alta en `users` en su primera petición (ver
 [arquitectura.md](arquitectura.md#seguridad)).
@@ -363,7 +364,7 @@ ni tildes) y `from`/`to` (`AAAA-MM-DD`, incluidos).
 | `GET` | `/api/operator/metrics[?corridor=&from=&to=]` | Métricas del piloto. Sin fechas, los últimos 90 días |
 
 La coincidencia manual pasa la mercancía a `matched` y las dos partes la ven y negocian como una
-automática. Falta avisarles (E10-2).
+automática. Las dos partes reciben un aviso (`match_proposed`, ver [avisos.md](avisos.md)).
 
 **Métricas** (fechas de alta; `corridor` en `ilike` sobre las direcciones de la mercancía, o de
 cualquier parada para los viajes): `tripsPublished` y `shipmentsPublished` (no borradores),
@@ -372,6 +373,35 @@ cualquier parada para los viajes): `tripsPublished` y `shipmentsPublished` (no b
 `avgPricePerPalletCents` (de las reservas no canceladas), `avgHoursToMatch` (horas desde el alta
 de la mercancía hasta su reserva) y `openIncidents`. Se calculan con SQL de solo lectura
 (`backoffice.PilotMetricsQueries`).
+
+## Chat de una coincidencia (E10-1)
+
+Solo las dos partes de la coincidencia; para otra empresa, `404`. Detalle en [avisos.md](avisos.md).
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/organizations/{orgId}/matches/{matchId}/conversation` | `counterpart` (`orgId`, `legalName`), `bookingId` (nulo sin reserva), `contacts` (`fullName`, `role`, `phone`; vacío hasta reservar), `unread` y los últimos 200 `messages` |
+| `GET` | `/api/organizations/{orgId}/matches/{matchId}/messages?after={id}` | Mensajes posteriores a `id`, del más antiguo al más reciente (máx. 200) |
+| `POST` | `/api/organizations/{orgId}/matches/{matchId}/messages` | `{"body":"…"}` (1–2000 caracteres) → `201` con `id`, `matchId`, `senderOrgId`, `senderName`, `body`, `createdAt`, `readAt` |
+| `POST` | `/api/organizations/{orgId}/matches/{matchId}/messages/read` | Marca como leídos los mensajes de la otra parte → `204` |
+
+En tiempo real: STOMP sobre WebSocket en `/ws` con `Authorization: Bearer <jwt>` en el frame
+`CONNECT`; suscripción a `/topic/matches/{matchId}`, que recibe cada mensaje con el mismo formato.
+
+## Avisos (E10-2)
+
+Del usuario del token. Detalle en [avisos.md](avisos.md).
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/me/notifications[?unread=true]` | Últimos 50 avisos: `id`, `kind`, `orgId`, `title`, `body`, `link` (ruta de la web), `readAt`, `createdAt` |
+| `GET` | `/api/me/notifications/unread-count` | `{"count": n}` |
+| `POST` | `/api/me/notifications/{id}/read` | Marca uno como leído → `204`; `404` si no es suyo |
+| `POST` | `/api/me/notifications/read-all` | Marca todos como leídos → `204` |
+| `GET` | `/api/me/notification-settings` | `{"emailEnabled": true, "pushEnabled": true}` |
+| `PUT` | `/api/me/notification-settings` | Cambia las dos preferencias (las dos obligatorias) |
+| `POST` | `/api/me/push-devices` | `{"token":"<FCM>","platform":"android"\|"ios"\|"web"}` → `204`. Si el token era de otro usuario, pasa a este |
+| `POST` | `/api/me/push-devices/unregister` | Mismo cuerpo: baja del dispositivo → `204`; `404` si no es suyo |
 
 ## Invitaciones de conductores (E2-3)
 

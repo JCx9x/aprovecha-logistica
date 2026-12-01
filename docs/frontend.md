@@ -116,6 +116,16 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   y las partes; se resuelven con una explicación y «Se paga al transportista» o «Se reembolsa al
   cargador».
 
+- **Chat** (`components/ChatPanel.vue`, `api/chat.ts`, E10-1): en «Coincidencia» (sustituye al
+  aviso de «disponible tras la reserva») y en «Operación en curso». Lee la conversación, envía por
+  REST y recibe en tiempo real con `@stomp/stompjs` en `/ws` (Vite lo reenvía con `ws: true`); sin
+  conexión consulta cada 15 s. Un mensaje es propio si su `senderOrgId` es la empresa activa. Los
+  teléfonos de la otra parte aparecen en la cabecera cuando hay reserva. En los tests no se abre
+  WebSocket.
+- **Avisos** (`components/NotificationBell.vue`, `api/notifications.ts`, E10-2): campana en la
+  cabecera con el número de no leídos (cada minuto), la lista (al pulsar uno, se marca leído y
+  lleva a su `link`) y las casillas de email y push.
+
 - **Cuenta de cobros** (`components/PayoutAccountCard.vue`, E9-1): en «Empresas y vehículos»,
   para transportistas. «Activar cobros con Stripe» (secundario) lleva al alta de Stripe, que
   vuelve a `/empresas?stripe=return` (o `?stripe=refresh` si el enlace caducó: se pide otro).

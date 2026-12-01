@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import CancellationCard from '@/components/CancellationCard.vue'
 import IncidentsCard from '@/components/IncidentsCard.vue'
 import OfficialSeal from '@/components/OfficialSeal.vue'
+import ChatPanel from '@/components/ChatPanel.vue'
 import PaymentCard from '@/components/PaymentCard.vue'
 import ProofCard from '@/components/ProofCard.vue'
 import {
@@ -315,6 +316,12 @@ const route = computed(() =>
           :price-cents="booking.priceCents"
           :payment="payment"
           :returned="returned"
+        />
+
+        <ChatPanel
+          :org-id="session.orgId!"
+          :match-id="booking.matchId"
+          :title="booking.myRole === 'carrier' ? 'Cargador' : 'Transportista'"
         />
 
         <IncidentsCard

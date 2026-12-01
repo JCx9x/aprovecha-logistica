@@ -65,6 +65,7 @@ public class IncidentService {
                         request.kind().label())));
         // created_at lo rellena la base de datos
         entityManager.refresh(incident);
+        publisher.publishEvent(new IncidentOpened(bookingId, incident.getId(), orgId, request.kind()));
         return toResponse(incident, booking);
     }
 

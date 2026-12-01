@@ -87,6 +87,39 @@ describe('pantallas', () => {
     wrapper.unmount()
   })
 
+  it('Coincidencia abre el chat con la otra parte y envía un mensaje', async () => {
+    const wrapper = await open('/coincidencias/match-1?viaje=trip-1')
+    const chat = wrapper.find('.chat')
+    expect(chat.text()).toContain('Distribuciones Sur S.A.')
+    expect(chat.text()).toContain('+34 600 111 222')
+    expect(chat.text()).toContain('¿Podéis cargar a las 8?')
+
+    await chat.find('input').setValue('Sí, muelle 3')
+    await chat.find('form').trigger('submit')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/organizations/org-1/matches/match-1/messages'])
+    expect(JSON.parse(String(posts[0]![1]!.body))).toEqual({ body: 'Sí, muelle 3' })
+    expect(wrapper.find('.chat .mine').text()).toContain('Sí, muelle 3')
+    wrapper.unmount()
+  })
+
+  it('La campana muestra los avisos sin leer y lleva a su pantalla', async () => {
+    const wrapper = await open('/')
+    const bell = wrapper.find('.bell-button')
+    expect(bell.text()).toContain('1')
+    await bell.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.dropdown').text()).toContain('Nueva oferta: 300 €')
+    expect(wrapper.find('.prefs').text()).toContain('Por email')
+
+    await wrapper.find('.items button').trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls.some(([url]) => url === '/api/me/notifications/7/read')).toBe(true)
+    expect(router.currentRoute.value.fullPath).toBe('/coincidencias/match-1?viaje=trip-1')
+    wrapper.unmount()
+  })
+
   it('Operación en curso sigue la reserva: recogida hecha y en tránsito', async () => {
     const wrapper = await open('/operaciones/booking-1')
     const steps = wrapper.findAll('.timeline li')

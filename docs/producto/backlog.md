@@ -40,6 +40,10 @@ El backlog sigue las seis fases de la presentación con un cambio: el **piloto m
 | E2-1 | Como usuario, quiero registrarme con email o teléfono y crear o unirme a mi empresa | Must | Cognito con código por email o SMS; `users`, `organizations` y `memberships` creados; permisos por empresa comprobados en el backend |
 | E2-2 | Como transportista, quiero subir mi autorización de transporte y seguro, para poder publicar viajes | Must | Documentos en bucket privado; no se publica hasta que el operador verifica |
 | E2-3 | Como dueño de la empresa, quiero invitar a conductores y gestores con su rol | Should | Invitación por enlace; el rol limita lo que ve y hace |
+
+E2-3 queda implementada para conductores: el propietario o gestor genera enlaces de un solo uso,
+con email opcional y caducidad; al aceptarlos desde JunCan Conductor, el usuario pasa a ser miembro
+con rol `driver`. La invitación de gestores queda fuera de este alcance.
 | E3-1 | Como transportista, quiero dar de alta mis tráileres con medidas, carga útil y posiciones | Must | Valores por defecto de lona 13,60 m editables |
 | E3-2 | Como transportista, quiero publicar un viaje previsto o en curso con paradas propias y carga que ya llevo | Must | Se crean `trips`, `trip_stops` y `trip_loads` (propias); `trip_legs` refleja la capacidad libre |
 | E3-3 | Como transportista, quiero guardar rutas habituales y republicarlas | Should | Publicar desde una ruta guardada en menos de 30 segundos |

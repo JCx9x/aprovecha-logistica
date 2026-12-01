@@ -294,3 +294,19 @@ guarda en todas las sesiones activas del usuario en esa empresa (un camión con 
 bordo informa a los dos cargadores); se ignoran las anteriores al inicio de la sesión, las de
 más de 5 minutos en el futuro y las repetidas. Responde `{"sessions", "accepted"}`; sin ninguna
 sesión activa, `422`, y la app deja de enviar.
+
+## Invitaciones de conductores (E2-3)
+
+El propietario o gestor de una empresa transportista puede generar invitaciones de un solo uso.
+El token se devuelve únicamente al crearla y no se almacena en claro.
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `POST` | `/api/organizations/{orgId}/driver-invitations` | Crea una invitación; cuerpo `{email?, expiresInHours?}` (1–720 h; 168 por defecto) |
+| `GET` | `/api/organizations/{orgId}/driver-invitations` | Lista invitaciones, con estado `PENDING`, `ACCEPTED`, `REVOKED` o `EXPIRED` |
+| `POST` | `/api/organizations/{orgId}/driver-invitations/{id}/revoke` | Revoca una pendiente (`204`) |
+| `POST` | `/api/invitations/{token}/accept` | Usuario autenticado acepta y se incorpora como `driver` |
+
+La respuesta de creación incluye `inviteUrl` (`juncan://invite/<token>` por defecto). Si se indicó
+email, el JWT del usuario que acepta debe contener el mismo email. Una invitación aceptada, revocada
+o caducada no puede reutilizarse.

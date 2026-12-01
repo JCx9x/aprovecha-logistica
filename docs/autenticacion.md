@@ -158,9 +158,14 @@ VITE_AUTH_CLIENT_ID=<client-id> npm run dev
 
 con el backend arrancado con `OIDC_ISSUER_URI` y `OIDC_CLIENT_ID` (sección anterior).
 
-La app del conductor (`mobile/`) todavía no tiene login: en la app nativa hace falta abrir
-el login del proveedor en el navegador del sistema y volver con un enlace profundo (`juncan://auth/callback`).
-Queda pendiente.
+La app del conductor (`mobile/`) usa el mismo proveedor con Authorization Code + PKCE, pero abre
+el navegador del sistema y vuelve por `juncan://auth/callback`. Sus tokens se guardan en Keychain
+(iOS) o Android Keystore (Android), no en `localStorage`; el cliente los renueva y permite cerrar
+sesión. Las invitaciones se abren con `juncan://invite/<token>` y se aceptan una sola vez tras el login.
+
+Variables de la app: `VITE_AUTH_PROVIDER`, `VITE_AUTH_URL`, `VITE_AUTH_CLIENT_ID` y opcionalmente
+`VITE_AUTH_REDIRECT_URI` (por defecto `juncan://auth/callback`). Sin URL o cliente configurados,
+la app muestra un aviso y conserva el modo abierto local.
 
 ## Login en desarrollo con Keycloak
 
@@ -184,13 +189,15 @@ Usuarios de prueba (contraseña `juncan` para todos):
 | `transportista@juncan.local` | Tomás Transportista | Dar de alta una empresa transportista, vehículos y viajes |
 | `cargador@juncan.local` | Carla Cargadora | Dar de alta una empresa cargadora y envíos |
 | `operador@juncan.local` | Olga Operadora | Grupo `operators`: ve todas las empresas |
+| `conductor@juncan.local` | Diego Conductor | Aceptar una invitación desde la app |
 
 Ninguno tiene empresa al empezar: tras entrar, la web pide darla de alta. El registro desde
 «Crear cuenta» está abierto (sin verificación por email, a diferencia de Cognito).
 
 Qué incluye el realm, para que se comporte como Cognito:
 
-- Cliente público `juncan-web` con *authorization code* + PKCE (S256), redirecciones a
+- Clientes públicos `juncan-web` y `juncan-conductor` con *authorization code* + PKCE (S256); la app usa
+  `juncan://auth/callback` y la web redirecciones a
   `http://localhost:5173/*` y *direct access grants* (para pedir tokens con curl; solo en
   desarrollo).
 - Login con email (`registrationEmailAsUsername`) e idioma español.

@@ -19,6 +19,14 @@ Lo que se reutiliza no se copia: la app importa directamente de `frontend/src` c
 en `assets/main.css`). El diseño sigue las maquetas móviles de
 [diseno/movil/](diseno/README.md#maquetas-móviles).
 
+## Login e invitaciones
+
+La app abre Keycloak o Cognito en el navegador del sistema y recibe el resultado mediante los
+enlaces `juncan://auth/callback` y `juncan://invite/<token>`. Los tokens se guardan con
+`@aparajita/capacitor-secure-storage`, que usa Keychain en iOS y Android Keystore en Android.
+Configura las variables `VITE_AUTH_*` documentadas en [autenticacion.md](autenticacion.md). Sin
+configuración, se conserva el modo abierto local y se muestra un aviso.
+
 ## Estructura
 
 ```

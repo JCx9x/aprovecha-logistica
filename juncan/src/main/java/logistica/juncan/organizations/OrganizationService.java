@@ -2,6 +2,7 @@ package logistica.juncan.organizations;
 
 import logistica.juncan.organizations.OrganizationDtos.CreateOrganizationRequest;
 import logistica.juncan.shared.NotFoundException;
+import logistica.juncan.shared.ForbiddenException;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Optional;
@@ -102,5 +103,25 @@ public class OrganizationService {
 
     public boolean isOperator() {
         return currentUser.isOperator();
+    }
+
+    /** Comprueba que el usuario actual puede gestionar miembros e invitaciones. */
+    public Organization requireAdmin(UUID orgId) {
+        Organization organization = get(orgId);
+        if (!access.restricted()) return organization;
+        MemberRole role = memberships.findByUserIdAndOrgId(currentUser.currentUserId(), orgId)
+                .map(Membership::getRole).orElseThrow(() -> new ForbiddenException("No perteneces a esta empresa"));
+        if (role != MemberRole.OWNER && role != MemberRole.DISPATCHER) {
+            throw new ForbiddenException("Solo el propietario o un gestor puede administrar conductores");
+        }
+        return organization;
+    }
+
+    @Transactional
+    public void addDriverMember(UUID orgId, UUID userId) {
+        if (memberships.existsByUserIdAndOrgId(userId, orgId)) {
+            throw new logistica.juncan.shared.BusinessRuleException("El usuario ya pertenece a esta empresa");
+        }
+        memberships.save(new Membership(userId, orgId, MemberRole.DRIVER));
     }
 }

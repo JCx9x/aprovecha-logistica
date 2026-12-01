@@ -13,6 +13,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +23,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import logistica.juncan.payments.PaymentReleaseScheduler;
 import logistica.juncan.payments.StripeApi;
 import logistica.juncan.payments.StripeApi.AccountState;
 import logistica.juncan.payments.StripeApi.CheckoutRequest;
@@ -41,6 +43,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * Cobro con Stripe Connect (E9-1, E9-2) con claves de prueba ficticias: la API de Stripe es un
@@ -49,12 +52,14 @@ import org.springframework.test.web.servlet.ResultActions;
 @SpringBootTest(properties = {
         "juncan.payments.stripe.secret-key=sk_test_ficticia",
         "juncan.payments.stripe.webhook-secret=whsec_otro,whsec_tests",
-        "juncan.payments.web-base-url=https://web.juncan.test/"})
+        "juncan.payments.web-base-url=https://web.juncan.test/",
+        "juncan.payments.payout-delay-hours=0"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class PaymentApiIntegrationTest {
 
     static final String WEBHOOK_SECRET = "whsec_tests";
+    static final RequestPostProcessor OPERATOR = jwt().jwt(j -> j.claim("cognito:groups", List.of("operators")));
     static final AccountState ACTIVE = new AccountState(true, true, true);
     static final AccountState PENDING = new AccountState(false, false, false);
 
@@ -66,6 +71,9 @@ class PaymentApiIntegrationTest {
 
     @MockitoBean
     StripeApi stripe;
+
+    @Autowired
+    PaymentReleaseScheduler scheduler;
 
     String carrier;
     String shipper;
@@ -291,6 +299,60 @@ class PaymentApiIntegrationTest {
         mvc.perform(get("/api/organizations/{orgId}/bookings/{id}/payment", carrier, bookingId).with(jwt()))
                 .andExpect(jsonPath("$.status").value("released"))
                 .andExpect(jsonPath("$.releasedAt").exists());
+    }
+
+    @Test
+    void conRetrasoLaTransferenciaSaleCuandoPasaElPlazo() throws Exception {
+        // El operador fija 24 h de retraso en los ajustes (los tests parten de 0)
+        mvc.perform(put("/api/operator/settings").with(OPERATOR).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"values\":{\"payoutDelayHours\":24}}")).andExpect(status().isOk());
+        try {
+            activarCobros();
+            String bookingId = reserva();
+            String session = "cs_test_" + UUID.randomUUID();
+            checkout(bookingId, session);
+            sessionCompleted(evtId(), session, "pi_" + UUID.randomUUID()).andExpect(status().isOk());
+            when(stripe.createTransfer(any())).thenReturn("tr_tarde");
+            entregar(bookingId);
+
+            verify(stripe, never()).createTransfer(any());
+            String body = mvc.perform(get("/api/organizations/{orgId}/bookings/{id}/payment", carrier, bookingId)
+                            .with(jwt()))
+                    .andExpect(jsonPath("$.status").value("held"))
+                    .andReturn().getResponse().getContentAsString();
+            OffsetDateTime releaseAfter = OffsetDateTime.parse(JsonPath.read(body, "$.releaseAfter"));
+            assertThat(releaseAfter).isBetween(OffsetDateTime.now().plusHours(23), OffsetDateTime.now().plusHours(25));
+
+            // Antes de tiempo no sale; pasadas las 24 h, sí, y una sola vez
+            scheduler.releaseDue(OffsetDateTime.now(ZoneOffset.UTC).plusHours(1));
+            verify(stripe, never()).createTransfer(any());
+            scheduler.releaseDue(releaseAfter.plusMinutes(1));
+            scheduler.releaseDue(releaseAfter.plusMinutes(2));
+            verify(stripe, times(1)).createTransfer(any());
+            mvc.perform(get("/api/organizations/{orgId}/bookings/{id}/payment", carrier, bookingId).with(jwt()))
+                    .andExpect(jsonPath("$.status").value("released"))
+                    .andExpect(jsonPath("$.releaseAfter").doesNotExist());
+        } finally {
+            mvc.perform(put("/api/operator/settings").with(OPERATOR).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"values\":{\"payoutDelayHours\":null}}")).andExpect(status().isOk());
+        }
+    }
+
+    private void entregar(String bookingId) throws Exception {
+        mvc.perform(post("/api/organizations/{orgId}/trips/{id}/start", carrier, tripId).with(jwt()))
+                .andExpect(status().isOk());
+        mvc.perform(multipart("/api/organizations/{orgId}/bookings/{id}/pickup", carrier, bookingId)
+                        .file(new MockMultipartFile("photos", "albaran.jpg", "image/jpeg",
+                                OperationApiIntegrationTest.JPEG))
+                        .with(jwt()))
+                .andExpect(status().isOk());
+        mvc.perform(multipart("/api/organizations/{orgId}/bookings/{id}/dropoff", carrier, bookingId)
+                        .file(new MockMultipartFile("signature", "firma.png", "image/png",
+                                OperationApiIntegrationTest.PNG))
+                        .param("receiverName", "Ana Ruiz")
+                        .with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("delivered"));
     }
 
     @Test

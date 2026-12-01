@@ -24,6 +24,8 @@ juncan/src/main/java/logistica/juncan/
 │                    #   métricas del piloto (PilotMetricsQueries, SQL de solo lectura)
 ├── chat/            # chat por coincidencia: REST, WebSocket STOMP en /ws (ver avisos.md)
 ├── notifications/   # avisos: bandeja, email (EmailSender) y push (PushSender) a partir de eventos
+├── settings/        # ajustes de la plataforma que cambia el operador (SettingsService, Setting);
+│                    #   los demás módulos los leen de aquí en vez de con @Value
 ├── payments/        # cobro con Stripe Connect: cuenta Express, Checkout, webhooks y
 │                    #   transferencia al transportista (ver pagos.md)
 └── <modulo>/        # un paquete por dominio: bookings, payments, ...

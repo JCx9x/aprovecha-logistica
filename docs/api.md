@@ -289,8 +289,9 @@ webhook `404`. Los errores de Stripe responden `502` con el motivo.
 - **Pago** (`GET …/payment`): `paymentsEnabled`, `status` (`null` si aún no se ha empezado,
   `pending`, `held`, `released`, `refunded`, `failed`), `amountCents`, `feeCents`,
   `carrierAmountCents` (precio menos comisión), `canPay` (la empresa es el cargador y puede pagar),
-  `heldAt`, `releasedAt`, `refundedCents`, `refundedAt`, `blockedByIncident` (transferencia
-  retenida por una incidencia abierta) y `failureReason`.
+  `heldAt`, `releasedAt`, `releaseAfter` (entregada la mercancía, desde cuándo se transferirá al
+  transportista), `refundedCents`, `refundedAt`, `blockedByIncident` (transferencia retenida por
+  una incidencia abierta) y `failureReason`.
 - **Webhooks** que se procesan, una sola vez por id de evento: `checkout.session.completed` y
   `checkout.session.async_payment_succeeded` (pago `held`, reserva `paid`),
   `checkout.session.async_payment_failed` (`failed`), `checkout.session.expired`,
@@ -402,6 +403,32 @@ Del usuario del token. Detalle en [avisos.md](avisos.md).
 | `PUT` | `/api/me/notification-settings` | Cambia las dos preferencias (las dos obligatorias) |
 | `POST` | `/api/me/push-devices` | `{"token":"<FCM>","platform":"android"\|"ios"\|"web"}` → `204`. Si el token era de otro usuario, pasa a este |
 | `POST` | `/api/me/push-devices/unregister` | Mismo cuerpo: baja del dispositivo → `204`; `404` si no es suyo |
+
+## Ajustes de la plataforma
+
+El operador cambia en caliente, sin desplegar, los valores que antes solo venían de las
+variables de entorno. Se guardan en `platform_settings`; sin fila, vale la propiedad de
+`application.properties` (`defaultValue`). Se leen en cada uso, así que valen al momento en todas
+las instancias. Sin ser operador, `403`.
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/operator/settings` | `{"settings": [{key, value, defaultValue, min, max, decimal, updatedAt}]}`. `updatedAt` es `null` si el operador no lo ha cambiado |
+| `PUT` | `/api/operator/settings` | `{"values": {"<key>": número \| null}}`: cambia los indicados (`null` vuelve al valor por defecto). Todos o ninguno: clave desconocida, fuera de rango o con decimales donde no caben, `422` |
+
+| Clave | Qué es | Por defecto (propiedad) | Rango |
+| --- | --- | --- | --- |
+| `bookingFeePercent` | Comisión de la plataforma, % del precio (reservas nuevas) | 5 (`BOOKING_FEE_PERCENT`) | 0–50, 2 decimales |
+| `cancellationFreeHours` | Horas antes de la recogida con cancelación gratuita | 24 (`BOOKING_FREE_CANCELLATION_HOURS`) | 0–720 |
+| `cancellationLateFeePercent` | Penalización por cancelación tardía, % | 20 (`BOOKING_LATE_CANCELLATION_FEE_PERCENT`) | 0–100, 2 decimales |
+| `payoutDelayHours` | Horas tras la entrega antes de transferir al transportista | 24 (`PAYOUT_DELAY_HOURS`) | 0–720 |
+| `pricingCostPerKmCents` | Coste por km del precio recomendado, céntimos | 179 (`PRICING_COST_PER_KM_CENTS`) | 1–10000 |
+| `pricingMarginPercent` | Margen del transportista en el precio recomendado, % | 10 (`PRICING_MARGIN_PERCENT`) | 0–100, 2 decimales |
+| `pricingMinimumCents` | Precio recomendado mínimo, céntimos | 5000 (`PRICING_MINIMUM_CENTS`) | 0–1000000 |
+
+Un cambio en el precio cambia la huella de la fórmula: el siguiente `price-estimate` de cada
+coincidencia se recalcula. El factor de carretera, la carga y descarga por parada y la velocidad
+media siguen siendo solo propiedades.
 
 ## Invitaciones de conductores (E2-3)
 

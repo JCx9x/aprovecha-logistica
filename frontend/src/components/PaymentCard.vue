@@ -86,6 +86,10 @@ async function pay() {
         <AppIcon name="alert" :size="14" /> Hay una incidencia abierta: el pago queda retenido hasta
         que JunCan la resuelva.
       </p>
+      <p v-else-if="payment.status === 'held' && payment.releaseAfter" class="small">
+        <AppIcon name="check" :size="14" /> Entregado. El importe se transferirá al transportista a
+        partir del {{ formatDateTime(payment.releaseAfter) }}, si nadie abre una incidencia antes.
+      </p>
       <p v-else-if="payment.status === 'held'" class="small">
         <AppIcon name="check" :size="14" /> Pagado el {{ formatDateTime(payment.heldAt) }}. Stripe
         retiene el importe y lo transferirá al transportista cuando se registre la entrega.

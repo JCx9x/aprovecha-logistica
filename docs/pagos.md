@@ -41,9 +41,14 @@ Cargador ──paga el precio──▶ Stripe (saldo de la plataforma, retenido)
    reutiliza si vuelve a pulsar. Al pagar, el webhook `checkout.session.completed` deja el pago
    en `held` y la reserva en `paid`. La recogida no espera al pago (se admite desde `confirmed`).
 4. **Entrega.** Cuando la reserva pasa a `delivered` (prueba de entrega, E11-3), el módulo
-   `payments` escucha `BookingStatusChanged` tras el commit y crea la transferencia: el pago queda
-   `released`. Si Stripe falla, la entrega no se deshace: el pago sigue `held` con el motivo en
-   `failureReason` y el operador lo reintenta con `POST /api/operator/bookings/{id}/payment/release`.
+   `payments` escucha `BookingStatusChanged` tras el commit y **programa** la transferencia para
+   dentro del retraso configurado (`payments.release_after`; 24 h por defecto, ajuste
+   `payoutDelayHours` del operador), para dar margen a abrir una incidencia. Con 0 horas se
+   transfiere en el momento. `PaymentReleaseScheduler` mira cada 5 minutos
+   (`PAYOUT_RELEASE_CHECK_INTERVAL`) los pagos que ya tocan y crea la transferencia: el pago queda
+   `released`. Cada pago se intenta una vez (`release_after` vuelve a `null`); si Stripe falla, la
+   entrega no se deshace: el pago sigue `held` con el motivo en `failureReason` y el operador lo
+   reintenta con `POST /api/operator/bookings/{id}/payment/release` (sin esperar al retraso).
 
 Estados del pago (`payment_status`): `pending → held → released`, con `failed` (se puede volver
 a pagar) y `refunded` (reembolsado al cargador por cancelación o incidencia, o reembolso total
@@ -55,13 +60,13 @@ Cualquiera de las dos partes abre una incidencia desde «Operación en curso» (
 mientras la reserva no esté cancelada ni cerrada. No cambia el estado de la reserva (un retraso no
 impide entregar; el estado `incident` del enum no se usa), pero **retiene la transferencia**:
 
-- Si la reserva llega a `delivered` con una incidencia abierta, no se transfiere; el pago sigue
+- Si al cumplirse el retraso tras la entrega hay una incidencia abierta, no se transfiere; el pago sigue
   `held` con «Transferencia retenida: hay una incidencia abierta» y `blockedByIncident = true`. El
   reintento manual del operador tampoco transfiere.
 - El operador la resuelve en «Incidencias» (`/operador/incidencias`) con una explicación y una
   decisión:
   - **Se paga al transportista** (`release`): si no quedan otras abiertas y la reserva ya está
-    entregada, se transfiere en ese momento; si no, se transferirá al entregar.
+    entregada y ya pasó el retraso, se transfiere en ese momento; si no, cuando toque.
   - **Se reembolsa al cargador** (`refund`): reembolso del importe completo y el pago queda
     `refunded`; aunque después se entregue, no se transfiere. Si el dinero ya se había transferido,
     la API responde `422` (habría que revertir la transferencia a mano desde Stripe).

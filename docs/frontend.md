@@ -132,13 +132,17 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   Las páginas de Stripe se abren con `redirectTo` de `api/payments.ts`, que los tests sustituyen.
   Detalle en [pagos.md](pagos.md).
 
-- **Backoffice** (`/operador/backoffice`, `/operador/metricas` y `/operador/verificacion`, solo
+- **Backoffice** (`/operador/backoffice`, `/operador/metricas`, `/operador/verificacion` y
+  `/operador/ajustes`, solo
   operadores; `api/backoffice.ts`): pestañas comunes en `components/OperatorNav.vue` y un único
   enlace «Backoffice» en la navegación. «Viajes y mercancías abiertos» (E5-1, E5-2) filtra por
   corredor y fechas, muestra listas y un mapa esquemático (`components/OperatorMap.vue`, SVG en
   proyección equirrectangular hasta tener mapas, E6-1) y, con un viaje y una mercancía elegidos,
   «Crear coincidencia» (naranja). «Métricas del piloto» (E12-1) muestra los indicadores en
-  tarjetas.
+  tarjetas. «Ajustes» (`views/PlatformSettingsView.vue`, `api/settings.ts`) edita la comisión, la
+  cancelación, el retraso del pago y el coste por km, margen y mínimo del precio; los importes se
+  editan en euros y se envían en céntimos, y cada campo cambiado puede volver a su valor por
+  defecto. «Guardar cambios» es la acción principal (naranja).
 
 ## Endpoints que faltan para el frontend
 

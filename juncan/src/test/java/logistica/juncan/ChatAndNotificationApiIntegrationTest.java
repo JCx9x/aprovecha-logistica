@@ -233,6 +233,36 @@ class ChatAndNotificationApiIntegrationTest {
     }
 
     @Test
+    void incidenciaYCancelacionAvisanALaOtraParte() throws Exception {
+        String offerId = JsonPath.read(offer(shipperUser, shipper, 15000).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(post("/api/organizations/{orgId}/matches/{matchId}/offers/{id}/accept", carrier, matchId,
+                        offerId).with(carrierUser))
+                .andExpect(status().isOk());
+        String bookingId = jdbc.queryForObject("select id::text from bookings where match_id = ?::uuid",
+                String.class, matchId);
+
+        mvc.perform(post("/api/organizations/{orgId}/bookings/{id}/incidents", shipper, bookingId).with(shipperUser)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"delay\",\"description\":\"No llega a la ventana\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/me/notifications").with(carrierUser))
+                .andExpect(jsonPath("$[0].kind").value("incident_opened"))
+                .andExpect(jsonPath("$[0].title").value("Incidencia abierta: Retraso"));
+
+        mvc.perform(post("/api/organizations/{orgId}/bookings/{id}/cancel", carrier, bookingId).with(carrierUser)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Avería\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/me/notifications").with(shipperUser))
+                .andExpect(jsonPath("$[0].kind").value("booking_cancelled"))
+                .andExpect(jsonPath("$[0].body").value(org.hamcrest.Matchers.containsString("Motivo: Avería")));
+        // Sin reserva activa, la conversación ya no la muestra
+        mvc.perform(get("/api/organizations/{orgId}/matches/{matchId}/conversation", carrier, matchId)
+                        .with(carrierUser))
+                .andExpect(jsonPath("$.bookingId").doesNotExist());
+    }
+
+    @Test
     void bandejaYPreferencias() throws Exception {
         offer(shipperUser, shipper, 15000).andExpect(status().isCreated());
         say(shipperUser, shipper, "Hola").andExpect(status().isCreated());

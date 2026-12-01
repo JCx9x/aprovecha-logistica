@@ -1,6 +1,8 @@
 package logistica.juncan.bookings;
 
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.bookings.BookingDtos.BookingEventResponse;
@@ -36,10 +38,12 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code confirmBooking} del modelo de datos) y solo la ven sus dos empresas: para cualquier
  * otra no existe ({@code 404}).
  *
- * <p>El cobro con Stripe (E9-1, E9-2) y la aceptación expresa de las condiciones (E9-3) van
- * aparte: hoy la reserva guarda la versión de condiciones configurada
- * ({@code juncan.bookings.terms-version}) y una comisión porcentual
- * ({@code juncan.bookings.platform-fee-percent}).
+ * <p>La reserva guarda la versión de condiciones configurada ({@code juncan.bookings.terms-version})
+ * y la comisión de la plataforma, un porcentaje del precio pactado a cargo del transportista
+ * ({@code juncan.bookings.platform-fee-percent}, 5 % por defecto). El cobro con Stripe vive en el
+ * módulo {@code payments}, que pasa la reserva a {@code paid} con {@link #markPaid} y escucha
+ * {@link BookingStatusChanged} para transferir al transportista tras la entrega. La aceptación
+ * expresa de las condiciones (E9-3) va aparte.
  */
 @Service
 @Transactional(readOnly = true)
@@ -60,14 +64,14 @@ public class BookingService {
     private final CurrentUserService currentUser;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher publisher;
-    private final int feePercent;
+    private final BigDecimal feePercent;
     private final String termsVersion;
 
     public BookingService(BookingRepository bookings, BookingEventRepository events, DeliveryProofRepository proofs,
             TripService trips,
             ShipmentService shipments, OrganizationService organizations, VehicleService vehicles,
             CurrentUserService currentUser, EntityManager entityManager, ApplicationEventPublisher publisher,
-            @Value("${juncan.bookings.platform-fee-percent:0}") int feePercent,
+            @Value("${juncan.bookings.platform-fee-percent:5}") BigDecimal feePercent,
             @Value("${juncan.bookings.terms-version:borrador}") String termsVersion) {
         this.bookings = bookings;
         this.events = events;
@@ -92,7 +96,7 @@ public class BookingService {
     @Transactional(propagation = Propagation.MANDATORY)
     public Booking confirm(ConfirmBooking c) {
         Shipment shipment = shipments.markBooked(c.shipmentId());
-        int fee = Math.toIntExact((long) c.priceCents() * feePercent / 100);
+        int fee = platformFeeCents(c.priceCents());
         Booking booking = bookings.saveAndFlush(new Booking(c.matchId(), c.offerId(), c.tripId(), c.shipmentId(),
                 c.carrierOrgId(), c.shipperOrgId(), c.priceCents(), fee, termsVersion));
         events.save(new BookingEvent(booking.getId(), null, BookingStatus.CONFIRMED, currentUser.currentUserId(),
@@ -107,6 +111,41 @@ public class BookingService {
         // confirmed_at lo rellena la base de datos
         entityManager.refresh(booking);
         return booking;
+    }
+
+    /** Comisión de la plataforma en céntimos: el porcentaje configurado del precio, redondeado al céntimo. */
+    int platformFeeCents(int priceCents) {
+        return BigDecimal.valueOf(priceCents).multiply(feePercent)
+                .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).intValueExact();
+    }
+
+    /**
+     * Reserva de una de sus partes, para otros módulos (p. ej. el cobro); si la empresa no es
+     * parte, {@code 404}.
+     */
+    public Booking getForParty(UUID orgId, UUID bookingId) {
+        return requireParty(orgId, bookingId);
+    }
+
+    /** Reserva por id, sin comprobar permisos: solo para procesos internos (webhooks de Stripe). */
+    public Booking getInternal(UUID bookingId) {
+        return bookings.findById(bookingId).orElseThrow(() -> new NotFoundException("Reserva", bookingId));
+    }
+
+    /**
+     * El pago del cargador ha llegado (webhook de Stripe, E9-2): pasa la reserva de
+     * {@code confirmed} a {@code paid}. Si la operación ya avanzó (se recogió sin esperar al pago),
+     * solo se anota en el historial, sin retroceder el estado.
+     */
+    @Transactional
+    public void markPaid(UUID bookingId, String note) {
+        Booking booking = bookings.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new NotFoundException("Reserva", bookingId));
+        if (booking.getStatus().canChangeTo(BookingStatus.PAID)) {
+            changeStatus(booking, BookingStatus.PAID, note, null);
+        } else {
+            events.save(new BookingEvent(booking.getId(), booking.getStatus(), booking.getStatus(), null, note));
+        }
     }
 
     /** Reservas de la empresa (como transportista o cargador), filtrables por estado y coincidencia. */
@@ -148,9 +187,14 @@ public class BookingService {
      * evento en el historial y publica {@link BookingStatusChanged}.
      */
     void changeStatus(Booking booking, BookingStatus target, String note) {
+        changeStatus(booking, target, note, currentUser.currentUserId());
+    }
+
+    /** {@code actorId} nulo: cambio que no hace un usuario (webhook de Stripe). */
+    private void changeStatus(Booking booking, BookingStatus target, String note, UUID actorId) {
         BookingStatus from = booking.getStatus();
         booking.changeStatus(target);
-        events.save(new BookingEvent(booking.getId(), from, target, currentUser.currentUserId(), note));
+        events.save(new BookingEvent(booking.getId(), from, target, actorId, note));
         publisher.publishEvent(new BookingStatusChanged(booking.getId(), from, target));
     }
 

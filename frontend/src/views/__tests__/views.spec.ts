@@ -1,9 +1,16 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import App from '@/App.vue'
 import router from '@/router'
-import { installFakeApi } from '@/__tests__/fake-api'
+import { installFakeApi, payment } from '@/__tests__/fake-api'
+import { redirectTo } from '@/api/payments'
+
+// Las páginas de Stripe no se abren en los tests
+vi.mock('@/api/payments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/payments')>()),
+  redirectTo: vi.fn<(url: string) => void>(),
+}))
 
 // Cada pantalla de las maquetas (docs/diseno/) se monta con datos de la API (falsa).
 const screens: [string, string][] = [
@@ -35,6 +42,7 @@ beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   fetchMock = installFakeApi()
+  vi.mocked(redirectTo).mockClear()
 })
 
 describe('pantallas', () => {
@@ -84,7 +92,7 @@ describe('pantallas', () => {
     const steps = wrapper.findAll('.timeline li')
     expect(steps.map((s) => s.classes().find((c) => c !== 'strong'))).toEqual([
       'done',
-      'pending',
+      'done',
       'done',
       'current',
       'pending',
@@ -93,9 +101,65 @@ describe('pantallas', () => {
     expect(wrapper.find('.facts').text()).toContain('Camiones Ejemplo S.L.')
     expect(wrapper.find('.facts').text()).toContain('Manuel R.')
     expect(wrapper.find('.payment').text()).toContain('300')
+    expect(wrapper.find('.payment').text()).toContain('Pagado · retenido')
+    expect(wrapper.find('.payment .btn-primary').exists()).toBe(false)
     expect(wrapper.find('.tracking-head').text()).toContain('Última posición')
     expect(wrapper.find('.position').text()).toContain('82.5 km/h')
     expect(wrapper.find('.pod').text()).toContain('Un palé con el film roto')
+    wrapper.unmount()
+  })
+
+  it('Operación en curso deja pagar al cargador en Stripe', async () => {
+    fetchMock = installFakeApi({
+      '/api/organizations/org-1/bookings/booking-1/payment': {
+        ...payment,
+        status: null,
+        heldAt: null,
+        canPay: true,
+      },
+    })
+    const wrapper = await open('/operaciones/booking-1')
+    expect(wrapper.find('.timeline li:nth-child(2)').text()).toContain('Pendiente de pago')
+    const pay = wrapper.find('.payment .btn-primary')
+    expect(pay.text()).toContain('Pagar 300,00')
+    expect(wrapper.find('.payment').text()).toContain('Comisión de JunCan')
+
+    await pay.trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/bookings/booking-1/payment/checkout',
+    ])
+    expect(redirectTo).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1')
+    wrapper.unmount()
+  })
+
+  it('Sin Stripe configurado la operación avisa de que el cobro va fuera', async () => {
+    fetchMock = installFakeApi({
+      '/api/organizations/org-1/bookings/booking-1/payment': {
+        ...payment,
+        paymentsEnabled: false,
+        status: null,
+        canPay: false,
+      },
+    })
+    const wrapper = await open('/operaciones/booking-1')
+    expect(wrapper.find('.payment').text()).toContain('todavía no está disponible')
+    expect(wrapper.find('.timeline li:nth-child(2)').text()).toContain('Cobro fuera de JunCan')
+    wrapper.unmount()
+  })
+
+  it('Empresas: el transportista activa los cobros con Stripe', async () => {
+    const wrapper = await open('/empresas')
+    const card = wrapper.find('.payout-card')
+    expect(card.text()).toContain('Sin activar')
+    await card.find('button').trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual([
+      '/api/organizations/org-1/payout-account/onboarding-link',
+    ])
+    expect(redirectTo).toHaveBeenCalled()
     wrapper.unmount()
   })
 

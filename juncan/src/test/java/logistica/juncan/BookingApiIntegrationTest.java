@@ -88,7 +88,7 @@ class BookingApiIntegrationTest {
                 .andExpect(jsonPath("$[0].myRole").value("shipper"))
                 .andExpect(jsonPath("$[0].offerId").value(offerId))
                 .andExpect(jsonPath("$[0].priceCents").value(19000))
-                .andExpect(jsonPath("$[0].platformFeeCents").value(0))
+                .andExpect(jsonPath("$[0].platformFeeCents").value(950)) // 5 % por defecto
                 .andExpect(jsonPath("$[0].termsVersion").isString())
                 .andExpect(jsonPath("$[0].confirmedAt").exists())
                 .andExpect(jsonPath("$[0].trip.id").value(tripId))

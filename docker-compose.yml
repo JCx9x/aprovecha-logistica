@@ -32,6 +32,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/logistica
       SPRING_DATASOURCE_USERNAME: logistica
       SPRING_DATASOURCE_PASSWORD: logistica
+      # Pagos con Stripe en modo de pruebas (docs/pagos.md); vacías = sin cobro
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      BOOKING_FEE_PERCENT: ${BOOKING_FEE_PERCENT:-5}
     ports:
       - "${BACKEND_PORT:-8081}:8080"
     depends_on:

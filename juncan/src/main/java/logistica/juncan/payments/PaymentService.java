@@ -1,5 +1,8 @@
 package logistica.juncan.payments;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import logistica.juncan.bookings.Booking;
@@ -14,6 +17,8 @@ import logistica.juncan.payments.StripeApi.CheckoutSession;
 import logistica.juncan.payments.StripeApi.CheckoutSessionState;
 import logistica.juncan.payments.StripeApi.RefundRequest;
 import logistica.juncan.payments.StripeApi.TransferRequest;
+import logistica.juncan.settings.Setting;
+import logistica.juncan.settings.SettingsService;
 import logistica.juncan.shared.BusinessRuleException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,9 +32,11 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>El cargador paga el precio pactado en Stripe Checkout ({@link #checkout}).</li>
  *   <li>El webhook confirma el cobro: el pago pasa a {@code held} y la reserva a {@code paid}.
  *       Stripe retiene el dinero; la plataforma nunca lo custodia en una cuenta propia.</li>
- *   <li>Al llegar la reserva a {@code delivered} (prueba de entrega), se transfiere al
- *       transportista el precio menos la comisión ({@link #release}); la comisión se queda en
- *       el saldo de la plataforma.</li>
+ *   <li>Al llegar la reserva a {@code delivered} (prueba de entrega) se programa la
+ *       transferencia al transportista del precio menos la comisión ({@link #scheduleRelease}):
+ *       sale pasado el retraso que fija el operador (24 h por defecto, para dar margen a una
+ *       incidencia) con {@link PaymentReleaseScheduler}; la comisión se queda en el saldo de la
+ *       plataforma.</li>
  * </ol>
  * Una incidencia abierta (E11-4) retiene la transferencia hasta que el operador la resuelve. Si
  * la reserva se cancela (E9-4) o el operador resuelve una incidencia con reembolso, se devuelve
@@ -49,9 +56,12 @@ public class PaymentService {
     private final BookingService bookings;
     private final PayoutAccountService payoutAccounts;
     private final IncidentService incidents;
+    private final SettingsService platformSettings;
 
     public PaymentService(StripeSettings settings, StripeApi stripe, PaymentRepository payments,
-            BookingService bookings, PayoutAccountService payoutAccounts, IncidentService incidents) {
+            BookingService bookings, PayoutAccountService payoutAccounts, IncidentService incidents,
+            SettingsService platformSettings) {
+        this.platformSettings = platformSettings;
         this.incidents = incidents;
         this.settings = settings;
         this.stripe = stripe;
@@ -121,9 +131,37 @@ public class PaymentService {
     }
 
     /**
-     * Transfiere al transportista su parte de un pago retenido. Se llama al entregar
-     * ({@link PaymentReleaseListener}) y, si Stripe falló, se puede reintentar. Sin pago retenido
-     * (pagos desactivados o el cargador no pagó) no hace nada.
+     * Tras la entrega, programa la transferencia al transportista para dentro del retraso
+     * configurado ({@code payoutDelayHours}); con 0 horas, transfiere ya. Sin pago retenido no
+     * hace nada.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void scheduleRelease(UUID bookingId) {
+        Optional<Payment> found = payments.findByBookingIdForUpdate(bookingId);
+        if (found.isEmpty() || found.get().getStatus() != PaymentStatus.HELD) {
+            log.info("Reserva {} entregada sin pago retenido: no hay nada que transferir", bookingId);
+            return;
+        }
+        int hours = platformSettings.integer(Setting.PAYOUT_DELAY_HOURS);
+        if (hours == 0) {
+            release(bookingId);
+            return;
+        }
+        OffsetDateTime at = OffsetDateTime.now(ZoneOffset.UTC).plusHours(hours);
+        found.get().scheduleRelease(at);
+        log.info("Reserva {}: transferencia al transportista programada para {}", bookingId, at);
+    }
+
+    /** Reservas cuya transferencia programada ya toca ({@link PaymentReleaseScheduler}). */
+    public List<UUID> dueForRelease(OffsetDateTime now) {
+        return payments.findBookingsDueForRelease(now);
+    }
+
+    /**
+     * Transfiere al transportista su parte de un pago retenido. La lanza
+     * {@link PaymentReleaseScheduler} cuando pasa el retraso tras la entrega y, si Stripe falló,
+     * el operador la reintenta (sin esperar al retraso). Sin pago retenido (pagos desactivados o
+     * el cargador no pagó) no hace nada.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void release(UUID bookingId) {
@@ -133,6 +171,7 @@ public class PaymentService {
             return;
         }
         Payment payment = found.get();
+        payment.clearReleaseSchedule();
         if (incidents.hasBlockingIncident(bookingId)) {
             payment.recordReleaseError("Transferencia retenida: hay una incidencia abierta");
             log.info("Reserva {}: transferencia retenida por una incidencia abierta", bookingId);
@@ -220,7 +259,9 @@ public class PaymentService {
             return;
         }
         BookingStatus status = bookings.getInternal(event.bookingId()).getStatus();
-        if (status == BookingStatus.DELIVERED || status == BookingStatus.CLOSED) {
+        boolean waiting = payments.findByBookingId(event.bookingId()).map(Payment::getReleaseAfter)
+                .filter(at -> at.isAfter(OffsetDateTime.now(ZoneOffset.UTC))).isPresent();
+        if ((status == BookingStatus.DELIVERED || status == BookingStatus.CLOSED) && !waiting) {
             release(event.bookingId());
         }
     }
@@ -347,7 +388,8 @@ public class PaymentService {
                 && incidents.hasBlockingIncident(booking.getId());
         return new PaymentResponse(settings.enabled(), payment == null ? null : payment.getStatus(), amount, fee,
                 amount - fee, canPay, payment == null ? null : payment.getHeldAt(),
-                payment == null ? null : payment.getReleasedAt(), payment == null ? 0 : payment.getRefundedCents(),
+                payment == null ? null : payment.getReleasedAt(), payment == null ? null : payment.getReleaseAfter(),
+                payment == null ? 0 : payment.getRefundedCents(),
                 payment == null ? null : payment.getRefundedAt(), blocked,
                 payment == null ? null : payment.getFailureReason());
     }

@@ -36,6 +36,11 @@ penalización (`cancellation_fee_cents`); y a `payments`, el reembolso (`stripe_
 parcial (`where status <> 'cancelled'`): una mercancía cuya reserva se cancela se puede reservar
 otra vez.
 
+La migración `V8__ajustes_y_retraso_del_pago.sql` crea `platform_settings` (clave, valor
+`numeric(12,2)`, quién y cuándo lo cambió: los ajustes del operador, ver [api.md](api.md)) y añade
+`payments.release_after` (cuándo toca transferir al transportista tras la entrega) con un índice
+parcial para la tarea programada.
+
 ## Unidades y tipos
 
 | Magnitud | Tipo | Unidad |

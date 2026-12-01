@@ -22,6 +22,8 @@ juncan/src/main/java/logistica/juncan/
 ├── pricing/         # precio recomendado de una coincidencia (PriceFormula, PricingService, E8-1)
 ├── backoffice/      # operador: listas de viajes y mercancías, coincidencias manuales y
 │                    #   métricas del piloto (PilotMetricsQueries, SQL de solo lectura)
+├── settings/        # ajustes de la plataforma que cambia el operador (SettingsService, Setting);
+│                    #   los demás módulos los leen de aquí en vez de con @Value
 ├── payments/        # cobro con Stripe Connect: cuenta Express, Checkout, webhooks y
 │                    #   transferencia al transportista (ver pagos.md)
 └── <modulo>/        # un paquete por dominio: bookings, payments, ...

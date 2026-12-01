@@ -18,7 +18,8 @@ export type PaymentStatus = 'pending' | 'held' | 'released' | 'refunded' | 'fail
  * Pago de una reserva (E9-2). Importes en céntimos; `carrierAmountCents` es el precio menos la
  * comisión de la plataforma (a cargo del transportista). `status` es `null` si aún no se ha pagado.
  * `refundedCents`: lo reembolsado al cargador (cancelación o incidencia). `blockedByIncident`: la
- * transferencia está retenida por una incidencia abierta.
+ * transferencia está retenida por una incidencia abierta. `releaseAfter`: entregada la mercancía,
+ * desde cuándo se transferirá al transportista (el retraso lo fija el operador).
  */
 export interface BookingPayment {
   paymentsEnabled: boolean
@@ -29,6 +30,7 @@ export interface BookingPayment {
   canPay: boolean
   heldAt: string | null
   releasedAt: string | null
+  releaseAfter: string | null
   refundedCents: number
   refundedAt: string | null
   blockedByIncident: boolean

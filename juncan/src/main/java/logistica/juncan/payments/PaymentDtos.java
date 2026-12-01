@@ -30,6 +30,8 @@ public final class PaymentDtos {
      * del transportista). {@code canPay}: la empresa que consulta es el cargador y puede pagar ya.
      * {@code refundedCents}: lo reembolsado al cargador. {@code blockedByIncident}: hay una
      * incidencia abierta y la transferencia al transportista está retenida (E11-4).
+     * {@code releaseAfter}: entregada la mercancía, cuándo se transferirá al transportista (el
+     * retraso lo fija el operador en los ajustes, 24 h por defecto).
      */
     public record PaymentResponse(
             boolean paymentsEnabled,
@@ -40,6 +42,7 @@ public final class PaymentDtos {
             boolean canPay,
             OffsetDateTime heldAt,
             OffsetDateTime releasedAt,
+            OffsetDateTime releaseAfter,
             int refundedCents,
             OffsetDateTime refundedAt,
             boolean blockedByIncident,

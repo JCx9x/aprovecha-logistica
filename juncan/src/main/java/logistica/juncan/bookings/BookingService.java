@@ -19,6 +19,8 @@ import logistica.juncan.fleet.VehicleService;
 import logistica.juncan.organizations.CurrentUserService;
 import logistica.juncan.organizations.OrganizationService;
 import logistica.juncan.organizations.User;
+import logistica.juncan.settings.Setting;
+import logistica.juncan.settings.SettingsService;
 import logistica.juncan.shared.BusinessRuleException;
 import logistica.juncan.shared.ForbiddenException;
 import logistica.juncan.shared.GeoPoint;
@@ -44,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>La reserva guarda la versión de condiciones configurada ({@code juncan.bookings.terms-version})
  * y la comisión de la plataforma, un porcentaje del precio pactado a cargo del transportista
- * ({@code juncan.bookings.platform-fee-percent}, 5 % por defecto). El cobro con Stripe vive en el
+ * (ajuste del operador {@code bookingFeePercent}, 5 % por defecto). El cobro con Stripe vive en el
  * módulo {@code payments}, que pasa la reserva a {@code paid} con {@link #markPaid} y escucha
  * {@link BookingStatusChanged} para transferir al transportista tras la entrega. La aceptación
  * expresa de las condiciones (E9-3) va aparte.
@@ -62,7 +64,7 @@ public class BookingService {
     private final BookingEventRepository events;
     private final DeliveryProofRepository proofs;
     private final IncidentRepository incidents;
-    private final CancellationPolicy cancellationPolicy;
+    private final SettingsService settings;
     private final TripService trips;
     private final ShipmentService shipments;
     private final OrganizationService organizations;
@@ -70,20 +72,18 @@ public class BookingService {
     private final CurrentUserService currentUser;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher publisher;
-    private final BigDecimal feePercent;
     private final String termsVersion;
 
     public BookingService(BookingRepository bookings, BookingEventRepository events, DeliveryProofRepository proofs,
-            IncidentRepository incidents, CancellationPolicy cancellationPolicy, TripService trips,
+            IncidentRepository incidents, SettingsService settings, TripService trips,
             ShipmentService shipments, OrganizationService organizations, VehicleService vehicles,
             CurrentUserService currentUser, EntityManager entityManager, ApplicationEventPublisher publisher,
-            @Value("${juncan.bookings.platform-fee-percent:5}") BigDecimal feePercent,
             @Value("${juncan.bookings.terms-version:borrador}") String termsVersion) {
         this.bookings = bookings;
         this.events = events;
         this.proofs = proofs;
         this.incidents = incidents;
-        this.cancellationPolicy = cancellationPolicy;
+        this.settings = settings;
         this.trips = trips;
         this.shipments = shipments;
         this.organizations = organizations;
@@ -91,7 +91,6 @@ public class BookingService {
         this.currentUser = currentUser;
         this.entityManager = entityManager;
         this.publisher = publisher;
-        this.feePercent = feePercent;
         this.termsVersion = termsVersion;
     }
 
@@ -121,9 +120,9 @@ public class BookingService {
         return booking;
     }
 
-    /** Comisión de la plataforma en céntimos: el porcentaje configurado del precio, redondeado al céntimo. */
+    /** Comisión de la plataforma en céntimos: el porcentaje vigente del precio, redondeado al céntimo. */
     int platformFeeCents(int priceCents) {
-        return BigDecimal.valueOf(priceCents).multiply(feePercent)
+        return BigDecimal.valueOf(priceCents).multiply(settings.decimal(Setting.BOOKING_FEE_PERCENT))
                 .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).intValueExact();
     }
 
@@ -175,7 +174,7 @@ public class BookingService {
         }
         Shipment shipment = shipments.findByIds(List.of(booking.getShipmentId())).getFirst();
         boolean byCarrier = booking.getCarrierOrgId().equals(orgId);
-        int fee = cancellationPolicy.feeCents(booking.getPriceCents(), shipment.getPickupFrom(), byCarrier,
+        int fee = settings.cancellationPolicy().feeCents(booking.getPriceCents(), shipment.getPickupFrom(), byCarrier,
                 OffsetDateTime.now(ZoneOffset.UTC));
         String why = reason == null || reason.isBlank() ? null : reason.strip();
         booking.cancel(orgId, why, fee);
@@ -292,6 +291,7 @@ public class BookingService {
                     b.getCancellationReason());
         }
         boolean canCancel = b.getStatus().canChangeTo(BookingStatus.CANCELLED);
+        CancellationPolicy cancellationPolicy = settings.cancellationPolicy();
         int fee = canCancel ? cancellationPolicy.feeCents(b.getPriceCents(), shipment.getPickupFrom(),
                 viewerIsCarrier, OffsetDateTime.now(ZoneOffset.UTC)) : 0;
         return new CancellationResponse(canCancel, fee,

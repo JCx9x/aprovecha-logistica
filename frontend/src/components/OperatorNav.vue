@@ -8,6 +8,7 @@ import { RouterLink } from 'vue-router'
     <RouterLink to="/operador/backoffice">Viajes y mercancías</RouterLink>
     <RouterLink to="/operador/metricas">Métricas del piloto</RouterLink>
     <RouterLink to="/operador/verificacion">Revisión de empresas</RouterLink>
+    <RouterLink to="/operador/ajustes">Ajustes</RouterLink>
   </nav>
 </template>
 

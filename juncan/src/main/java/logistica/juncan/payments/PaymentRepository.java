@@ -1,6 +1,8 @@
 package logistica.juncan.payments;
 
 import jakarta.persistence.LockModeType;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,4 +26,9 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Payment p where p.stripePaymentIntent = :paymentIntent")
     Optional<Payment> findByPaymentIntentForUpdate(@Param("paymentIntent") String paymentIntent);
+
+    /** Reservas con la transferencia al transportista programada para {@code now} o antes. */
+    @Query(value = "select booking_id from payments where status = 'held' and release_after <= :now"
+            + " order by release_after", nativeQuery = true)
+    List<UUID> findBookingsDueForRelease(@Param("now") OffsetDateTime now);
 }

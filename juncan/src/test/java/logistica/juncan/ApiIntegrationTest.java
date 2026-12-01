@@ -44,8 +44,8 @@ class ApiIntegrationTest {
                   and table_name not like 'location_pings_%'
                 """, Integer.class);
         // 27 del esquema inicial + stripe_accounts y stripe_webhook_events (V5)
-        // + driver_invitations (V6)
-        assertThat(tablas).isEqualTo(30);
+        // + driver_invitations (V6) + platform_settings (V8)
+        assertThat(tablas).isEqualTo(31);
         assertThat(jdbc.queryForObject("select postgis_version()", String.class)).isNotBlank();
     }
 

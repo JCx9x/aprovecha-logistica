@@ -246,6 +246,42 @@ describe('pantallas', () => {
     wrapper.unmount()
   })
 
+  it('Ajustes: el operador cambia el margen y el precio mínimo', async () => {
+    const wrapper = await open('/operador/ajustes')
+    expect(wrapper.find('h1').text()).toBe('Ajustes de la plataforma')
+    const save = wrapper.find('.actions .btn-primary')
+    expect(save.attributes('disabled')).toBeDefined()
+    const minimum = wrapper.find('[data-key="pricingMinimumCents"] input')
+    expect((minimum.element as HTMLInputElement).value).toBe('50')
+
+    await wrapper.find('[data-key="pricingMarginPercent"] input').setValue('12,5')
+    await minimum.setValue('60')
+    expect(save.attributes('disabled')).toBeUndefined()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const puts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
+    expect(puts.map(([url]) => url)).toEqual(['/api/operator/settings'])
+    expect(JSON.parse(puts[0]![1]!.body as string)).toEqual({
+      values: { pricingMarginPercent: 12.5, pricingMinimumCents: 6000 },
+    })
+    expect(wrapper.find('.success').text()).toBe('Ajustes guardados.')
+    expect(wrapper.find('[data-key="pricingMinimumCents"]').text()).toContain('por defecto 50 €')
+    wrapper.unmount()
+  })
+
+  it('Operación en curso avisa de cuándo se transferirá al transportista tras la entrega', async () => {
+    fetchMock = installFakeApi({
+      '/api/organizations/org-1/bookings/booking-1/payment': {
+        ...payment,
+        releaseAfter: '2026-12-11T19:00:00Z',
+      },
+    })
+    const wrapper = await open('/operaciones/booking-1')
+    expect(wrapper.find('.payment').text()).toContain('se transferirá al transportista')
+    wrapper.unmount()
+  })
+
   it('Operación en curso deja cancelar antes de la recogida avisando de la penalización', async () => {
     fetchMock = installFakeApi({
       '/api/organizations/org-1/bookings/booking-1': {

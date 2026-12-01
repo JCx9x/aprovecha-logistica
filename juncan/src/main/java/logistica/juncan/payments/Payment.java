@@ -76,6 +76,9 @@ public class Payment {
     @Column(name = "released_at")
     private OffsetDateTime releasedAt;
 
+    @Column(name = "release_after")
+    private OffsetDateTime releaseAfter;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -136,6 +139,18 @@ public class Payment {
         this.failureReason = reason;
         this.checkoutUrl = null;
         this.checkoutExpiresAt = null;
+        touch();
+    }
+
+    /** Tras la entrega: la transferencia al transportista se hará a partir de {@code at}. */
+    void scheduleRelease(OffsetDateTime at) {
+        this.releaseAfter = at;
+        touch();
+    }
+
+    /** Se intenta la transferencia programada (salga bien o no): el reintento es del operador. */
+    void clearReleaseSchedule() {
+        this.releaseAfter = null;
         touch();
     }
 
@@ -210,4 +225,5 @@ public class Payment {
     public OffsetDateTime getReleasedAt() { return releasedAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public OffsetDateTime getReleaseAfter() { return releaseAfter; }
 }

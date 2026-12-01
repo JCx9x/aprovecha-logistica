@@ -6,8 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 /**
  * Fórmula del precio recomendado (E8-1), basada en coste y transparente (ver
@@ -23,10 +21,10 @@ import org.springframework.stereotype.Component;
  * </pre>
  *
  * Sin rutas reales (E6-1) el desvío y los km con la carga salen de la línea recta por el factor
- * de carretera, y no hay peajes. Cambiar la fórmula o sus parámetros por defecto exige subir
- * {@link #VERSION}: cada cálculo guarda la versión con la que se hizo.
+ * de carretera, y no hay peajes. Cambiar la fórmula exige subir {@link #VERSION}: cada cálculo
+ * guarda la versión y los parámetros con los que se hizo. El coste por km, el margen y el mínimo
+ * son ajustes del operador; {@link PricingService} monta la fórmula con los valores vigentes.
  */
-@Component
 public class PriceFormula {
 
     public static final String VERSION = "coste-v1";
@@ -52,12 +50,8 @@ public class PriceFormula {
     final int minimumCents;
     final int avgSpeedKmh;
 
-    public PriceFormula(@Value("${juncan.pricing.cost-per-km-cents:179}") int costPerKmCents,
-            @Value("${juncan.pricing.road-factor:1.25}") BigDecimal roadFactor,
-            @Value("${juncan.pricing.handling-per-stop-cents:1500}") int handlingPerStopCents,
-            @Value("${juncan.pricing.margin-percent:10}") BigDecimal marginPercent,
-            @Value("${juncan.pricing.minimum-cents:5000}") int minimumCents,
-            @Value("${juncan.pricing.avg-speed-kmh:70}") int avgSpeedKmh) {
+    public PriceFormula(int costPerKmCents, BigDecimal roadFactor, int handlingPerStopCents,
+            BigDecimal marginPercent, int minimumCents, int avgSpeedKmh) {
         this.costPerKmCents = costPerKmCents;
         this.roadFactor = roadFactor;
         this.handlingPerStopCents = handlingPerStopCents;

@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import CancellationCard from '@/components/CancellationCard.vue'
+import IncidentsCard from '@/components/IncidentsCard.vue'
 import OfficialSeal from '@/components/OfficialSeal.vue'
 import PaymentCard from '@/components/PaymentCard.vue'
 import ProofCard from '@/components/ProofCard.vue'
@@ -32,6 +34,14 @@ const returned = computed(() => {
 })
 const loading = ref(true)
 const error = ref('')
+
+/** Tras cancelar llega la reserva nueva; el pago se vuelve a pedir (puede haber reembolso). */
+async function onCancelled(updated: Booking) {
+  booking.value = updated
+  if (session.orgId) {
+    payment.value = await getBookingPayment(session.orgId, updated.id).catch(() => null)
+  }
+}
 
 /** Mientras el seguimiento está activo, la reserva y la posición se refrescan solas. */
 const REFRESH_MS = 30_000
@@ -131,11 +141,12 @@ function paidStep(status: BookingStatus) {
       : p.status === 'refunded'
         ? 'Reembolsado'
         : 'Pendiente de pago'
-  const state: StepState = paid
-    ? 'done'
-    : p?.paymentsEnabled && status === 'confirmed'
-      ? 'current'
-      : 'pending'
+  const state: StepState =
+    paid || p?.status === 'refunded'
+      ? 'done'
+      : p?.paymentsEnabled && status === 'confirmed'
+        ? 'current'
+        : 'pending'
   return { label: 'Pagada', detail, state }
 }
 
@@ -160,6 +171,7 @@ const trackingText = computed(() => {
 })
 
 const current = computed(() => {
+  if (booking.value?.status === 'cancelled') return 'Cancelada'
   const list = steps.value
   return [...list].reverse().find((s) => s.state !== 'pending')?.label ?? ''
 })
@@ -304,6 +316,17 @@ const route = computed(() =>
           :payment="payment"
           :returned="returned"
         />
+
+        <IncidentsCard
+          :org-id="session.orgId!"
+          :booking-id="booking.id"
+          :my-role="booking.myRole"
+          :incidents="booking.incidents"
+          :can-open="booking.status !== 'cancelled' && booking.status !== 'closed'"
+          @opened="load(true)"
+        />
+
+        <CancellationCard :org-id="session.orgId!" :booking="booking" @changed="onCancelled" />
 
         <section class="card pod">
           <div class="row">

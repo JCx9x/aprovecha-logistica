@@ -3,6 +3,8 @@ package logistica.juncan.bookings;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.bookings.BookingDtos.BookingEventResponse;
@@ -10,12 +12,14 @@ import logistica.juncan.bookings.BookingDtos.BookingResponse;
 import logistica.juncan.bookings.BookingDtos.BookingShipmentResponse;
 import logistica.juncan.bookings.BookingDtos.BookingStopResponse;
 import logistica.juncan.bookings.BookingDtos.BookingTripResponse;
+import logistica.juncan.bookings.BookingDtos.CancellationResponse;
 import logistica.juncan.bookings.BookingDtos.PartyResponse;
 import logistica.juncan.bookings.BookingDtos.ProofResponse;
 import logistica.juncan.fleet.VehicleService;
 import logistica.juncan.organizations.CurrentUserService;
 import logistica.juncan.organizations.OrganizationService;
 import logistica.juncan.organizations.User;
+import logistica.juncan.shared.BusinessRuleException;
 import logistica.juncan.shared.ForbiddenException;
 import logistica.juncan.shared.GeoPoint;
 import logistica.juncan.shared.NotFoundException;
@@ -57,6 +61,8 @@ public class BookingService {
     private final BookingRepository bookings;
     private final BookingEventRepository events;
     private final DeliveryProofRepository proofs;
+    private final IncidentRepository incidents;
+    private final CancellationPolicy cancellationPolicy;
     private final TripService trips;
     private final ShipmentService shipments;
     private final OrganizationService organizations;
@@ -68,7 +74,7 @@ public class BookingService {
     private final String termsVersion;
 
     public BookingService(BookingRepository bookings, BookingEventRepository events, DeliveryProofRepository proofs,
-            TripService trips,
+            IncidentRepository incidents, CancellationPolicy cancellationPolicy, TripService trips,
             ShipmentService shipments, OrganizationService organizations, VehicleService vehicles,
             CurrentUserService currentUser, EntityManager entityManager, ApplicationEventPublisher publisher,
             @Value("${juncan.bookings.platform-fee-percent:5}") BigDecimal feePercent,
@@ -76,6 +82,8 @@ public class BookingService {
         this.bookings = bookings;
         this.events = events;
         this.proofs = proofs;
+        this.incidents = incidents;
+        this.cancellationPolicy = cancellationPolicy;
         this.trips = trips;
         this.shipments = shipments;
         this.organizations = organizations;
@@ -146,6 +154,51 @@ public class BookingService {
         } else {
             events.save(new BookingEvent(booking.getId(), booking.getStatus(), booking.getStatus(), null, note));
         }
+    }
+
+    /**
+     * Cancela una reserva antes de la recogida (E9-4). Puede hacerlo cualquiera de las dos partes;
+     * la penalización sale de {@link CancellationPolicy} y se guarda en la reserva. Libera la
+     * capacidad del viaje (quita la carga y sus paradas), vuelve a abrir la mercancía y publica
+     * {@link BookingStatusChanged}: la coincidencia pasa a {@code rejected} y, tras el commit, el
+     * módulo de pagos reembolsa al cargador.
+     */
+    @Transactional
+    public BookingResponse cancel(UUID orgId, UUID bookingId, String reason) {
+        Booking booking = bookings.findByIdForUpdate(bookingId)
+                .filter(b -> b.involves(orgId))
+                .orElseThrow(() -> new NotFoundException("Reserva", bookingId));
+        BookingStatus from = booking.getStatus();
+        if (!from.canChangeTo(BookingStatus.CANCELLED)) {
+            throw new BusinessRuleException(from == BookingStatus.CANCELLED ? "La reserva ya está cancelada"
+                    : "La mercancía ya se ha recogido: si hay un problema, abre una incidencia");
+        }
+        Shipment shipment = shipments.findByIds(List.of(booking.getShipmentId())).getFirst();
+        boolean byCarrier = booking.getCarrierOrgId().equals(orgId);
+        int fee = cancellationPolicy.feeCents(booking.getPriceCents(), shipment.getPickupFrom(), byCarrier,
+                OffsetDateTime.now(ZoneOffset.UTC));
+        String why = reason == null || reason.isBlank() ? null : reason.strip();
+        booking.cancel(orgId, why, fee);
+
+        StringBuilder note = new StringBuilder(byCarrier ? "Cancelada por el transportista" : "Cancelada por el cargador");
+        if (fee > 0) {
+            note.append(" fuera de plazo; penalización de ").append(euros(fee));
+        }
+        if (why != null) {
+            note.append(": ").append(why);
+        }
+        events.save(new BookingEvent(booking.getId(), from, BookingStatus.CANCELLED, currentUser.currentUserId(),
+                note.toString()));
+        publisher.publishEvent(new BookingStatusChanged(booking.getId(), from, BookingStatus.CANCELLED));
+
+        trips.removeBookingLoad(booking.getTripId(), booking.getId());
+        shipments.markBookingCancelled(booking.getShipmentId());
+        return toResponse(booking, orgId);
+    }
+
+    /** Importe en euros para el historial, p. ej. {@code 38,00 €}. */
+    static String euros(int cents) {
+        return "%d,%02d €".formatted(cents / 100, cents % 100);
     }
 
     /** Reservas de la empresa (como transportista o cargador), filtrables por estado y coincidencia. */
@@ -224,10 +277,28 @@ public class BookingService {
                         .map(p -> new ProofResponse(p.getId(), p.getStage(), p.getReceiverName(), p.getRemarks(),
                                 p.getPhotoPaths().size(), p.getSignaturePath() != null,
                                 GeoPoint.from(p.getLocation()), p.getCreatedAt()))
+                        .toList(),
+                cancellation(b, shipment, viewerOrgId),
+                incidents.findByBookingIdOrderByCreatedAtAsc(b.getId()).stream()
+                        .map(i -> IncidentService.toResponse(i, b))
                         .toList());
     }
 
-    private PartyResponse party(UUID orgId) {
+    private CancellationResponse cancellation(Booking b, Shipment shipment, UUID viewerOrgId) {
+        boolean viewerIsCarrier = b.getCarrierOrgId().equals(viewerOrgId);
+        if (b.getStatus() == BookingStatus.CANCELLED) {
+            return new CancellationResponse(false, b.getCancellationFeeCents(), null, b.getCancelledAt(),
+                    b.getCarrierOrgId().equals(b.getCancelledByOrgId()) ? "carrier" : "shipper",
+                    b.getCancellationReason());
+        }
+        boolean canCancel = b.getStatus().canChangeTo(BookingStatus.CANCELLED);
+        int fee = canCancel ? cancellationPolicy.feeCents(b.getPriceCents(), shipment.getPickupFrom(),
+                viewerIsCarrier, OffsetDateTime.now(ZoneOffset.UTC)) : 0;
+        return new CancellationResponse(canCancel, fee,
+                viewerIsCarrier ? null : cancellationPolicy.freeUntil(shipment.getPickupFrom()), null, null, null);
+    }
+
+    PartyResponse party(UUID orgId) {
         return new PartyResponse(orgId, organizations.get(orgId).getLegalName());
     }
 

@@ -3,6 +3,7 @@ package logistica.juncan.bookings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -79,7 +80,67 @@ public final class BookingDtos {
             BookingStopResponse pickup,
             BookingStopResponse dropoff,
             List<BookingEventResponse> events,
-            List<ProofResponse> proofs) {
+            List<ProofResponse> proofs,
+            CancellationResponse cancellation,
+            List<IncidentResponse> incidents) {
+    }
+
+    /**
+     * Cancelación de la reserva (E9-4). Si está cancelada: quién ({@code cancelledBy}: {@code carrier}
+     * o {@code shipper}), cuándo, el motivo y la penalización. Si no: si la empresa que consulta puede
+     * cancelarla ahora ({@code canCancel}), la penalización que se aplicaría ({@code feeCents}) y
+     * hasta cuándo es gratis para el cargador ({@code freeUntil}).
+     */
+    public record CancellationResponse(
+            boolean canCancel,
+            int feeCents,
+            OffsetDateTime freeUntil,
+            OffsetDateTime cancelledAt,
+            String cancelledBy,
+            String reason) {
+    }
+
+    /** Petición de cancelación; el motivo es opcional y queda en el historial. */
+    public record CancelBookingRequest(@Size(max = 500) String reason) {
+    }
+
+    /** Incidencia abierta por una de las partes (E11-4). */
+    public record OpenIncidentRequest(
+            @NotNull IncidentKind kind,
+            @NotBlank @Size(max = 2000) String description) {
+    }
+
+    /**
+     * Incidencia de una reserva. {@code openedBy}: papel de quien la abrió ({@code carrier} o
+     * {@code shipper}). {@code outcome} y {@code resolution} se rellenan al resolverla.
+     */
+    public record IncidentResponse(
+            UUID id,
+            IncidentKind kind,
+            String description,
+            String openedBy,
+            boolean blocksPayout,
+            OffsetDateTime createdAt,
+            OffsetDateTime resolvedAt,
+            IncidentOutcome outcome,
+            String resolution) {
+    }
+
+    /** Incidencia vista por el operador, con los datos de la reserva para decidir. */
+    public record OperatorIncidentResponse(
+            IncidentResponse incident,
+            UUID bookingId,
+            BookingStatus bookingStatus,
+            int priceCents,
+            PartyResponse carrier,
+            PartyResponse shipper,
+            String route) {
+    }
+
+    /** Resolución del operador: qué pasa con el pago y por qué. */
+    public record ResolveIncidentRequest(
+            @NotNull IncidentOutcome outcome,
+            @NotBlank @Size(max = 2000) String resolution) {
     }
 
     /**

@@ -54,6 +54,11 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
           <span class="nav-label">Revisión</span>
           <span class="nav-short">Revisión</span>
         </RouterLink>
+        <RouterLink v-if="isOperator" to="/operador/incidencias">
+          <AppIcon class="nav-icon" name="alert" :size="22" />
+          <span class="nav-label">Incidencias</span>
+          <span class="nav-short">Incid.</span>
+        </RouterLink>
       </nav>
       <div v-if="!isPublic" class="company">
         <select

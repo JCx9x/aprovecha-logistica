@@ -50,10 +50,10 @@ Son 27 tablas en seis módulos, que coinciden con los de la diapositiva de prepa
 **Estados principales**
 
 - **Viaje:** `draft` → `published` → `in_progress` → `completed`, o `cancelled`.
-- **Mercancía:** `draft` → `open` → `matched` → `booked` → `delivered`, o `expired` / `cancelled`.
+- **Mercancía:** `draft` → `open` → `matched` → `booked` → `delivered`, o `expired` / `cancelled`. Si se cancela su reserva, `booked` → `open`.
 - **Coincidencia:** `suggested` → `contacted` → `negotiating` → `accepted`, o `rejected` / `expired`.
-- **Reserva:** `confirmed` → `paid` → `picked_up` → `in_transit` → `delivered` → `closed`, con salida a `incident` o `cancelled` desde cualquier estado previo a `closed`.
-- **Pago:** `pending` → `held` → `released` (transferido al transportista) o `refunded`.
+- **Reserva:** `confirmed` → `paid` → `picked_up` → `in_transit` → `delivered` → `closed`, o `cancelled` antes de la recogida (desde `confirmed` o `paid`). Las incidencias van aparte (`incidents`) y retienen el pago sin parar la operación, así que el estado `incident` no se usa.
+- **Pago:** `pending` → `held` → `released` (transferido al transportista) o `refunded` (reembolsado al cargador, del todo o salvo la penalización por cancelación tardía).
 
 
 ## Diagrama entidad-relación

@@ -82,7 +82,11 @@ async function pay() {
         Has salido de la página de pago sin pagar.
       </p>
 
-      <p v-if="payment.status === 'held'" class="small">
+      <p v-if="payment.blockedByIncident" class="small" role="status">
+        <AppIcon name="alert" :size="14" /> Hay una incidencia abierta: el pago queda retenido hasta
+        que JunCan la resuelva.
+      </p>
+      <p v-else-if="payment.status === 'held'" class="small">
         <AppIcon name="check" :size="14" /> Pagado el {{ formatDateTime(payment.heldAt) }}. Stripe
         retiene el importe y lo transferirá al transportista cuando se registre la entrega.
       </p>
@@ -91,13 +95,21 @@ async function pay() {
         {{ formatDateTime(payment.releasedAt) }}.
       </p>
       <p v-else-if="payment.status === 'refunded'" class="small muted">
-        El pago se ha reembolsado al cargador.
+        Reembolsados {{ formatEuros(payment.refundedCents, true) }} al cargador el
+        {{ formatDateTime(payment.refundedAt) }}.
+        <template v-if="payment.refundedCents < payment.amountCents">
+          El resto lo cobra el transportista como compensación por la cancelación.
+        </template>
       </p>
       <p v-else-if="myRole === 'carrier'" class="small muted">
         El cargador pagará en la plataforma; cobrarás cuando registres la entrega con su prueba.
       </p>
 
-      <p v-if="payment.failureReason" class="error small" role="alert">
+      <p
+        v-if="payment.failureReason && !payment.blockedByIncident"
+        class="error small"
+        role="alert"
+      >
         {{ payment.failureReason }}
       </p>
       <button

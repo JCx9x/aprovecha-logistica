@@ -173,4 +173,104 @@ class BookingApiIntegrationTest {
         mvc.perform(get("/api/organizations/{orgId}/bookings", carrier).param("status", "nope").with(jwt()))
                 .andExpect(status().isBadRequest());
     }
+
+    // --- E9-4: cancelación ---
+
+    @Test
+    void cancelarLiberaElViajeYLaMercanciaSePuedeVolverAReservar() throws Exception {
+        String shipmentId = TestData.shipment(mvc, shipper, TestData.shipmentCordobaSevilla(), true);
+        String matchId = matchFor(shipmentId);
+        accept(shipper, matchId, offer(carrier, matchId, 19000)).andExpect(status().isOk());
+        String list = mvc.perform(get("/api/organizations/{orgId}/bookings", carrier).param("matchId", matchId)
+                        .with(jwt()))
+                .andExpect(jsonPath("$[0].cancellation.canCancel").value(true))
+                .andExpect(jsonPath("$[0].cancellation.feeCents").value(0)) // el transportista no paga penalización
+                .andExpect(jsonPath("$[0].incidents.length()").value(0))
+                .andReturn().getResponse().getContentAsString();
+        String bookingId = JsonPath.read(list, "$[0].id");
+        mvc.perform(get("/api/organizations/{orgId}/bookings/{id}", shipper, bookingId).with(jwt()))
+                .andExpect(jsonPath("$.cancellation.freeUntil").value("2026-12-09T08:00:00Z"));
+
+        // Otra empresa no puede cancelarla
+        String otra = TestData.organization(mvc, "shipper");
+        mvc.perform(post("/api/organizations/{orgId}/bookings/{id}/cancel", otra, bookingId).with(jwt()))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/organizations/{orgId}/bookings/{id}/cancel", carrier, bookingId).with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Avería del camión\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("cancelled"))
+                .andExpect(jsonPath("$.cancellation.canCancel").value(false))
+                .andExpect(jsonPath("$.cancellation.cancelledBy").value("carrier"))
+                .andExpect(jsonPath("$.cancellation.reason").value("Avería del camión"))
+                .andExpect(jsonPath("$.cancellation.cancelledAt").exists())
+                .andExpect(jsonPath("$.events[1].toStatus").value("cancelled"))
+                .andExpect(jsonPath("$.events[1].note").value("Cancelada por el transportista: Avería del camión"));
+        mvc.perform(post("/api/organizations/{orgId}/bookings/{id}/cancel", shipper, bookingId).with(jwt()))
+                .andExpect(status().isUnprocessableContent());
+
+        // El viaje recupera sus paradas y su capacidad; la mercancía vuelve a estar abierta
+        mvc.perform(get("/api/organizations/{orgId}/trips/{id}", carrier, tripId).with(jwt()))
+                .andExpect(jsonPath("$.stops.length()").value(4))
+                .andExpect(jsonPath("$.legs.length()").value(3))
+                .andExpect(jsonPath("$.legs[1].freePositions").value(8));
+        mvc.perform(get("/api/organizations/{orgId}/shipments/{id}", shipper, shipmentId).with(jwt()))
+                .andExpect(jsonPath("$.status").value("open"));
+        mvc.perform(get("/api/organizations/{orgId}/matches/{id}", shipper, matchId).with(jwt()))
+                .andExpect(jsonPath("$.status").value("rejected"));
+
+        // Con otro transportista, la misma mercancía se reserva de nuevo
+        String otroCarrier = TestData.organization(mvc, "carrier");
+        String otroViaje = TestData.trip(mvc, otroCarrier,
+                TripApiIntegrationTest.viajeAlbaceteCadiz(TestData.vehicle(mvc, otroCarrier, 12)), true);
+        String body = mvc.perform(post("/api/organizations/{orgId}/shipments/{id}/matches/search", shipper,
+                        shipmentId).with(jwt()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String otroMatch = JsonPath.<List<String>>read(body, "$[?(@.trip.id == '" + otroViaje + "')].id").getFirst();
+        accept(shipper, otroMatch, offer(otroCarrier, otroMatch, 18000)).andExpect(status().isOk());
+    }
+
+    @Test
+    void unaIncidenciaLaAbreUnaParteYQuedaEnLaReserva() throws Exception {
+        String shipmentId = TestData.shipment(mvc, shipper, TestData.shipmentCordobaSevilla(), true);
+        String matchId = matchFor(shipmentId);
+        accept(shipper, matchId, offer(carrier, matchId, 19000)).andExpect(status().isOk());
+        String list = mvc.perform(get("/api/organizations/{orgId}/bookings", shipper).param("matchId", matchId)
+                        .with(jwt()))
+                .andReturn().getResponse().getContentAsString();
+        String bookingId = JsonPath.read(list, "$[0].id");
+        String path = "/api/organizations/{orgId}/bookings/{id}/incidents";
+
+        mvc.perform(post(path, shipper, bookingId).with(jwt()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"delay\",\"description\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path, shipper, bookingId).with(jwt()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"robo\",\"description\":\"x\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path, TestData.organization(mvc, "shipper"), bookingId).with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"delay\",\"description\":\"Llega tarde\"}"))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(post(path, shipper, bookingId).with(jwt()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"delay\",\"description\":\"El camión no ha llegado al muelle\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("delay"))
+                .andExpect(jsonPath("$.openedBy").value("shipper"))
+                .andExpect(jsonPath("$.blocksPayout").value(true))
+                .andExpect(jsonPath("$.createdAt").exists())
+                .andExpect(jsonPath("$.resolvedAt").doesNotExist());
+        mvc.perform(get("/api/organizations/{orgId}/bookings/{id}", carrier, bookingId).with(jwt()))
+                .andExpect(jsonPath("$.status").value("confirmed"))
+                .andExpect(jsonPath("$.incidents.length()").value(1))
+                .andExpect(jsonPath("$.incidents[0].description").value("El camión no ha llegado al muelle"))
+                .andExpect(jsonPath("$.events[1].note").value("Incidencia abierta por el cargador: Retraso"));
+
+        // En una reserva cancelada ya no se abren incidencias
+        mvc.perform(post("/api/organizations/{orgId}/bookings/{id}/cancel", shipper, bookingId).with(jwt()))
+                .andExpect(status().isOk());
+        mvc.perform(post(path, shipper, bookingId).with(jwt()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kind\":\"other\",\"description\":\"x\"}"))
+                .andExpect(status().isUnprocessableContent());
+    }
 }

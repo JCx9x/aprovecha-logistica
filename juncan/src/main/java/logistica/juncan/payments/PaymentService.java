@@ -5,10 +5,14 @@ import java.util.UUID;
 import logistica.juncan.bookings.Booking;
 import logistica.juncan.bookings.BookingService;
 import logistica.juncan.bookings.BookingStatus;
+import logistica.juncan.bookings.IncidentOutcome;
+import logistica.juncan.bookings.IncidentResolved;
+import logistica.juncan.bookings.IncidentService;
 import logistica.juncan.payments.PaymentDtos.PaymentResponse;
 import logistica.juncan.payments.StripeApi.CheckoutRequest;
 import logistica.juncan.payments.StripeApi.CheckoutSession;
 import logistica.juncan.payments.StripeApi.CheckoutSessionState;
+import logistica.juncan.payments.StripeApi.RefundRequest;
 import logistica.juncan.payments.StripeApi.TransferRequest;
 import logistica.juncan.shared.BusinessRuleException;
 import org.slf4j.Logger;
@@ -27,6 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
  *       transportista el precio menos la comisión ({@link #release}); la comisión se queda en
  *       el saldo de la plataforma.</li>
  * </ol>
+ * Una incidencia abierta (E11-4) retiene la transferencia hasta que el operador la resuelve. Si
+ * la reserva se cancela (E9-4) o el operador resuelve una incidencia con reembolso, se devuelve
+ * al cargador lo pagado menos la penalización por cancelación tardía, que se transfiere al
+ * transportista ({@link #refund}).
  * Solo ven el pago las dos partes de la reserva; solo el cargador paga.
  */
 @Service
@@ -40,9 +48,11 @@ public class PaymentService {
     private final PaymentRepository payments;
     private final BookingService bookings;
     private final PayoutAccountService payoutAccounts;
+    private final IncidentService incidents;
 
     public PaymentService(StripeSettings settings, StripeApi stripe, PaymentRepository payments,
-            BookingService bookings, PayoutAccountService payoutAccounts) {
+            BookingService bookings, PayoutAccountService payoutAccounts, IncidentService incidents) {
+        this.incidents = incidents;
         this.settings = settings;
         this.stripe = stripe;
         this.payments = payments;
@@ -83,7 +93,7 @@ public class PaymentService {
         if (!booking.getShipperOrgId().equals(orgId)) {
             throw new BusinessRuleException("Solo el cargador paga la reserva");
         }
-        if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.CLOSED) {
+        if (!booking.getStatus().isActive()) {
             throw new BusinessRuleException("La reserva está %s".formatted(
                     booking.getStatus() == BookingStatus.CANCELLED ? "cancelada" : "cerrada"));
         }
@@ -92,6 +102,9 @@ public class PaymentService {
                         booking.getPlatformFeeCents())));
         if (!payment.getStatus().isPayable()) {
             throw new BusinessRuleException("La reserva ya está pagada");
+        }
+        if (incidents.hasRefundDecision(bookingId)) {
+            throw new BusinessRuleException("El operador ha resuelto una incidencia con reembolso: no hay nada que pagar");
         }
         if (payment.hasOpenCheckout()) {
             return payment.getCheckoutUrl();
@@ -120,6 +133,15 @@ public class PaymentService {
             return;
         }
         Payment payment = found.get();
+        if (incidents.hasBlockingIncident(bookingId)) {
+            payment.recordReleaseError("Transferencia retenida: hay una incidencia abierta");
+            log.info("Reserva {}: transferencia retenida por una incidencia abierta", bookingId);
+            return;
+        }
+        if (incidents.hasRefundDecision(bookingId)) {
+            log.info("Reserva {}: el operador decidió reembolsar; no se transfiere", bookingId);
+            return;
+        }
         Booking booking = bookings.getInternal(bookingId);
         Optional<String> destination = payoutAccounts.destinationFor(booking.getCarrierOrgId());
         if (destination.isEmpty()) {
@@ -151,6 +173,122 @@ public class PaymentService {
         return toResponse(booking, payments.findByBookingId(bookingId).orElse(null), null);
     }
 
+    /**
+     * Devuelve al cargador lo que le corresponde de una reserva cancelada (E9-4) o de una
+     * incidencia resuelta con reembolso (E11-4). Se llama tras el commit; si Stripe falla, el
+     * motivo queda en {@code failureReason} y el operador lo reintenta ({@link #retryRefund}).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void refund(UUID bookingId) {
+        payments.findByBookingIdForUpdate(bookingId)
+                .ifPresent(p -> settleRefund(p, bookings.getInternal(bookingId)));
+    }
+
+    /** Reintento manual del reembolso (operador). */
+    @Transactional
+    public PaymentResponse retryRefund(UUID bookingId) {
+        Booking booking = bookings.getInternal(bookingId);
+        if (booking.getStatus() != BookingStatus.CANCELLED && !incidents.hasRefundDecision(bookingId)) {
+            throw new BusinessRuleException("La reserva no está cancelada ni tiene un reembolso decidido");
+        }
+        Payment payment = payments.findByBookingIdForUpdate(bookingId)
+                .orElseThrow(() -> new BusinessRuleException("La reserva no tiene pago"));
+        settleRefund(payment, booking);
+        return toResponse(booking, payment, null);
+    }
+
+    /**
+     * Antes del commit de la resolución de una incidencia: un reembolso no es posible si el dinero
+     * ya se transfirió al transportista (habría que revertir la transferencia desde Stripe).
+     */
+    void checkIncidentResolution(IncidentResolved event) {
+        if (event.outcome() == IncidentOutcome.REFUND && payments.findByBookingId(event.bookingId())
+                .filter(p -> p.getStatus() == PaymentStatus.RELEASED).isPresent()) {
+            throw new BusinessRuleException(
+                    "El pago ya se transfirió al transportista: el reembolso hay que tramitarlo desde el panel de Stripe");
+        }
+    }
+
+    /**
+     * Tras el commit de la resolución: reembolsa o, si la reserva ya está entregada, transfiere.
+     * Transacción nueva propia: tras el commit ya no hay una a la que unirse.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    void applyIncidentResolution(IncidentResolved event) {
+        if (event.outcome() == IncidentOutcome.REFUND) {
+            refund(event.bookingId());
+            return;
+        }
+        BookingStatus status = bookings.getInternal(event.bookingId()).getStatus();
+        if (status == BookingStatus.DELIVERED || status == BookingStatus.CLOSED) {
+            release(event.bookingId());
+        }
+    }
+
+    /**
+     * Reembolso sobre un pago ya bloqueado. Por partes, para poder reintentar lo que falte:
+     * primero el reembolso al cargador y después la penalización al transportista.
+     */
+    private void settleRefund(Payment payment, Booking booking) {
+        UUID bookingId = booking.getId();
+        switch (payment.getStatus()) {
+            case PENDING, FAILED -> {
+                // Sin cobro: basta con que ya no se pueda pagar
+                if (payment.getCheckoutUrl() != null && settings.enabled()) {
+                    try {
+                        stripe.expireCheckoutSession(payment.getStripeCheckoutSession());
+                    } catch (PaymentProviderException e) {
+                        log.warn("Reserva {}: no se pudo cerrar la sesión de Checkout", bookingId, e);
+                    }
+                }
+                payment.clearCheckout();
+                return;
+            }
+            case RELEASED -> {
+                log.error("Reserva {}: hay que reembolsar un pago ya transferido; hacerlo desde Stripe", bookingId);
+                return;
+            }
+            default -> {
+                // HELD (nada hecho todavía) o REFUNDED (puede faltar la penalización)
+            }
+        }
+        int compensation = booking.getStatus() == BookingStatus.CANCELLED
+                ? Math.min(booking.getCancellationFeeCents(), payment.getAmountCents()) : 0;
+        if (payment.getStatus() == PaymentStatus.HELD) {
+            int amount = payment.getAmountCents() - compensation;
+            if (amount > 0) {
+                try {
+                    String refund = stripe.createRefund(new RefundRequest(bookingId, payment.getId(),
+                            payment.getStripePaymentIntent(), amount));
+                    payment.markRefunded(refund, amount);
+                    log.info("Reserva {}: reembolsados {} céntimos al cargador ({})", bookingId, amount, refund);
+                } catch (PaymentProviderException e) {
+                    payment.recordReleaseError(e.getMessage());
+                    log.error("Reserva {}: falló el reembolso al cargador", bookingId, e);
+                    return;
+                }
+            }
+        }
+        if (compensation > 0 && payment.getStripeTransferId() == null) {
+            Optional<String> destination = payoutAccounts.destinationFor(booking.getCarrierOrgId());
+            if (destination.isEmpty()) {
+                payment.recordReleaseError(
+                        "Falta transferir la penalización: el transportista no tiene la cuenta de cobros activa");
+                return;
+            }
+            try {
+                String transfer = stripe.createTransfer(new TransferRequest(bookingId, payment.getId(),
+                        payment.getStripePaymentIntent(), destination.get(), compensation, settings.currency()));
+                payment.markCompensated(transfer);
+                log.info("Reserva {}: transferida la penalización de {} céntimos al transportista ({})", bookingId,
+                        compensation, transfer);
+            } catch (PaymentProviderException e) {
+                payment.recordReleaseError("Falta transferir la penalización: " + e.getMessage());
+                log.error("Reserva {}: falló la transferencia de la penalización", bookingId, e);
+            }
+        }
+    }
+
     // --- Webhooks (StripeWebhookService) ---
 
     /** {@code checkout.session.completed} y {@code checkout.session.async_payment_*}. */
@@ -176,7 +314,7 @@ public class PaymentService {
     /** {@code charge.refunded}: un reembolso total hecho desde el panel de Stripe. */
     @Transactional
     void onRefunded(String paymentIntentId) {
-        payments.findByPaymentIntentForUpdate(paymentIntentId).ifPresent(Payment::markRefunded);
+        payments.findByPaymentIntentForUpdate(paymentIntentId).ifPresent(Payment::markRefundedExternally);
     }
 
     private void applyCheckoutState(Payment payment, String status, String paymentStatus, String paymentIntentId) {
@@ -192,6 +330,11 @@ public class PaymentService {
         }
         payment.markHeld(paymentIntentId);
         bookings.markPaid(payment.getBookingId(), "Pago recibido en Stripe; retenido hasta la entrega");
+        // Pagado cuando ya no tocaba (reserva cancelada o reembolso decidido): se devuelve
+        Booking booking = bookings.getInternal(payment.getBookingId());
+        if (booking.getStatus() == BookingStatus.CANCELLED || incidents.hasRefundDecision(booking.getId())) {
+            settleRefund(payment, booking);
+        }
     }
 
     private PaymentResponse toResponse(Booking booking, Payment payment, UUID viewerOrgId) {
@@ -199,9 +342,13 @@ public class PaymentService {
         int fee = payment != null ? payment.getFeeCents() : booking.getPlatformFeeCents();
         boolean canPay = settings.enabled() && booking.getShipperOrgId().equals(viewerOrgId)
                 && (payment == null || payment.getStatus().isPayable())
-                && booking.getStatus() != BookingStatus.CANCELLED && booking.getStatus() != BookingStatus.CLOSED;
+                && booking.getStatus().isActive() && !incidents.hasRefundDecision(booking.getId());
+        boolean blocked = payment != null && payment.getStatus() == PaymentStatus.HELD
+                && incidents.hasBlockingIncident(booking.getId());
         return new PaymentResponse(settings.enabled(), payment == null ? null : payment.getStatus(), amount, fee,
                 amount - fee, canPay, payment == null ? null : payment.getHeldAt(),
-                payment == null ? null : payment.getReleasedAt(), payment == null ? null : payment.getFailureReason());
+                payment == null ? null : payment.getReleasedAt(), payment == null ? 0 : payment.getRefundedCents(),
+                payment == null ? null : payment.getRefundedAt(), blocked,
+                payment == null ? null : payment.getFailureReason());
     }
 }

@@ -48,6 +48,22 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "juncan-conductor",
+      "name": "JunCan Conductor",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "juncan://auth",
+      "redirectUris": ["juncan://auth/callback"],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "defaultClientScopes": ["profile", "email", "basic"]
     }
   ],
   "users": [
@@ -77,6 +93,15 @@
       "lastName": "Operadora",
       "enabled": true,
       "groups": ["/operators"],
+      "credentials": [{ "type": "password", "value": "juncan", "temporary": false }]
+    },
+    {
+      "username": "conductor@juncan.local",
+      "email": "conductor@juncan.local",
+      "emailVerified": true,
+      "firstName": "Diego",
+      "lastName": "Conductor",
+      "enabled": true,
       "credentials": [{ "type": "password", "value": "juncan", "temporary": false }]
     }
   ]

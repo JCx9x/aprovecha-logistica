@@ -43,7 +43,7 @@ class ApiIntegrationTest {
                   and table_name not in ('spatial_ref_sys', 'flyway_schema_history')
                   and table_name not like 'location_pings_%'
                 """, Integer.class);
-        assertThat(tablas).isEqualTo(27);
+        assertThat(tablas).isEqualTo(28);
         assertThat(jdbc.queryForObject("select postgis_version()", String.class)).isNotBlank();
     }
 

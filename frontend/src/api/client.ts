@@ -1,6 +1,14 @@
 /** Cliente HTTP mínimo para la API. Los errores llegan como RFC 9457 (problem+json). */
 import { authEnabled, clearSession, getIdToken, startLogin } from '../auth/oidc'
 
+export interface ApiAuthProvider {
+  enabled: boolean
+  getToken: () => Promise<string | null>
+  onUnauthorized: () => void
+}
+let configuredAuth: ApiAuthProvider | null = null
+export function configureApiAuth(provider: ApiAuthProvider) { configuredAuth = provider }
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -17,7 +25,15 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
  * responde 401, la sesión ha caducado: se borra y se vuelve al login.
  */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = authEnabled ? await getIdToken() : null
+  const auth = configuredAuth ?? {
+    enabled: authEnabled,
+    getToken: getIdToken,
+    onUnauthorized: () => {
+      clearSession()
+      void startLogin('login', window.location.pathname + window.location.search)
+    },
+  }
+  const token = auth.enabled ? await auth.getToken() : null
   const headers: Record<string, string> =
     init.headers instanceof Headers
       ? Object.fromEntries(init.headers.entries())
@@ -31,9 +47,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     ...init,
     headers,
   })
-  if (response.status === 401 && authEnabled) {
-    clearSession()
-    void startLogin('login', window.location.pathname + window.location.search)
+  if (response.status === 401 && auth.enabled) {
+    auth.onUnauthorized()
     throw new ApiError(401, 'Tu sesión ha caducado; vuelve a iniciar sesión')
   }
   if (!response.ok) {

@@ -11,4 +11,6 @@ public interface MembershipRepository extends JpaRepository<Membership, Membersh
     List<Membership> findByOrgId(UUID orgId);
 
     boolean existsByUserIdAndOrgId(UUID userId, UUID orgId);
+
+    java.util.Optional<Membership> findByUserIdAndOrgId(UUID userId, UUID orgId);
 }

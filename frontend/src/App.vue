@@ -85,6 +85,9 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
     </div>
   </header>
   <main class="container">
+    <p v-if="!authEnabled" class="auth-notice" role="status">
+      Modo local: el inicio de sesión está desactivado. No uses este entorno con datos reales.
+    </p>
     <RouterView />
   </main>
   <footer class="footer">
@@ -102,6 +105,15 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
   z-index: 10;
   background: var(--color-primary);
   color: #fff;
+}
+.auth-notice {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 13px;
 }
 .topbar-inner,
 .container,

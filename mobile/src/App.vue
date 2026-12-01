@@ -3,9 +3,10 @@ import { RouterLink, RouterView } from 'vue-router'
 import AppIcon, { type IconName } from '@web/components/AppIcon.vue'
 import BrandLogo from '@web/components/BrandLogo.vue'
 import { useSessionStore } from '@web/stores/session'
+import { authEnabled, isLoggedIn, logout } from './auth/oidc'
 
 const session = useSessionStore()
-session.ensureLoaded()
+if (!authEnabled || isLoggedIn.value) session.ensureLoaded()
 
 // Navegación inferior de la app del conductor (maquetas en docs/diseno/movil/).
 const tabs: { to: string; label: string; icon: IconName }[] = [
@@ -21,7 +22,9 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
       <p class="brand">JunCan <span class="role">Conductor</span></p>
       <p class="sub">{{ session.org?.legalName ?? 'Sin empresa' }}</p>
     </div>
+    <button v-if="authEnabled && isLoggedIn" class="logout" type="button" @click="logout()">Salir</button>
   </header>
+  <p v-if="!authEnabled" class="auth-notice" role="status">Login desactivado: estás usando el modo abierto local.</p>
   <main class="container">
     <RouterView />
   </main>
@@ -45,6 +48,8 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
   background: var(--color-primary);
   color: #fff;
 }
+.logout { margin-left: auto; border: 0; background: transparent; color: #fff; text-decoration: underline; }
+.auth-notice { margin: 12px 16px 0; padding: 10px 12px; border: 1px solid var(--color-accent); border-radius: var(--radius); background: #fff7ed; color: #9a3412; font-size: 13px; }
 .brand {
   font-weight: 700;
   font-size: 16px;

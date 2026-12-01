@@ -182,3 +182,19 @@ Oferta: `{"amountCents": 15000, "conditions": "Descarga con transpaleta", "expir
   mercancía fuera de `open`/`matched`, `422`.
 - `madeByMe` indica si la oferta es de la empresa `orgId` de la ruta.
 - Aceptar **no crea todavía la reserva** ni el cobro: llegan con E9 (`confirmBooking`).
+
+## Invitaciones de conductores (E2-3)
+
+El propietario o gestor de una empresa transportista puede generar invitaciones de un solo uso.
+El token se devuelve únicamente al crearla y no se almacena en claro.
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `POST` | `/api/organizations/{orgId}/driver-invitations` | Crea una invitación; cuerpo `{email?, expiresInHours?}` (1–720 h; 168 por defecto) |
+| `GET` | `/api/organizations/{orgId}/driver-invitations` | Lista invitaciones, con estado `PENDING`, `ACCEPTED`, `REVOKED` o `EXPIRED` |
+| `POST` | `/api/organizations/{orgId}/driver-invitations/{id}/revoke` | Revoca una pendiente (`204`) |
+| `POST` | `/api/invitations/{token}/accept` | Usuario autenticado acepta y se incorpora como `driver` |
+
+La respuesta de creación incluye `inviteUrl` (`juncan://invite/<token>` por defecto). Si se indicó
+email, el JWT del usuario que acepta debe contener el mismo email. Una invitación aceptada, revocada
+o caducada no puede reutilizarse.

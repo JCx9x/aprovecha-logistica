@@ -17,6 +17,7 @@ import {
   type VerificationDocumentType,
 } from '@/api/verification'
 import { useSessionStore } from '@/stores/session'
+import { createDriverInvitation, listDriverInvitations, revokeDriverInvitation, type DriverInvitation } from '@/api/invitations'
 
 // La empresa seleccionada aquí es la empresa activa de toda la web (cabecera).
 const session = useSessionStore()
@@ -25,6 +26,8 @@ const organizations = ref<Organization[]>([])
 const selectedId = ref<string>(session.orgId ?? '')
 const vehicles = ref<Vehicle[]>([])
 const verificationDocuments = ref<VerificationDocument[]>([])
+const driverInvitations = ref<DriverInvitation[]>([])
+const createdInviteUrl = ref('')
 const error = ref('')
 const selectedFile = ref<File | null>(null)
 const verificationForm = reactive<{
@@ -34,6 +37,7 @@ const verificationForm = reactive<{
 
 const newOrg = reactive<CreateOrganization>({ kind: 'carrier', legalName: '', taxId: '' })
 const newVehicle = reactive<CreateVehicle>({ plate: '', payloadKg: 24000, volumeM3: 90 })
+const invitationForm = reactive({ email: '', expiresInHours: 168 })
 
 async function run(action: () => Promise<void>) {
   error.value = ''
@@ -70,6 +74,25 @@ const addVehicle = () =>
 const loadVerification = async (id: string) => {
   verificationDocuments.value = session.isCarrier ? await listVerificationDocuments(id) : []
 }
+const loadInvitations = async (id: string) => {
+  driverInvitations.value = session.isCarrier ? await listDriverInvitations(id) : []
+}
+const inviteDriver = () => run(async () => {
+  const invitation = await createDriverInvitation(selectedId.value, {
+    email: invitationForm.email || undefined,
+    expiresInHours: invitationForm.expiresInHours,
+  })
+  createdInviteUrl.value = invitation.inviteUrl ?? ''
+  driverInvitations.value = await listDriverInvitations(selectedId.value)
+  invitationForm.email = ''
+})
+const copyInvite = () => run(async () => {
+  await navigator.clipboard.writeText(createdInviteUrl.value)
+})
+const revokeInvite = (id: string) => run(async () => {
+  await revokeDriverInvitation(selectedId.value, id)
+  driverInvitations.value = await listDriverInvitations(selectedId.value)
+})
 
 const onFileChange = (event: Event) => {
   selectedFile.value = (event.target as HTMLInputElement).files?.[0] ?? null
@@ -100,6 +123,8 @@ watch(
       vehicles.value = id ? await listVehicles(id) : []
       if (id) await loadVerification(id)
       else verificationDocuments.value = []
+      if (id) await loadInvitations(id)
+      else driverInvitations.value = []
     }),
   { immediate: true },
 )
@@ -139,6 +164,29 @@ onMounted(loadOrganizations)
         <label class="field">CIF/NIF <input v-model="newOrg.taxId" required /></label>
         <button class="btn btn-primary" type="submit">Crear empresa</button>
       </form>
+    </section>
+
+    <section v-if="selectedId && session.isCarrier" class="card">
+      <p class="eyebrow">Equipo</p>
+      <h2>Conductores</h2>
+      <p class="muted">Genera un enlace de un solo uso para que un conductor se una a esta empresa.</p>
+      <form class="form" @submit.prevent="inviteDriver">
+        <label class="field">Email (opcional)<input v-model="invitationForm.email" type="email" /></label>
+        <label class="field">Caducidad (horas)<input v-model.number="invitationForm.expiresInHours" type="number" min="1" max="720" required /></label>
+        <button class="btn btn-primary" type="submit">Generar invitación</button>
+      </form>
+      <div v-if="createdInviteUrl" class="invite-link">
+        <label class="field">Enlace para compartir<input :value="createdInviteUrl" readonly /></label>
+        <button class="btn" type="button" @click="copyInvite">Copiar enlace</button>
+      </div>
+      <ul v-if="driverInvitations.length" class="list invitation-list">
+        <li v-for="invitation in driverInvitations" :key="invitation.id">
+          <span>{{ invitation.invitedEmail || 'Cualquier email' }} · {{ invitation.status }}</span>
+          <span class="muted">Caduca {{ new Date(invitation.expiresAt).toLocaleDateString('es-ES') }}</span>
+          <button v-if="invitation.status === 'PENDING'" class="btn btn-small" type="button" @click="revokeInvite(invitation.id)">Revocar</button>
+        </li>
+      </ul>
+      <p v-else class="muted">No hay invitaciones.</p>
     </section>
 
     <section class="card">
@@ -316,4 +364,8 @@ onMounted(loadOrganizations)
   margin-top: 16px;
   padding-top: 16px;
 }
+.invite-link { display: flex; align-items: end; gap: 8px; margin-top: 16px; }
+.invite-link .field { flex: 1; }
+.invitation-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn-small { padding: 4px 8px; font-size: 12px; }
 </style>

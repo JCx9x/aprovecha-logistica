@@ -87,6 +87,10 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   del backend, hasta tener el proveedor de rutas.
 - **Coincidencia**: se abre como `/coincidencias/:id?viaje=…` (transportista) o `?envio=…`
   (cargador) y se busca en la lista de ese viaje o mercancía.
+- **Precio recomendado** (`components/PriceEstimateCard.vue`, E8-1): en la pantalla Coincidencia,
+  el importe recomendado con «Cómo se calcula» (las líneas de la API) y «Usar este precio»
+  (secundario), que lo pone en el importe de la oferta. Sin oferta pendiente de la otra parte,
+  es también el importe de partida y la base de los importes sugeridos.
 - **Negociación** (`api/offers.ts`, E8-2): la pantalla Coincidencia lee el historial de ofertas y
   ofrece lo que permite la API según la oferta pendiente. Sin oferta pendiente, «Enviar oferta»
   (naranja); con una de la otra parte, «Aceptar» (naranja, pide una segunda pulsación para

@@ -19,6 +19,7 @@ juncan/src/main/java/logistica/juncan/
 ├── bookings/        # módulo: reservas (BookingService.confirm al aceptar una oferta), pruebas de
 │                    #   recogida y entrega (DeliveryProofService), seguimiento GPS (TrackingService),
 │                    #   cancelación (CancellationPolicy) e incidencias (IncidentService)
+├── pricing/         # precio recomendado de una coincidencia (PriceFormula, PricingService, E8-1)
 ├── payments/        # cobro con Stripe Connect: cuenta Express, Checkout, webhooks y
 │                    #   transferencia al transportista (ver pagos.md)
 └── <modulo>/        # un paquete por dominio: bookings, payments, ...

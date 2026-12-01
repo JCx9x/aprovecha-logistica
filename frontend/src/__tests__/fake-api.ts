@@ -5,7 +5,7 @@
  */
 import { vi } from 'vitest'
 import type { Booking, BookingTracking } from '../api/bookings'
-import type { Match } from '../api/matches'
+import type { Match, PriceEstimate } from '../api/matches'
 import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
 import type { BookingPayment, PayoutAccount } from '../api/payments'
@@ -227,6 +227,36 @@ export const offer: Offer = {
   createdAt: '2026-12-01T09:00:00Z',
 }
 
+/** Precio recomendado de la coincidencia (E8-1). */
+export const priceEstimate: PriceEstimate = {
+  id: 'est-1',
+  matchId: match.id,
+  formulaVersion: 'coste-v1',
+  recommendedCents: 27000,
+  extraKm: 12.5,
+  extraMin: 11,
+  carriedKm: 248.8,
+  spaceShare: 0.1212,
+  weightShare: 0.1,
+  tollsCents: null,
+  handlingCents: 3000,
+  floorCents: 5000,
+  floorApplied: false,
+  estimated: true,
+  lines: [
+    {
+      concept: 'Espacio',
+      detail: '12 % del tráiler (4 de 33 posiciones) durante 248,8 km',
+      cents: 5397,
+    },
+    { concept: 'Desvío', detail: '12,5 km extra (unos 11 min)', cents: 2238 },
+    { concept: 'Peajes', detail: 'Sin datos hasta tener rutas de camión', cents: 0 },
+    { concept: 'Carga y descarga', detail: 'Recogida y entrega', cents: 3000 },
+    { concept: 'Margen del transportista', detail: '10 %', cents: 1064 },
+  ],
+  createdAt: '2026-12-01T09:00:00Z',
+}
+
 /** Reserva de la coincidencia, con la recogida ya hecha (el conductor salió de Valdepeñas). */
 export const booking: Booking = {
   id: 'booking-1',
@@ -356,6 +386,7 @@ const routes: Record<string, unknown> = {
   [`${api}/shipments/${shipment.id}`]: shipment,
   [`${api}/shipments/${shipment.id}/matches`]: [match],
   [`${api}/matches/${match.id}/offers`]: [offer],
+  [`${api}/matches/${match.id}/price-estimate`]: priceEstimate,
   [`${api}/bookings`]: [booking],
   [`${api}/bookings/${booking.id}`]: booking,
   [`${api}/bookings/${booking.id}/tracking`]: tracking,

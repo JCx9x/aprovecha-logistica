@@ -157,6 +157,36 @@ Alta de mercancía:
 - Cada coincidencia incluye `trip` y `shipment` con los datos operativos de la otra parte (sin
   contacto). `shipment` lleva también `pickupLocation` y `dropoffLocation` (`{"lat", "lon"}`).
 
+## Precio recomendado (E8-1)
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/organizations/{orgId}/matches/{matchId}/price-estimate` | Precio recomendado de la coincidencia con su explicación. Solo sus dos partes (si no, `404`) |
+
+Se calcula la primera vez que se pide y se guarda en `price_estimates` con todas sus entradas
+(`inputs`: parámetros de la fórmula, datos de la coincidencia y la explicación); se reutiliza
+mientras no cambien la versión de la fórmula ni sus parámetros. Respuesta: `recommendedCents`,
+`formulaVersion`, `extraKm`, `extraMin`, `carriedKm`, `spaceShare`, `weightShare`, `tollsCents`
+(`null`: sin datos), `handlingCents`, `floorCents`, `floorApplied`, `estimated` (km en línea recta
+por un factor de carretera) y `lines` (`concept`, `detail`, `cents`), la explicación que muestra la
+web.
+
+**Fórmula `coste-v1`** (parámetros por defecto entre paréntesis, configurables en
+`juncan.pricing.*`):
+
+```
+km con la carga = distancia en línea recta recogida → entrega × factor de carretera (1,25)
+km extra        = desvío de la coincidencia × factor de carretera
+espacio         = máx(posiciones / posiciones del vehículo, kg / carga útil) × km con la carga × coste/km (1,79 €)
+desvío          = km extra × coste/km
+carga y descarga = recogida + entrega (15 € cada una)
+precio          = (espacio + desvío + carga y descarga) × (1 + margen, 10 %), redondeado al euro
+                  y nunca por debajo del suelo: el del viaje (priceFloorCents) o 50 €
+```
+
+Los peajes y los km reales llegarán con las rutas de camión (E6-1); el coste por km es el del
+Observatorio de costes del transporte (T1 2026).
+
 ## Ofertas y negociación (E8-2)
 
 Solo las dos empresas de la coincidencia (la del viaje y la de la mercancía) ven y hacen ofertas;

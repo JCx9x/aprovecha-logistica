@@ -69,3 +69,36 @@ export const listShipmentMatches = (orgId: string, shipmentId: string) =>
 
 export const listTripMatches = (orgId: string, tripId: string) =>
   request<Match[]>(`${org(orgId)}/trips/${tripId}/matches`)
+
+/** Línea de la explicación del precio recomendado (importe en céntimos). */
+export interface PriceLine {
+  concept: string
+  detail: string
+  cents: number
+}
+
+/**
+ * Precio recomendado de aprovechamiento (E8-1) con su explicación. `estimated`: km en línea
+ * recta por un factor de carretera (sin rutas reales); `tollsCents` es `null` sin datos de peajes.
+ */
+export interface PriceEstimate {
+  id: string
+  matchId: string
+  formulaVersion: string
+  recommendedCents: number
+  extraKm: number
+  extraMin: number
+  carriedKm: number
+  spaceShare: number
+  weightShare: number
+  tollsCents: number | null
+  handlingCents: number
+  floorCents: number
+  floorApplied: boolean
+  estimated: boolean
+  lines: PriceLine[]
+  createdAt: string
+}
+
+export const getPriceEstimate = (orgId: string, matchId: string) =>
+  request<PriceEstimate>(`${org(orgId)}/matches/${matchId}/price-estimate`)

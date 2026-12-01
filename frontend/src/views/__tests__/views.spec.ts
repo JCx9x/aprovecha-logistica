@@ -265,6 +265,22 @@ describe('pantallas', () => {
     wrapper.unmount()
   })
 
+  it('Coincidencia muestra el precio recomendado con su cálculo y lo usa en la oferta', async () => {
+    const wrapper = await open('/coincidencias/match-1?envio=shp-1')
+    const card = wrapper.find('.estimate')
+    expect(card.text()).toContain('Precio recomendado')
+    expect(card.text()).toContain('270')
+    expect(card.find('.lines').exists()).toBe(false)
+    await card.find('.explain').trigger('click')
+    expect(card.findAll('.lines tr')).toHaveLength(5)
+    expect(card.text()).toContain('todavía no incluye peajes')
+
+    await card.find('.btn-secondary').trigger('click')
+    const input = wrapper.find('.counter input[type="number"]').element as HTMLInputElement
+    expect(input.value).toBe('270')
+    wrapper.unmount()
+  })
+
   it('Coincidencia envía una contraoferta con importe en céntimos y condiciones', async () => {
     const wrapper = await open('/coincidencias/match-1?envio=shp-1')
     await wrapper.find('.counter input[type="number"]').setValue(285)

@@ -10,6 +10,7 @@ Punto de entrada para personas y agentes. Las reglas comunes para agentes están
 | [arquitectura.md](arquitectura.md) | Visión general, stack, módulos, seguridad y configuración |
 | [backend.md](backend.md) | Estructura y convenciones Java/Spring, tests |
 | [api.md](api.md) | Endpoints REST implementados y formatos comunes |
+| [avisos.md](avisos.md) | Chat por coincidencia (STOMP) y avisos por bandeja, email (SMTP/Mailpit) y push (FCM) |
 | [pagos.md](pagos.md) | Cobro con Stripe Connect (modo de pruebas): modelo, comisión, claves y Stripe CLI en local |
 | [autenticacion.md](autenticacion.md) | Cognito (y Keycloak en desarrollo): cómo se valida el token, permisos por empresa, crear el user pool y probar |
 | [base-de-datos.md](base-de-datos.md) | Migraciones Flyway, unidades, PostGIS y conceptos clave |

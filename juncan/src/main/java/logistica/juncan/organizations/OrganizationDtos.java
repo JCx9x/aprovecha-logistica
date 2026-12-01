@@ -37,13 +37,19 @@ public final class OrganizationDtos {
     }
 
     /** Usuario actual y sus empresas (GET /api/me). */
-    public record MeResponse(UUID id, String email, String fullName, String locale, boolean operator,
+    public record MeResponse(UUID id, String email, String fullName, String phone, String locale, boolean operator,
             List<MembershipResponse> memberships) {
 
         static MeResponse from(User u, boolean operator, List<OrganizationService.MembershipView> memberships) {
-            return new MeResponse(u.getId(), u.getEmail(), u.getFullName(), u.getLocale(),
+            return new MeResponse(u.getId(), u.getEmail(), u.getFullName(), u.getPhone(), u.getLocale(),
                     operator, memberships.stream().map(MembershipResponse::from).toList());
         }
+    }
+
+    /** Teléfono de contacto: hasta 20 caracteres de dígitos, espacios, '+', '-' o paréntesis; vacío lo borra. */
+    public record UpdatePhoneRequest(
+            @Pattern(regexp = "^[0-9+()\\- ]{0,20}$",
+                    message = "Teléfono no válido") String phone) {
     }
 
     public record MembershipResponse(UUID orgId, String legalName, OrgKind kind, VerificationStatus verification,

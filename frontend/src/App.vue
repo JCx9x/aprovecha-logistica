@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
+import NotificationBell from '@/components/NotificationBell.vue'
 import { getCurrentUser } from '@/api/organizations'
 import { useSessionStore } from '@/stores/session'
 import { authEnabled, currentUser, isLoggedIn, logout } from '@/auth/oidc'
@@ -60,6 +61,7 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
           <span class="nav-short">Incid.</span>
         </RouterLink>
       </nav>
+      <NotificationBell v-if="!isPublic && (!authEnabled || isLoggedIn())" />
       <div v-if="!isPublic" class="company">
         <select
           v-if="session.organizations.length > 1"

@@ -19,6 +19,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             """)
     List<Booking> findByParty(@Param("orgId") UUID orgId);
 
+    Optional<Booking> findFirstByMatchIdOrderByConfirmedAtDesc(UUID matchId);
+
     /** Bloquea la reserva para que dos registros simultáneos de recogida o entrega no se pisen. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")

@@ -8,7 +8,8 @@ import { DEFAULT_PALLET_POSITIONS, useTrip } from '@web/composables/useTrip'
 import { tripStatusLabel, type TripStop } from '@web/api/trips'
 import { useSessionStore } from '@web/stores/session'
 import { formatDateTime, formatTime, legViews, nextStop, trailerSlots } from '@web/utils/trip'
-import { registerPush, type PushStatus } from '@/native/push'
+import { registerPushDevice } from '@web/api/notifications'
+import { pushPlatform, registerPush, type PushStatus } from '@/native/push'
 import { stopActivity } from '@/stop-activity'
 
 const session = useSessionStore()
@@ -45,7 +46,12 @@ const stops = computed(() => {
 // --- Avisos push (E10-2). TODO: enviar el token a la API cuando exista el endpoint.
 const pushStatus = ref<PushStatus | null>(null)
 async function enablePush() {
-  pushStatus.value = await registerPush((token) => console.info('Token push', token))
+  // E10-2: el backend guarda el token y manda ahí los avisos (ofertas, reservas, mensajes…)
+  pushStatus.value = await registerPush((token) =>
+    registerPushDevice(token, pushPlatform()).catch((e) =>
+      console.error('No se pudo guardar el token push', e),
+    ),
+  )
 }
 const pushMessages: Record<PushStatus, string> = {
   granted: 'Avisos activados.',

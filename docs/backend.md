@@ -22,6 +22,8 @@ juncan/src/main/java/logistica/juncan/
 ├── pricing/         # precio recomendado de una coincidencia (PriceFormula, PricingService, E8-1)
 ├── backoffice/      # operador: listas de viajes y mercancías, coincidencias manuales y
 │                    #   métricas del piloto (PilotMetricsQueries, SQL de solo lectura)
+├── chat/            # chat por coincidencia: REST, WebSocket STOMP en /ws (ver avisos.md)
+├── notifications/   # avisos: bandeja, email (EmailSender) y push (PushSender) a partir de eventos
 ├── settings/        # ajustes de la plataforma que cambia el operador (SettingsService, Setting);
 │                    #   los demás módulos los leen de aquí en vez de con @Value
 ├── payments/        # cobro con Stripe Connect: cuenta Express, Checkout, webhooks y
@@ -87,6 +89,13 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
   (`insert … on conflict do nothing`) y no con una entidad JPA. Solo se guardan dentro de una
   `tracking_sessions` activa; `juncan.tracking.retention-days` fija `purge_after` (falta la tarea
   que purga, E11-6).
+- **Eventos entre módulos**: un módulo publica un `record` (`OfferEvent`, `BookingStatusChanged`,
+  `PaymentReleased`, `ChatMessagePosted`) dentro de su transacción y los demás lo escuchan con
+  `@TransactionalEventListener(AFTER_COMMIT)`. Lo que escriba un escuchador va en una
+  transacción nueva (`REQUIRES_NEW`) y no puede deshacer la operación que lo provocó.
+- **Proveedores externos sin AWS**: email y push pasan por interfaces (`EmailSender`,
+  `PushSender`) con una implementación que solo escribe en el log cuando no hay configuración;
+  igual que el almacenamiento de ficheros. Ver [avisos.md](avisos.md).
 - **Usuario actual**: `organizations.CurrentUserService.currentUserId()` devuelve el id de
   `users` del `sub` del JWT y lo da de alta la primera vez; con el perfil `local` usa un usuario
   de desarrollo fijo (`cognito_sub = local-dev`).

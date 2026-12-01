@@ -115,8 +115,9 @@ Mientras no estén configurados, el botón «Activar avisos» informa de que no 
    y sube la clave APNs a Firebase.
 3. Compila con `VITE_PUSH_ENABLED=true`.
 
-El token se recibe en `src/native/push.ts`; falta el endpoint del backend que lo guarde
-(historia E10-2).
+El token se recibe en `src/native/push.ts` y se guarda en el backend con
+`POST /api/me/push-devices` (E10-2). En iOS hace falta el token de Firebase, no el de APNs: ver
+[avisos.md](avisos.md#push-con-fcm).
 
 ## Datos
 
@@ -138,7 +139,7 @@ El token se recibe en `src/native/push.ts`; falta el endpoint del backend que lo
 
 ## Pendiente
 
-- Guardar el token push (E10-2) y subir las fotos directamente a S3 con URL prefirmada cuando
+- Dar de baja el token push al cerrar sesión y subir las fotos directamente a S3 con URL prefirmada cuando
   haya bucket (hoy van por la API).
 - Login con Cognito en la app (INF-3) y viaje asignado al conductor (`driverId`, E1-5).
 - Marcar llegada y salida de cada parada: falta el endpoint.

@@ -21,8 +21,8 @@ Contexto de producto en [docs/producto/](docs/producto/).
 - `frontend/` — web en Vue 3 + Vite + TypeScript, con Vue Router y Pinia.
 - `mobile/` — app del conductor (iOS y Android) con Capacitor; reutiliza `frontend/src` con el
   alias `@web`. Proyectos nativos en `mobile/android/` y `mobile/ios/`.
-- `docker-compose.yml` — entorno local: `db` (PostGIS), `backend` (build de `juncan/`) y
-  `frontend` (Vite en :5173). `docker-compose.auth.yml` se superpone para probar el login con
+- `docker-compose.yml` — entorno local: `db` (PostGIS), `backend` (build de `juncan/`),
+  `frontend` (Vite en :5173) y `mailpit` (correos de los avisos en :8025). `docker-compose.auth.yml` se superpone para probar el login con
   Keycloak (realm de desarrollo en `keycloak/`).
 - `.github/workflows/ci.yml` — CI de backend, frontend y app móvil; `mobile-native.yml` compila
   el APK de Android (y iOS a mano).
@@ -31,6 +31,7 @@ Contexto de producto en [docs/producto/](docs/producto/).
   - [docs/arquitectura.md](docs/arquitectura.md): visión general, módulos, stack y despliegue en AWS.
   - [docs/backend.md](docs/backend.md): estructura y convenciones Java/Spring.
   - [docs/api.md](docs/api.md): endpoints REST implementados.
+  - [docs/avisos.md](docs/avisos.md): chat entre las partes (WebSocket STOMP) y avisos por email y push con proveedores intercambiables.
   - [docs/pagos.md](docs/pagos.md): cobro con Stripe Connect (solo modo de pruebas) y cómo probarlo en local.
   - [docs/autenticacion.md](docs/autenticacion.md): Cognito (Keycloak en desarrollo), permisos por empresa y cómo configurarlo.
   - [docs/base-de-datos.md](docs/base-de-datos.md): migraciones, unidades y PostGIS.

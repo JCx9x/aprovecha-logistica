@@ -200,6 +200,11 @@ public class BookingService {
         return "%d,%02d €".formatted(cents / 100, cents % 100);
     }
 
+    /** Reserva nacida de una coincidencia, si ya se aceptó una oferta (para el chat). */
+    public java.util.Optional<Booking> findByMatch(UUID matchId) {
+        return bookings.findFirstByMatchIdOrderByConfirmedAtDesc(matchId);
+    }
+
     /** Reservas de la empresa (como transportista o cargador), filtrables por estado y coincidencia. */
     public List<BookingResponse> findByParty(UUID orgId, BookingStatus status, UUID matchId) {
         return bookings.findByParty(orgId).stream()

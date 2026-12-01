@@ -5,6 +5,8 @@
  */
 import { vi } from 'vitest'
 import type { Booking, BookingTracking } from '../api/bookings'
+import type { Conversation } from '../api/chat'
+import type { AppNotification } from '../api/notifications'
 import type { Match, PriceEstimate } from '../api/matches'
 import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
@@ -376,6 +378,40 @@ export const payoutAccount: PayoutAccount = {
   payoutsEnabled: false,
 }
 
+/** Chat de la coincidencia (E10-1): un mensaje del cargador y la reserva ya hecha. */
+export const conversation: Conversation = {
+  matchId: 'match-1',
+  bookingId: 'booking-1',
+  counterpart: { orgId: 'org-2', legalName: 'Distribuciones Sur S.A.' },
+  contacts: [{ fullName: 'Lucía Martín', role: 'owner', phone: '+34 600 111 222' }],
+  unread: 0,
+  messages: [
+    {
+      id: 1,
+      matchId: 'match-1',
+      senderOrgId: 'org-2',
+      senderName: 'Lucía Martín',
+      body: '¿Podéis cargar a las 8?',
+      createdAt: '2026-12-01T09:00:00Z',
+      readAt: '2026-12-01T09:01:00Z',
+    },
+  ],
+}
+
+/** Avisos del usuario (E10-2): una oferta sin leer. */
+export const notifications: AppNotification[] = [
+  {
+    id: 7,
+    kind: 'offer_received',
+    orgId: ORG,
+    title: 'Nueva oferta: 300 €',
+    body: 'Distribuciones Sur S.A. te propone 300 € por la carga Valdepeñas → Córdoba.',
+    link: '/coincidencias/match-1?viaje=trip-1',
+    readAt: null,
+    createdAt: '2026-12-01T09:05:00Z',
+  },
+]
+
 const setting = (
   key: SettingKey,
   value: number,
@@ -416,6 +452,11 @@ const routes: Record<string, unknown> = {
   [`${api}/tracking/sessions`]: [],
   [`${api}/bookings/${booking.id}/payment`]: payment,
   [`${api}/payout-account`]: payoutAccount,
+  [`${api}/matches/match-1/conversation`]: conversation,
+  [`${api}/matches/match-1/messages`]: [],
+  '/api/me/notifications': notifications,
+  '/api/me/notifications/unread-count': { count: 1 },
+  '/api/me/notification-settings': { emailEnabled: true, pushEnabled: true },
   '/api/operator/settings': platformSettings,
 }
 
@@ -482,6 +523,23 @@ export function installFakeApi(overrides: Record<string, unknown> = {}) {
             outcome: null,
             resolution: null,
           })
+        }
+        if (path.endsWith('/messages')) {
+          const body = JSON.parse(String(init.body)) as { body: string }
+          return json(201, {
+            ...conversation.messages[0]!,
+            id: 2,
+            senderOrgId: ORG,
+            senderName: 'Yo',
+            body: body.body,
+          })
+        }
+        if (
+          path.endsWith('/read') ||
+          path.endsWith('/read-all') ||
+          path.includes('/push-devices')
+        ) {
+          return json(204, undefined)
         }
         if (path.endsWith('/offers')) return json(201, { ...offer, id: 'offer-2', madeByMe: true })
         if (path.includes('/offers/')) {

@@ -20,6 +20,8 @@ export default defineConfig({
     proxy: {
       '/api': apiTarget,
       '/actuator': apiTarget,
+      // Chat en tiempo real (STOMP sobre WebSocket)
+      '/ws': { target: apiTarget, ws: true },
     },
     // En Docker (volumen montado) los cambios se detectan por sondeo.
     watch: process.env.CHOKIDAR_USEPOLLING ? { usePolling: true } : undefined,

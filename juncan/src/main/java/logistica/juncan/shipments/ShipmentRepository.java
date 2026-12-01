@@ -15,6 +15,9 @@ public interface ShipmentRepository extends JpaRepository<Shipment, UUID> {
 
     List<Shipment> findByIdIn(Collection<UUID> ids);
 
+    /** Mercancías de todas las empresas en esos estados (backoffice, E5-1). */
+    List<Shipment> findByStatusInOrderByCreatedAtDesc(Collection<ShipmentStatus> statuses);
+
     @EntityGraph(attributePaths = "items")
     Optional<Shipment> findByIdAndOrgId(UUID id, UUID orgId);
 }

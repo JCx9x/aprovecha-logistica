@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import OperatorNav from '@/components/OperatorNav.vue'
 import {
   approveVerificationDocument,
   listPendingVerificationDocuments,
@@ -69,6 +70,7 @@ onMounted(load)
     </div>
     <button class="btn" type="button" :disabled="loading" @click="load">Actualizar</button>
   </div>
+  <OperatorNav />
 
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <div v-if="loading" class="card muted">Cargando documentos pendientes…</div>
@@ -88,9 +90,18 @@ onMounted(load)
         <span class="badge badge-warning">{{ verificationStatusLabel[document.status] }}</span>
       </div>
       <dl class="document-details">
-        <div><dt>Tipo MIME</dt><dd>{{ document.contentType }}</dd></div>
-        <div><dt>Tamaño</dt><dd>{{ document.sizeBytes.toLocaleString('es-ES') }} bytes</dd></div>
-        <div><dt>Caducidad</dt><dd>{{ formatDate(document.expiresOn) }}</dd></div>
+        <div>
+          <dt>Tipo MIME</dt>
+          <dd>{{ document.contentType }}</dd>
+        </div>
+        <div>
+          <dt>Tamaño</dt>
+          <dd>{{ document.sizeBytes.toLocaleString('es-ES') }} bytes</dd>
+        </div>
+        <div>
+          <dt>Caducidad</dt>
+          <dd>{{ formatDate(document.expiresOn) }}</dd>
+        </div>
       </dl>
       <div class="review-actions">
         <button class="btn btn-secondary" type="button" @click="approve(document.id)">

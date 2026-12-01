@@ -78,6 +78,15 @@ public class Match {
         return m;
     }
 
+    /** Coincidencia creada a mano por el operador (E5-2). */
+    static Match manual(UUID tripId, UUID shipmentId, int fromLegIdx, int toLegIdx, int detourM, BigDecimal score,
+            UUID operatorId) {
+        Match m = auto(tripId, shipmentId, fromLegIdx, toLegIdx, detourM, score);
+        m.origin = MatchOrigin.MANUAL;
+        m.createdBy = operatorId;
+        return m;
+    }
+
     /** Una oferta abre la negociación; aceptarla la cierra. */
     void startNegotiation() {
         if (status == MatchStatus.SUGGESTED || status == MatchStatus.CONTACTED) {

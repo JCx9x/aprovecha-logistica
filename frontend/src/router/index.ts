@@ -44,6 +44,16 @@ const router = createRouter({
       component: () => import('../views/OrganizationsView.vue'),
     },
     {
+      path: '/operador/backoffice',
+      name: 'backoffice',
+      component: () => import('../views/BackofficeView.vue'),
+    },
+    {
+      path: '/operador/metricas',
+      name: 'pilot-metrics',
+      component: () => import('../views/PilotMetricsView.vue'),
+    },
+    {
       path: '/operador/verificacion',
       name: 'verification-review',
       component: () => import('../views/VerificationReviewView.vue'),

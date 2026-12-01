@@ -31,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class MatchingService {
 
     public static final int DEFAULT_RADIUS_KM = 30;
+    /** Radio con el que el operador puede casar a mano: más amplio que el automático. */
+    public static final int MANUAL_RADIUS_KM = 100;
 
     /** Coincidencia con el viaje y la mercancía, para mapear a la respuesta. */
     public record MatchView(Match match, Trip trip, Shipment shipment) {
@@ -74,6 +76,39 @@ public class MatchingService {
             shipments.markMatched(shipmentId);
         }
         return views(found);
+    }
+
+    /**
+     * Coincidencia manual del operador (E5-2): propone a las dos partes un viaje para una
+     * mercancía. El viaje tiene que pasar el mismo filtro que el matching automático (cerca de
+     * recogida y entrega, en orden, en fecha y con hueco en los tramos) con un radio de
+     * {@value #MANUAL_RADIUS_KM} km; si no, {@code 422}. La comprobación de operador la hace quien
+     * llama. Pendiente: avisar a las partes (E10-2).
+     */
+    @Transactional
+    public MatchView createManual(UUID tripId, UUID shipmentId, UUID operatorId) {
+        Shipment shipment = shipments.findByIds(List.of(shipmentId)).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("Mercancía", shipmentId));
+        Trip trip = trips.findByIds(List.of(tripId)).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("Viaje", tripId));
+        if (shipment.getStatus() != ShipmentStatus.OPEN && shipment.getStatus() != ShipmentStatus.MATCHED) {
+            throw new BusinessRuleException("La mercancía no está publicada o ya está reservada");
+        }
+        if (!trip.getStatus().isOpenForMatching()) {
+            throw new BusinessRuleException("El viaje no está publicado");
+        }
+        if (matches.findByTripIdAndShipmentId(tripId, shipmentId).isPresent()) {
+            throw new BusinessRuleException("Ya existe una coincidencia entre ese viaje y esa mercancía");
+        }
+        Candidate c = matches.findCandidates(shipmentId, MANUAL_RADIUS_KM * 1000).stream()
+                .filter(x -> x.getTripId().equals(tripId)).findFirst()
+                .orElseThrow(() -> new BusinessRuleException(
+                        "El viaje no pasa cerca de la recogida y la entrega, no va en fecha o no tiene hueco"));
+        Match match = matches.saveAndFlush(Match.manual(tripId, shipmentId, c.getFromLegIdx(), c.getToLegIdx(),
+                c.getDetourM(), score(c), operatorId));
+        entityManager.refresh(match);
+        shipments.markMatched(shipmentId);
+        return views(List.of(match)).getFirst();
     }
 
     /** Coincidencias de una mercancía del cargador (lado cargador). */

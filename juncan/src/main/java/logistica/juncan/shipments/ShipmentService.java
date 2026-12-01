@@ -49,6 +49,14 @@ public class ShipmentService {
         return ids.isEmpty() ? List.of() : shipments.findByIdIn(ids);
     }
 
+    /**
+     * Mercancías publicadas sin reservar de todas las empresas: solo para el operador (backoffice,
+     * E5-1); la comprobación de operador la hace quien llama.
+     */
+    public List<Shipment> findOpenForOperator() {
+        return shipments.findByStatusInOrderByCreatedAtDesc(List.of(ShipmentStatus.OPEN, ShipmentStatus.MATCHED));
+    }
+
     /** El matching encontró al menos una coincidencia: {@code open → matched}. */
     @Transactional
     public void markMatched(UUID shipmentId) {

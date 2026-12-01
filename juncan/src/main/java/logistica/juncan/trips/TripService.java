@@ -82,6 +82,15 @@ public class TripService {
         return new TripDetails(trip, legs.findByTripIdOrderByIdx(tripId));
     }
 
+    /**
+     * Viajes publicados o en curso de todas las empresas, con sus tramos: solo para el operador
+     * (backoffice, E5-1); la comprobación de operador la hace quien llama.
+     */
+    public List<TripDetails> findOpenForOperator() {
+        return trips.findByStatusInOrderByDepartureAt(List.of(TripStatus.PUBLISHED, TripStatus.IN_PROGRESS))
+                .stream().map(t -> new TripDetails(t, legs.findByTripIdOrderByIdx(t.getId()))).toList();
+    }
+
     @Transactional
     public TripDetails create(UUID orgId, CreateTripRequest request) {
         Organization org = organizations.get(orgId);

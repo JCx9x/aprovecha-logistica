@@ -18,6 +18,8 @@ juncan/src/main/java/logistica/juncan/
 ├── matching/        # módulo: coincidencias viaje × mercancía (MatchingService) y ofertas
 ├── bookings/        # módulo: reservas (BookingService.confirm al aceptar una oferta), pruebas de
 │                    #   recogida y entrega (DeliveryProofService) y seguimiento GPS (TrackingService)
+├── backoffice/      # operador: listas de viajes y mercancías, coincidencias manuales y
+│                    #   métricas del piloto (PilotMetricsQueries, SQL de solo lectura)
 ├── payments/        # cobro con Stripe Connect: cuenta Express, Checkout, webhooks y
 │                    #   transferencia al transportista (ver pagos.md)
 └── <modulo>/        # un paquete por dominio: bookings, payments, ...

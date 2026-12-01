@@ -149,6 +149,103 @@ describe('pantallas', () => {
     wrapper.unmount()
   })
 
+  it('Backoffice: el operador elige viaje y mercancía y crea una coincidencia manual', async () => {
+    fetchMock = installFakeApi({
+      '/api/operator/trips': [
+        {
+          id: 'trip-9',
+          orgId: 'org-2',
+          orgName: 'Camiones Ejemplo S.L.',
+          status: 'published',
+          departureAt: '2026-12-10T06:00:00Z',
+          originAddress: 'Albacete',
+          destinationAddress: 'Cádiz',
+          stops: [
+            { address: 'Albacete', location: { lat: 38.9943, lon: -1.8585 } },
+            { address: 'Cádiz', location: { lat: 36.5271, lon: -6.2886 } },
+          ],
+          freePositions: [12],
+          minFreePositions: 12,
+          maxDetourKm: 40,
+          priceFloorCents: null,
+        },
+      ],
+      '/api/operator/shipments': [
+        {
+          id: 'shp-9',
+          orgId: 'org-3',
+          orgName: 'Cargas del Sur S.L.',
+          status: 'open',
+          pickupAddress: 'Córdoba',
+          pickupLocation: { lat: 37.8882, lon: -4.7794 },
+          pickupFrom: '2026-12-10T08:00:00Z',
+          pickupTo: '2026-12-10T12:00:00Z',
+          dropoffAddress: 'Sevilla',
+          dropoffLocation: { lat: 37.3891, lon: -5.9845 },
+          dropoffFrom: '2026-12-10T14:00:00Z',
+          dropoffTo: '2026-12-10T20:00:00Z',
+          totalPositions: 4,
+          totalWeightKg: 2500,
+          totalVolumeM3: 6,
+          targetPriceCents: 18000,
+          createdAt: '2026-12-01T09:00:00Z',
+        },
+      ],
+    })
+    const wrapper = await open('/operador/backoffice')
+    expect(wrapper.find('h1').text()).toBe('Viajes y mercancías abiertos')
+    expect(wrapper.findAll('.map .trip')).toHaveLength(1)
+    expect(wrapper.findAll('.map .shipment')).toHaveLength(1)
+    const create = wrapper.find('.proposal .btn-primary')
+    expect(create.attributes('disabled')).toBeDefined()
+
+    const items = wrapper.findAll('.items .item')
+    await items[0]!.trigger('click')
+    await wrapper.find('.map .shipment').trigger('click')
+    expect(wrapper.find('.proposal').text()).toContain('Córdoba → Sevilla')
+    await create.trigger('click')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/operator/matches'])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toEqual({
+      tripId: 'trip-9',
+      shipmentId: 'shp-9',
+    })
+    expect(wrapper.find('.success').text()).toContain('Coincidencia creada')
+    wrapper.unmount()
+  })
+
+  it('Métricas del piloto muestra la tasa de cierre y el precio medio', async () => {
+    fetchMock = installFakeApi({
+      '/api/operator/metrics': {
+        from: '2026-09-02',
+        to: '2026-12-01',
+        corridor: null,
+        tripsPublished: 14,
+        shipmentsPublished: 30,
+        matches: 20,
+        manualMatches: 5,
+        bookings: 7,
+        cancelledBookings: 1,
+        deliveredBookings: 4,
+        closeRate: 0.35,
+        avgPriceCents: 26500,
+        avgPricePerPalletCents: 4400,
+        avgHoursToMatch: 18.5,
+        openIncidents: 1,
+      },
+    })
+    const wrapper = await open('/operador/metricas')
+    expect(wrapper.find('h1').text()).toBe('Métricas del piloto')
+    const text = wrapper.find('.tiles').text()
+    expect(text).toContain('35 %')
+    expect(text).toContain('265')
+    expect(text).toContain('18,5 h')
+    expect(text).toContain('5 manuales')
+    wrapper.unmount()
+  })
+
   it('Empresas: el transportista activa los cobros con Stripe', async () => {
     const wrapper = await open('/empresas')
     const card = wrapper.find('.payout-card')

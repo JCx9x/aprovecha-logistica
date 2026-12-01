@@ -373,6 +373,7 @@ export function installFakeApi(overrides: Record<string, unknown> = {}) {
         if (path.endsWith('/payment/checkout') || path.includes('/payout-account/')) {
           return json(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' })
         }
+        if (path === '/api/operator/matches') return json(201, { ...match, origin: 'manual' })
         if (path.endsWith('/offers')) return json(201, { ...offer, id: 'offer-2', madeByMe: true })
         if (path.includes('/offers/')) {
           const status = { accept: 'accepted', reject: 'rejected', withdraw: 'withdrawn' }

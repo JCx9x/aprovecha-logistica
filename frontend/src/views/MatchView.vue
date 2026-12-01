@@ -2,8 +2,16 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import PriceEstimateCard from '@/components/PriceEstimateCard.vue'
 import { DEFAULT_PALLET_POSITIONS, useTrip } from '@/composables/useTrip'
-import { listShipmentMatches, listTripMatches, matchStatusLabel, type Match } from '@/api/matches'
+import {
+  getPriceEstimate,
+  listShipmentMatches,
+  listTripMatches,
+  matchStatusLabel,
+  type Match,
+  type PriceEstimate,
+} from '@/api/matches'
 import { listBookings } from '@/api/bookings'
 import {
   acceptOffer,
@@ -90,6 +98,13 @@ async function loadOffers() {
 }
 watch(match, () => loadOffers().catch((e) => (actionError.value = errorText(e))))
 
+/** Precio recomendado (E8-1); si falla, la negociación sigue sin él. */
+const estimate = ref<PriceEstimate | null>(null)
+watch(match, async (m) => {
+  const orgId = session.orgId
+  estimate.value = orgId && m ? await getPriceEstimate(orgId, m.id).catch(() => null) : null
+})
+
 const pending = computed(() => offers.value.find((o) => o.status === 'pending'))
 const theirPending = computed(() =>
   pending.value && !pending.value.madeByMe ? pending.value : null,
@@ -102,8 +117,13 @@ const closed = computed(() =>
 const otherParty = computed(() => (side.value === 'carrier' ? 'cargador' : 'transportista'))
 const history = computed(() => [...offers.value].reverse())
 
-/** Importe de referencia: la oferta pendiente de la otra parte o el precio orientativo. */
-const reference = computed(() => theirPending.value?.amountCents ?? price.value)
+/**
+ * Importe de referencia: la oferta pendiente de la otra parte, el precio recomendado o el precio
+ * orientativo del cargador.
+ */
+const reference = computed(
+  () => theirPending.value?.amountCents ?? estimate.value?.recommendedCents ?? price.value,
+)
 const counterEuros = ref<number | null>(null)
 watch(reference, (p) => (counterEuros.value = p != null ? p / 100 : null), { immediate: true })
 const suggestions = computed(() => {
@@ -344,6 +364,13 @@ function withdraw() {
               <p v-else class="strong">Sin precio orientativo: a negociar</p>
             </div>
           </div>
+
+          <PriceEstimateCard
+            v-if="estimate"
+            :estimate="estimate"
+            :can-use="!closed && !myPending"
+            @use="(cents) => (counterEuros = cents / 100)"
+          />
 
           <p v-if="actionError" class="error small" role="alert">{{ actionError }}</p>
 

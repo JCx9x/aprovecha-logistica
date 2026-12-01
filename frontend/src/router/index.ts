@@ -59,6 +59,11 @@ const router = createRouter({
       component: () => import('../views/VerificationReviewView.vue'),
     },
     {
+      path: '/operador/ajustes',
+      name: 'platform-settings',
+      component: () => import('../views/PlatformSettingsView.vue'),
+    },
+    {
       path: '/operador/incidencias',
       name: 'incident-review',
       component: () => import('../views/IncidentReviewView.vue'),

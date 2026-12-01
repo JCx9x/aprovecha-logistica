@@ -50,7 +50,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @SpringBootTest(properties = {
         "juncan.payments.stripe.secret-key=sk_test_ficticia",
         "juncan.payments.stripe.webhook-secret=whsec_tests",
-        "juncan.bookings.cancellation.free-hours=1000000"})
+        "juncan.bookings.cancellation.free-hours=1000000",
+        "juncan.payments.payout-delay-hours=0"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class CancellationAndIncidentPaymentApiIntegrationTest {

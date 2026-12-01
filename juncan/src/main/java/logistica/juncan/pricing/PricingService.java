@@ -15,9 +15,12 @@ import logistica.juncan.pricing.PriceFormula.Input;
 import logistica.juncan.pricing.PriceFormula.Result;
 import logistica.juncan.pricing.PricingDtos.PriceEstimateResponse;
 import logistica.juncan.pricing.PricingDtos.PriceLine;
+import logistica.juncan.settings.Setting;
+import logistica.juncan.settings.SettingsService;
 import logistica.juncan.shipments.Shipment;
 import logistica.juncan.trips.Trip;
 import org.locationtech.jts.geom.Point;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,15 +37,24 @@ public class PricingService {
 
     private final MatchingService matching;
     private final VehicleService vehicles;
-    private final PriceFormula formula;
+    private final SettingsService settings;
+    private final BigDecimal roadFactor;
+    private final int handlingPerStopCents;
+    private final int avgSpeedKmh;
     private final PriceEstimateRepository estimates;
     private final EntityManager entityManager;
 
-    public PricingService(MatchingService matching, VehicleService vehicles, PriceFormula formula,
-            PriceEstimateRepository estimates, EntityManager entityManager) {
+    public PricingService(MatchingService matching, VehicleService vehicles, SettingsService settings,
+            PriceEstimateRepository estimates, EntityManager entityManager,
+            @Value("${juncan.pricing.road-factor:1.25}") BigDecimal roadFactor,
+            @Value("${juncan.pricing.handling-per-stop-cents:1500}") int handlingPerStopCents,
+            @Value("${juncan.pricing.avg-speed-kmh:70}") int avgSpeedKmh) {
         this.matching = matching;
         this.vehicles = vehicles;
-        this.formula = formula;
+        this.settings = settings;
+        this.roadFactor = roadFactor;
+        this.handlingPerStopCents = handlingPerStopCents;
+        this.avgSpeedKmh = avgSpeedKmh;
         this.estimates = estimates;
         this.entityManager = entityManager;
     }
@@ -50,15 +62,23 @@ public class PricingService {
     @Transactional
     public PriceEstimateResponse estimate(UUID orgId, UUID matchId) {
         MatchView view = matching.get(orgId, matchId);
+        PriceFormula formula = formula();
         String key = formula.key();
         PriceEstimate estimate = estimates
                 .findFirstByMatchIdAndFormulaVersionOrderByCreatedAtDesc(matchId, PriceFormula.VERSION)
                 .filter(e -> key.equals(e.getInputs().get("key")))
-                .orElseGet(() -> calculate(view, key));
+                .orElseGet(() -> calculate(view, formula, key));
         return toResponse(estimate);
     }
 
-    private PriceEstimate calculate(MatchView view, String key) {
+    /** Fórmula con los ajustes vigentes del operador (coste por km, margen y mínimo). */
+    private PriceFormula formula() {
+        return new PriceFormula(settings.integer(Setting.PRICING_COST_PER_KM_CENTS), roadFactor,
+                handlingPerStopCents, settings.decimal(Setting.PRICING_MARGIN_PERCENT),
+                settings.integer(Setting.PRICING_MINIMUM_CENTS), avgSpeedKmh);
+    }
+
+    private PriceEstimate calculate(MatchView view, PriceFormula formula, String key) {
         Match match = view.match();
         Trip trip = view.trip();
         Shipment shipment = view.shipment();

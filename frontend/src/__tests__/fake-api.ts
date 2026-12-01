@@ -9,6 +9,7 @@ import type { Match, PriceEstimate } from '../api/matches'
 import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
 import type { BookingPayment, PayoutAccount } from '../api/payments'
+import type { PlatformSetting, PlatformSettings, SettingKey } from '../api/settings'
 import type { Shipment, ShipmentSummary } from '../api/shipments'
 import type { Trip, TripSummary } from '../api/trips'
 import type { Vehicle } from '../api/vehicles'
@@ -359,6 +360,7 @@ export const payment: BookingPayment = {
   canPay: false,
   heldAt: '2026-12-01T10:05:00Z',
   releasedAt: null,
+  releaseAfter: null,
   refundedCents: 0,
   refundedAt: null,
   blockedByIncident: false,
@@ -372,6 +374,27 @@ export const payoutAccount: PayoutAccount = {
   detailsSubmitted: false,
   transfersActive: false,
   payoutsEnabled: false,
+}
+
+const setting = (
+  key: SettingKey,
+  value: number,
+  min: number,
+  max: number,
+  decimal = false,
+): PlatformSetting => ({ key, value, defaultValue: value, min, max, decimal, updatedAt: null })
+
+/** Ajustes de la plataforma (backoffice): todos con su valor por defecto. */
+export const platformSettings: PlatformSettings = {
+  settings: [
+    setting('bookingFeePercent', 5, 0, 50, true),
+    setting('cancellationFreeHours', 24, 0, 720),
+    setting('cancellationLateFeePercent', 20, 0, 100, true),
+    setting('payoutDelayHours', 24, 0, 720),
+    setting('pricingCostPerKmCents', 179, 1, 10000),
+    setting('pricingMarginPercent', 10, 0, 100, true),
+    setting('pricingMinimumCents', 5000, 0, 1000000),
+  ],
 }
 
 const api = `/api/organizations/${ORG}`
@@ -393,6 +416,7 @@ const routes: Record<string, unknown> = {
   [`${api}/tracking/sessions`]: [],
   [`${api}/bookings/${booking.id}/payment`]: payment,
   [`${api}/payout-account`]: payoutAccount,
+  '/api/operator/settings': platformSettings,
 }
 
 const json = (status: number, body: unknown) => ({
@@ -412,6 +436,22 @@ export function installFakeApi(overrides: Record<string, unknown> = {}) {
   const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<ReturnType<typeof json>>>(
     async (url, init) => {
       const path = url.split('?')[0]!
+      if (init?.method === 'PUT' && path === '/api/operator/settings') {
+        const { values } = JSON.parse(init.body as string) as {
+          values: Record<string, number | null>
+        }
+        return json(200, {
+          settings: platformSettings.settings.map((s) =>
+            s.key in values
+              ? {
+                  ...s,
+                  value: values[s.key] ?? s.defaultValue,
+                  updatedAt: values[s.key] == null ? null : '2026-12-01T12:00:00Z',
+                }
+              : s,
+          ),
+        })
+      }
       if (init?.method === 'POST') {
         if (path.endsWith('/matches/search')) return json(200, [match])
         if (path.endsWith('/payment/checkout') || path.includes('/payout-account/')) {

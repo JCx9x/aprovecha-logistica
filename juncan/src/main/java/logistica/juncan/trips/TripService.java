@@ -257,6 +257,31 @@ public class TripService {
         return new TripDetails(trip, tripLegs);
     }
 
+    /**
+     * Quita del viaje la carga de una reserva cancelada (E9-4) con sus paradas de recogida y
+     * entrega, y regenera los tramos: la capacidad vuelve a estar libre. Bloquea el viaje como
+     * {@link #addBookingLoad}. Si la reserva no tiene carga en el viaje, no hace nada.
+     */
+    @Transactional
+    public void removeBookingLoad(UUID tripId, UUID bookingId) {
+        Trip trip = trips.findById(tripId).orElseThrow(() -> new NotFoundException("Viaje", tripId));
+        entityManager.refresh(trip, LockModeType.PESSIMISTIC_WRITE);
+        TripLoad load = trip.getLoads().stream().filter(l -> bookingId.equals(l.getBookingId())).findFirst()
+                .orElse(null);
+        if (load == null) {
+            return;
+        }
+        // Los tramos apuntan a las paradas: se borran antes que ellas (Hibernate ejecuta los
+        // orphanRemoval antes que los demás borrados del flush).
+        legs.deleteAll(legs.findByTripIdOrderByIdx(trip.getId()));
+        legs.flush();
+        trip.removeLoad(load);
+        trip.setRoute(GeoPoint.line(sortedStops(trip).stream().map(TripStop::getLocation).toArray(Point[]::new)));
+        entityManager.flush();
+        capacity.regenerate(trip, vehicles.getOwned(trip.getOrgId(), trip.getVehicleId()));
+        trips.updateRouteLength(trip.getId());
+    }
+
     private static List<TripStop> sortedStops(Trip trip) {
         return trip.getStops().stream().sorted(Comparator.comparing(TripStop::getSeq)).toList();
     }

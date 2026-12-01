@@ -1,4 +1,4 @@
-# Pagos con Stripe Connect (E9-1, E9-2)
+# Pagos con Stripe Connect (E9-1, E9-2, E9-4, E11-4)
 
 > **Solo modo de pruebas.** Hasta que el abogado valide la figura legal (intermediario, posible
 > autorización de agencia de transporte; ver [producto/decisiones-abiertas.md](producto/decisiones-abiertas.md)),
@@ -46,7 +46,46 @@ Cargador ──paga el precio──▶ Stripe (saldo de la plataforma, retenido)
    `failureReason` y el operador lo reintenta con `POST /api/operator/bookings/{id}/payment/release`.
 
 Estados del pago (`payment_status`): `pending → held → released`, con `failed` (se puede volver
-a pagar) y `refunded` (reembolso total hecho desde el panel de Stripe, webhook `charge.refunded`).
+a pagar) y `refunded` (reembolsado al cargador por cancelación o incidencia, o reembolso total
+desde el panel de Stripe con el webhook `charge.refunded`; lo devuelto está en `refunded_cents`).
+
+## Incidencias (E11-4)
+
+Cualquiera de las dos partes abre una incidencia desde «Operación en curso» (tipo y descripción)
+mientras la reserva no esté cancelada ni cerrada. No cambia el estado de la reserva (un retraso no
+impide entregar; el estado `incident` del enum no se usa), pero **retiene la transferencia**:
+
+- Si la reserva llega a `delivered` con una incidencia abierta, no se transfiere; el pago sigue
+  `held` con «Transferencia retenida: hay una incidencia abierta» y `blockedByIncident = true`. El
+  reintento manual del operador tampoco transfiere.
+- El operador la resuelve en «Incidencias» (`/operador/incidencias`) con una explicación y una
+  decisión:
+  - **Se paga al transportista** (`release`): si no quedan otras abiertas y la reserva ya está
+    entregada, se transfiere en ese momento; si no, se transferirá al entregar.
+  - **Se reembolsa al cargador** (`refund`): reembolso del importe completo y el pago queda
+    `refunded`; aunque después se entregue, no se transfiere. Si el dinero ya se había transferido,
+    la API responde `422` (habría que revertir la transferencia a mano desde Stripe).
+
+## Cancelación (E9-4)
+
+Solo antes de la recogida (`confirmed` o `paid`); después, se abre una incidencia. Política:
+
+| Quién cancela | Cuándo | Cargador recibe | Transportista recibe |
+| --- | --- | --- | --- |
+| Transportista | Siempre | Todo lo pagado | Nada |
+| Cargador | Hasta `BOOKING_FREE_CANCELLATION_HOURS` (24) antes del inicio de la ventana de recogida | Todo lo pagado | Nada |
+| Cargador | Más tarde | El precio menos la penalización | La penalización: `BOOKING_LATE_CANCELLATION_FEE_PERCENT` (20 %) del precio |
+
+- La penalización se calcula y se guarda en la reserva al cancelar
+  (`bookings.cancellation_fee_cents`); la plataforma no cobra comisión sobre ella.
+- Tras el commit se hace el reembolso parcial o total del cobro (`refund` con idempotencia por
+  pago) y, si hay penalización, la transferencia al transportista con `source_transaction` (un
+  pago tiene como mucho una transferencia). Si el cargador aún no había pagado, se cierra la sesión
+  de Checkout para que ya no pueda pagar; si aun así llega el pago, se le devuelve con la misma
+  regla.
+- Si Stripe falla, la cancelación no se deshace: el motivo queda en `failureReason` y el operador
+  reintenta con `POST /api/operator/bookings/{id}/payment/refund`, que solo hace lo que falta
+  (reembolso, penalización o los dos).
 
 ## Comisión
 
@@ -65,6 +104,8 @@ meses para atraer oferta).
 | `STRIPE_WEBHOOK_SECRET` | `juncan.payments.stripe.webhook-secret` | Secreto de firma (`whsec_…`). Varios separados por comas (endpoint de la cuenta y de Connect) |
 | `APP_WEB_URL` | `juncan.payments.web-base-url` | URL de la web a la que vuelve Stripe (por defecto `http://localhost:5173`) |
 | `BOOKING_FEE_PERCENT` | `juncan.bookings.platform-fee-percent` | Comisión en % (por defecto 5) |
+| `BOOKING_FREE_CANCELLATION_HOURS` | `juncan.bookings.cancellation.free-hours` | Horas antes de la recogida hasta las que el cargador cancela gratis (por defecto 24) |
+| `BOOKING_LATE_CANCELLATION_FEE_PERCENT` | `juncan.bookings.cancellation.late-fee-percent` | Penalización de una cancelación tardía del cargador, en % del precio (por defecto 20; de 0 a 100) |
 
 **Sin `STRIPE_SECRET_KEY` la aplicación funciona como antes**: las reservas se crean sin cobro,
 no se pide cuenta al transportista, la web dice que el pago «todavía no está disponible» y el
@@ -120,19 +161,28 @@ no depende del webhook.
     Stripe. Los tests sustituyen `StripeApi` por un mock.
   - `PayoutAccountService`: cuenta Express (E9-1) y `requireReadyToBeBooked`, que llama
     `OfferService.accept`.
-  - `PaymentService`: Checkout, estados del pago y transferencia; `PaymentReleaseListener`
-    escucha `BookingStatusChanged` (`delivered`) tras el commit.
+  - `PaymentService`: Checkout, estados del pago, transferencia y reembolso;
+    `PaymentReleaseListener` escucha tras el commit `BookingStatusChanged` (`delivered` →
+    transferir, `cancelled` → reembolsar) e `IncidentResolved` (y, antes del commit, rechaza un
+    reembolso de un pago ya transferido).
+  - Las incidencias y la política de cancelación viven en el módulo `bookings`
+    (`IncidentService`, `CancellationPolicy`); `payments` pregunta a `IncidentService` si hay una
+    incidencia que retiene el pago.
   - `StripeWebhookController` (`POST /api/public/stripe/webhook`, sin JWT), `StripeWebhookParser`
     (verifica `Stripe-Signature`) y `StripeWebhookService` (idempotencia con
     `stripe_webhook_events`).
 - Tablas (migración `V5`): `stripe_accounts`, columnas nuevas de `payments` y
-  `stripe_webhook_events`. Ver [base-de-datos.md](base-de-datos.md).
+  `stripe_webhook_events`; `V7` añade los reembolsos, la cancelación y las columnas de
+  `incidents`. Ver [base-de-datos.md](base-de-datos.md).
 - Web: `frontend/src/api/payments.ts`, `components/PayoutAccountCard.vue` (en «Empresas y
-  vehículos») y `components/PaymentCard.vue` (en «Operación en curso»).
+  vehículos»), `components/PaymentCard.vue`, `IncidentsCard.vue` y `CancellationCard.vue` (en
+  «Operación en curso») y `views/IncidentReviewView.vue` (operador).
 
 ## Pendiente
 
 - Validación legal antes de pasar a `live` (y facturación de la comisión con IVA).
-- Cancelación y reembolso con reglas (E9-4) y bloqueo de la transferencia por incidencia
-  (`incidents.blocks_payout`, cuando existan las incidencias).
+- Plazo de reclamación tras la entrega: hoy se transfiere al registrar la entrega, así que una
+  incidencia abierta después ya no retiene nada (ver [producto/decisiones-abiertas.md](producto/decisiones-abiertas.md)).
+- Reembolso parcial al resolver una incidencia (hoy es todo o nada) y adjuntos en las incidencias.
+- Avisos al abrir y resolver una incidencia (E10-2).
 - Permisos por rol dentro de la empresa (hoy cualquier miembro puede abrir el alta o pagar).

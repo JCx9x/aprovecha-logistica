@@ -28,6 +28,8 @@ public final class PaymentDtos {
      * Pago de una reserva. {@code status} es {@code null} si el cargador aún no ha empezado a
      * pagar. {@code carrierAmountCents} = {@code amountCents} - {@code feeCents} (comisión a cargo
      * del transportista). {@code canPay}: la empresa que consulta es el cargador y puede pagar ya.
+     * {@code refundedCents}: lo reembolsado al cargador. {@code blockedByIncident}: hay una
+     * incidencia abierta y la transferencia al transportista está retenida (E11-4).
      */
     public record PaymentResponse(
             boolean paymentsEnabled,
@@ -38,6 +40,9 @@ public final class PaymentDtos {
             boolean canPay,
             OffsetDateTime heldAt,
             OffsetDateTime releasedAt,
+            int refundedCents,
+            OffsetDateTime refundedAt,
+            boolean blockedByIncident,
             String failureReason) {
     }
 }

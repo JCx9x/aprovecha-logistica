@@ -7,7 +7,8 @@ import jakarta.persistence.EnumeratedValue;
  * Estado de un pago (enum {@code payment_status}): {@code pending} (esperando al cargador en
  * Stripe Checkout) → {@code held} (cobrado; Stripe lo retiene en el saldo de la plataforma) →
  * {@code released} (transferido al transportista tras la entrega). Salidas: {@code failed} (el
- * pago no se completó; se puede reintentar) y {@code refunded} (reembolsado desde Stripe).
+ * pago no se completó; se puede reintentar) y {@code refunded} (reembolsado al cargador, del todo
+ * o salvo la penalización por cancelación tardía: ver {@code refunded_cents}).
  */
 public enum PaymentStatus {
     PENDING("pending"),

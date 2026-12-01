@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import logistica.juncan.shared.BusinessRuleException;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -36,7 +37,8 @@ public class Booking {
     @Column(name = "trip_id", nullable = false)
     private UUID tripId;
 
-    @Column(name = "shipment_id", nullable = false, unique = true)
+    /** Única entre reservas no canceladas (índice parcial de V7). */
+    @Column(name = "shipment_id", nullable = false)
     private UUID shipmentId;
 
     @Column(name = "carrier_org_id", nullable = false)
@@ -61,6 +63,19 @@ public class Booking {
 
     @Column(name = "confirmed_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime confirmedAt;
+
+    @Column(name = "cancelled_at")
+    private OffsetDateTime cancelledAt;
+
+    @Column(name = "cancelled_by_org_id")
+    private UUID cancelledByOrgId;
+
+    @Column(name = "cancellation_reason")
+    private String cancellationReason;
+
+    /** Penalización por cancelación tardía del cargador que se queda el transportista (E9-4). */
+    @Column(name = "cancellation_fee_cents", nullable = false)
+    private int cancellationFeeCents;
 
     protected Booking() {
     }
@@ -92,6 +107,15 @@ public class Booking {
         status = target;
     }
 
+    /** Cancela la reserva (E9-4): valida la transición y guarda quién, cuándo, por qué y la penalización. */
+    void cancel(UUID byOrgId, String reason, int feeCents) {
+        changeStatus(BookingStatus.CANCELLED);
+        this.cancelledAt = OffsetDateTime.now(ZoneOffset.UTC);
+        this.cancelledByOrgId = byOrgId;
+        this.cancellationReason = reason;
+        this.cancellationFeeCents = feeCents;
+    }
+
     public UUID getId() { return id; }
     public UUID getMatchId() { return matchId; }
     public UUID getOfferId() { return offerId; }
@@ -104,4 +128,8 @@ public class Booking {
     public BookingStatus getStatus() { return status; }
     public String getTermsVersion() { return termsVersion; }
     public OffsetDateTime getConfirmedAt() { return confirmedAt; }
+    public OffsetDateTime getCancelledAt() { return cancelledAt; }
+    public UUID getCancelledByOrgId() { return cancelledByOrgId; }
+    public String getCancellationReason() { return cancellationReason; }
+    public int getCancellationFeeCents() { return cancellationFeeCents; }
 }

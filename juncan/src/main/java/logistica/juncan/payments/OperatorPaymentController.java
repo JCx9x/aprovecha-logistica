@@ -8,7 +8,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Acciones del operador sobre pagos: reintentar la transferencia al transportista si Stripe falló. */
+/**
+ * Acciones del operador sobre pagos: reintentar la transferencia al transportista o el reembolso
+ * al cargador si Stripe falló.
+ */
 @RestController
 public class OperatorPaymentController {
 
@@ -26,5 +29,13 @@ public class OperatorPaymentController {
             throw new ForbiddenException("Solo el operador puede reintentar una transferencia");
         }
         return payments.retryRelease(bookingId);
+    }
+
+    @PostMapping("/api/operator/bookings/{bookingId}/payment/refund")
+    public PaymentResponse refund(@PathVariable UUID bookingId) {
+        if (!organizations.isOperator()) {
+            throw new ForbiddenException("Solo el operador puede reintentar un reembolso");
+        }
+        return payments.retryRefund(bookingId);
     }
 }

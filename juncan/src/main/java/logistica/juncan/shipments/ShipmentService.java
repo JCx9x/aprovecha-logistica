@@ -79,6 +79,14 @@ public class ShipmentService {
         return shipment;
     }
 
+    /** Se canceló su reserva (E9-4): {@code booked → open}, para que pueda casar con otro viaje. */
+    @Transactional
+    public void markBookingCancelled(UUID shipmentId) {
+        Shipment shipment = shipments.findById(shipmentId)
+                .orElseThrow(() -> new NotFoundException("Mercancía", shipmentId));
+        shipment.changeStatus(ShipmentStatus.OPEN);
+    }
+
     /** El conductor registró la entrega de la reserva (E11-3): {@code booked → delivered}. */
     @Transactional
     public void markDelivered(UUID shipmentId) {
@@ -123,6 +131,10 @@ public class ShipmentService {
     @Transactional
     public Shipment changeStatus(UUID orgId, UUID shipmentId, ShipmentStatus target) {
         Shipment shipment = get(orgId, shipmentId);
+        // Desde booked solo se sale por la operación (entrega) o cancelando la reserva
+        if (shipment.getStatus() == ShipmentStatus.BOOKED) {
+            throw new BusinessRuleException("La mercancía está reservada: para liberarla, cancela la reserva");
+        }
         shipment.changeStatus(target);
         return shipment;
     }

@@ -8,6 +8,7 @@ import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.AccountCreateParams;
 import com.stripe.param.AccountLinkCreateParams;
+import com.stripe.param.RefundCreateParams;
 import com.stripe.param.TransferCreateParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import java.time.Instant;
@@ -145,6 +146,24 @@ class StripeSdkApi implements StripeApi {
                     .build();
             return client().v1().transfers().create(params, idempotent("transfer-" + r.paymentId())).getId();
         });
+    }
+
+    @Override
+    public String createRefund(RefundRequest r) {
+        return call("reembolsar al cargador", () -> {
+            RefundCreateParams params = RefundCreateParams.builder()
+                    .setPaymentIntent(r.paymentIntentId())
+                    .setAmount((long) r.amountCents())
+                    .putMetadata("booking_id", r.bookingId().toString())
+                    .putMetadata("payment_id", r.paymentId().toString())
+                    .build();
+            return client().v1().refunds().create(params, idempotent("refund-" + r.paymentId())).getId();
+        });
+    }
+
+    @Override
+    public void expireCheckoutSession(String sessionId) {
+        call("cerrar la página de pago", () -> client().v1().checkout().sessions().expire(sessionId));
     }
 
     @FunctionalInterface

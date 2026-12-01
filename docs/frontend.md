@@ -87,6 +87,10 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   del backend, hasta tener el proveedor de rutas.
 - **Coincidencia**: se abre como `/coincidencias/:id?viaje=…` (transportista) o `?envio=…`
   (cargador) y se busca en la lista de ese viaje o mercancía.
+- **Precio recomendado** (`components/PriceEstimateCard.vue`, E8-1): en la pantalla Coincidencia,
+  el importe recomendado con «Cómo se calcula» (las líneas de la API) y «Usar este precio»
+  (secundario), que lo pone en el importe de la oferta. Sin oferta pendiente de la otra parte,
+  es también el importe de partida y la base de los importes sugeridos.
 - **Negociación** (`api/offers.ts`, E8-2): la pantalla Coincidencia lee el historial de ofertas y
   ofrece lo que permite la API según la oferta pendiente. Sin oferta pendiente, «Enviar oferta»
   (naranja); con una de la otra parte, «Aceptar» (naranja, pide una segunda pulsación para
@@ -104,7 +108,13 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   configurado dice que el pago no está disponible. Con el seguimiento activo
   muestra la última posición del camión (enlace a OpenStreetMap hasta tener mapas, E6-1) y se
   refresca cada 30 s. Las pruebas de recogida y entrega (`ProofCard.vue`) descargan fotos y firma
-  con el token (`requestBlob`) y las muestran como `blob:`. Las incidencias siguen sin API.
+  con el token (`requestBlob`) y las muestran como `blob:`. `IncidentsCard.vue` (E11-4) lista
+  las incidencias y abre una nueva (secundario); `CancellationCard.vue` (E9-4) explica qué pasa
+  con el dinero y cancela tras confirmar (rojo suave), solo antes de la recogida. Si el pago está
+  retenido por una incidencia, la tarjeta del precio lo dice.
+- **Incidencias** (`/operador/incidencias`, solo operadores): incidencias abiertas con la reserva
+  y las partes; se resuelven con una explicación y «Se paga al transportista» o «Se reembolsa al
+  cargador».
 
 - **Cuenta de cobros** (`components/PayoutAccountCard.vue`, E9-1): en «Empresas y vehículos»,
   para transportistas. «Activar cobros con Stripe» (secundario) lleva al alta de Stripe, que

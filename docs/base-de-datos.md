@@ -28,6 +28,14 @@ La migración `V5__pagos_stripe_connect.sql` (cobro con Stripe, ver [pagos.md](p
 que un reenvío de Stripe no se aplique dos veces). `organizations.stripe_account_id` y
 `stripe_customer_id` quedan sin uso.
 
+La migración `V7__incidencias_y_cancelacion.sql` (ver [pagos.md](pagos.md)) añade a `incidents`
+la empresa que la abre, `created_at`, quién la resuelve y la decisión (`outcome`: `release` o
+`refund`), con `check` sobre `kind` y `outcome`; a `bookings`, los datos de la cancelación y la
+penalización (`cancellation_fee_cents`); y a `payments`, el reembolso (`stripe_refund_id`,
+`refunded_cents`, `refunded_at`). Cambia la unicidad de `bookings.shipment_id` por un índice único
+parcial (`where status <> 'cancelled'`): una mercancía cuya reserva se cancela se puede reservar
+otra vez.
+
 ## Unidades y tipos
 
 | Magnitud | Tipo | Unidad |
@@ -56,7 +64,8 @@ plural y `snake_case`.
   `MatchRepository.findCandidates` añade los tramos afectados (comparando `ST_LineLocatePoint` de
   paradas, recogida y entrega), el desvío estimado y la capacidad mínima libre en esos tramos.
   Falta pedir el desvío real a Amazon Location para los mejores candidatos.
-- **Reserva**: en el MVP, 1 envío = 1 reserva (`bookings.shipment_id` único).
+- **Reserva**: en el MVP, 1 envío = 1 reserva activa (`bookings.shipment_id` único entre las no
+  canceladas).
 - **GPS**: `location_pings` está particionada por mes; solo se registra dentro de una
   `tracking_session` con consentimiento y fecha de purga.
 

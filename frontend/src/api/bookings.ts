@@ -67,6 +67,51 @@ export interface Booking {
   dropoff: BookingStop | null
   events: BookingEvent[]
   proofs: BookingProof[]
+  cancellation: BookingCancellation
+  incidents: Incident[]
+}
+
+/**
+ * Cancelación (E9-4). Sin cancelar: si la empresa activa puede cancelar ya (`canCancel`), la
+ * penalización que pagaría (`feeCents`) y hasta cuándo es gratis para el cargador (`freeUntil`).
+ * Cancelada: quién, cuándo, el motivo y la penalización aplicada.
+ */
+export interface BookingCancellation {
+  canCancel: boolean
+  feeCents: number
+  freeUntil: string | null
+  cancelledAt: string | null
+  cancelledBy: 'carrier' | 'shipper' | null
+  reason: string | null
+}
+
+export type IncidentKind = 'delay' | 'damage' | 'missing' | 'no_show' | 'other'
+export type IncidentOutcome = 'release' | 'refund'
+
+/** Incidencia (E11-4): mientras está abierta, la transferencia al transportista queda retenida. */
+export interface Incident {
+  id: string
+  kind: IncidentKind
+  description: string
+  openedBy: 'carrier' | 'shipper'
+  blocksPayout: boolean
+  createdAt: string
+  resolvedAt: string | null
+  outcome: IncidentOutcome | null
+  resolution: string | null
+}
+
+export const incidentKindLabel: Record<IncidentKind, string> = {
+  delay: 'Retraso',
+  damage: 'Daños en la mercancía',
+  missing: 'Falta mercancía',
+  no_show: 'No se presentó',
+  other: 'Otra',
+}
+
+export const incidentOutcomeLabel: Record<IncidentOutcome, string> = {
+  release: 'Se paga al transportista',
+  refund: 'Se reembolsa al cargador',
 }
 
 /** Prueba de recogida o entrega (E11-3). Fotos y firma se descargan con `getProofFile`. */
@@ -185,6 +230,45 @@ export const getProofFile = (
     `${bookings(orgId)}/${bookingId}/proofs/${proofId}/` +
       (file === 'signature' ? 'signature' : `photos/${file}`),
   )
+
+/** Cancela la reserva antes de la recogida (E9-4); el reembolso sigue la política de cancelación. */
+export const cancelBooking = (orgId: string, bookingId: string, reason?: string) =>
+  request<Booking>(`${bookings(orgId)}/${bookingId}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ reason: reason?.trim() || null }),
+  })
+
+/** Abre una incidencia que retiene el pago al transportista hasta que el operador la resuelva. */
+export const openIncident = (
+  orgId: string,
+  bookingId: string,
+  input: { kind: IncidentKind; description: string },
+) =>
+  request<Incident>(`${bookings(orgId)}/${bookingId}/incidents`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+
+/** Incidencia vista por el operador, con los datos de la reserva. */
+export interface OperatorIncident {
+  incident: Incident
+  bookingId: string
+  bookingStatus: BookingStatus
+  priceCents: number
+  carrier: BookingParty
+  shipper: BookingParty
+  route: string
+}
+
+/** Incidencias para el operador: abiertas (por defecto) o las últimas. */
+export const listOperatorIncidents = (open = true) =>
+  request<OperatorIncident[]>(`/api/operator/incidents?open=${open}`)
+
+export const resolveIncident = (id: string, outcome: IncidentOutcome, resolution: string) =>
+  request<OperatorIncident>(`/api/operator/incidents/${id}/resolve`, {
+    method: 'POST',
+    body: JSON.stringify({ outcome, resolution }),
+  })
 
 export const getTracking = (orgId: string, bookingId: string) =>
   request<BookingTracking>(`${bookings(orgId)}/${bookingId}/tracking`)

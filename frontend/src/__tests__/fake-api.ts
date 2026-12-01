@@ -5,7 +5,7 @@
  */
 import { vi } from 'vitest'
 import type { Booking, BookingTracking } from '../api/bookings'
-import type { Match } from '../api/matches'
+import type { Match, PriceEstimate } from '../api/matches'
 import type { Offer } from '../api/offers'
 import type { Organization } from '../api/organizations'
 import type { BookingPayment, PayoutAccount } from '../api/payments'
@@ -227,6 +227,36 @@ export const offer: Offer = {
   createdAt: '2026-12-01T09:00:00Z',
 }
 
+/** Precio recomendado de la coincidencia (E8-1). */
+export const priceEstimate: PriceEstimate = {
+  id: 'est-1',
+  matchId: match.id,
+  formulaVersion: 'coste-v1',
+  recommendedCents: 27000,
+  extraKm: 12.5,
+  extraMin: 11,
+  carriedKm: 248.8,
+  spaceShare: 0.1212,
+  weightShare: 0.1,
+  tollsCents: null,
+  handlingCents: 3000,
+  floorCents: 5000,
+  floorApplied: false,
+  estimated: true,
+  lines: [
+    {
+      concept: 'Espacio',
+      detail: '12 % del tráiler (4 de 33 posiciones) durante 248,8 km',
+      cents: 5397,
+    },
+    { concept: 'Desvío', detail: '12,5 km extra (unos 11 min)', cents: 2238 },
+    { concept: 'Peajes', detail: 'Sin datos hasta tener rutas de camión', cents: 0 },
+    { concept: 'Carga y descarga', detail: 'Recogida y entrega', cents: 3000 },
+    { concept: 'Margen del transportista', detail: '10 %', cents: 1064 },
+  ],
+  createdAt: '2026-12-01T09:00:00Z',
+}
+
 /** Reserva de la coincidencia, con la recogida ya hecha (el conductor salió de Valdepeñas). */
 export const booking: Booking = {
   id: 'booking-1',
@@ -294,6 +324,16 @@ export const booking: Booking = {
       createdAt: '2026-12-10T08:50:00Z',
     },
   ],
+  // Ya recogida: no se puede cancelar
+  cancellation: {
+    canCancel: false,
+    feeCents: 0,
+    freeUntil: '2026-12-09T08:00:00Z',
+    cancelledAt: null,
+    cancelledBy: null,
+    reason: null,
+  },
+  incidents: [],
 }
 
 /** Seguimiento activo de la reserva con la última posición del camión. */
@@ -319,6 +359,9 @@ export const payment: BookingPayment = {
   canPay: false,
   heldAt: '2026-12-01T10:05:00Z',
   releasedAt: null,
+  refundedCents: 0,
+  refundedAt: null,
+  blockedByIncident: false,
   failureReason: null,
 }
 
@@ -343,6 +386,7 @@ const routes: Record<string, unknown> = {
   [`${api}/shipments/${shipment.id}`]: shipment,
   [`${api}/shipments/${shipment.id}/matches`]: [match],
   [`${api}/matches/${match.id}/offers`]: [offer],
+  [`${api}/matches/${match.id}/price-estimate`]: priceEstimate,
   [`${api}/bookings`]: [booking],
   [`${api}/bookings/${booking.id}`]: booking,
   [`${api}/bookings/${booking.id}/tracking`]: tracking,
@@ -374,6 +418,31 @@ export function installFakeApi(overrides: Record<string, unknown> = {}) {
           return json(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' })
         }
         if (path === '/api/operator/matches') return json(201, { ...match, origin: 'manual' })
+        if (path.endsWith('/cancel')) {
+          return json(200, {
+            ...booking,
+            status: 'cancelled',
+            cancellation: {
+              ...booking.cancellation,
+              canCancel: false,
+              cancelledAt: '2026-12-02T10:00:00Z',
+              cancelledBy: booking.myRole,
+            },
+          })
+        }
+        if (path.endsWith('/incidents')) {
+          return json(201, {
+            id: 'inc-1',
+            kind: 'damage',
+            description: 'Palé roto',
+            openedBy: booking.myRole,
+            blocksPayout: true,
+            createdAt: '2026-12-10T19:00:00Z',
+            resolvedAt: null,
+            outcome: null,
+            resolution: null,
+          })
+        }
         if (path.endsWith('/offers')) return json(201, { ...offer, id: 'offer-2', madeByMe: true })
         if (path.includes('/offers/')) {
           const status = { accept: 'accepted', reject: 'rejected', withdraw: 'withdrawn' }

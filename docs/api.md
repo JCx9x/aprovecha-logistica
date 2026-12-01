@@ -157,6 +157,36 @@ Alta de mercancía:
 - Cada coincidencia incluye `trip` y `shipment` con los datos operativos de la otra parte (sin
   contacto). `shipment` lleva también `pickupLocation` y `dropoffLocation` (`{"lat", "lon"}`).
 
+## Precio recomendado (E8-1)
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/organizations/{orgId}/matches/{matchId}/price-estimate` | Precio recomendado de la coincidencia con su explicación. Solo sus dos partes (si no, `404`) |
+
+Se calcula la primera vez que se pide y se guarda en `price_estimates` con todas sus entradas
+(`inputs`: parámetros de la fórmula, datos de la coincidencia y la explicación); se reutiliza
+mientras no cambien la versión de la fórmula ni sus parámetros. Respuesta: `recommendedCents`,
+`formulaVersion`, `extraKm`, `extraMin`, `carriedKm`, `spaceShare`, `weightShare`, `tollsCents`
+(`null`: sin datos), `handlingCents`, `floorCents`, `floorApplied`, `estimated` (km en línea recta
+por un factor de carretera) y `lines` (`concept`, `detail`, `cents`), la explicación que muestra la
+web.
+
+**Fórmula `coste-v1`** (parámetros por defecto entre paréntesis, configurables en
+`juncan.pricing.*`):
+
+```
+km con la carga = distancia en línea recta recogida → entrega × factor de carretera (1,25)
+km extra        = desvío de la coincidencia × factor de carretera
+espacio         = máx(posiciones / posiciones del vehículo, kg / carga útil) × km con la carga × coste/km (1,79 €)
+desvío          = km extra × coste/km
+carga y descarga = recogida + entrega (15 € cada una)
+precio          = (espacio + desvío + carga y descarga) × (1 + margen, 10 %), redondeado al euro
+                  y nunca por debajo del suelo: el del viaje (priceFloorCents) o 50 €
+```
+
+Los peajes y los km reales llegarán con las rutas de camión (E6-1); el coste por km es el del
+Observatorio de costes del transporte (T1 2026).
+
 ## Ofertas y negociación (E8-2)
 
 Solo las dos empresas de la coincidencia (la del viaje y la de la mercancía) ven y hacen ofertas;
@@ -195,6 +225,10 @@ operación (recogida, entrega y GPS), en [la sección siguiente](#operación-rec
 | --- | --- | --- |
 | `GET` | `/api/organizations/{orgId}/bookings[?status=&matchId=]` | Reservas de la empresa como transportista o cargador, de la más reciente a la más antigua |
 | `GET` | `/api/organizations/{orgId}/bookings/{bookingId}` | Detalle |
+| `POST` | `/api/organizations/{orgId}/bookings/{bookingId}/cancel` | Cancela antes de la recogida (E9-4). Cuerpo opcional `{"reason"}` (hasta 500). Tras la recogida o ya cancelada, `422` |
+| `POST` | `/api/organizations/{orgId}/bookings/{bookingId}/incidents` | Abre una incidencia (E11-4): `{"kind", "description"}` → `201`. Reserva cancelada o cerrada, `422` |
+| `GET` | `/api/operator/incidents[?open=false]` | El operador lista las incidencias abiertas (o las últimas 200), con la reserva, las partes y la ruta |
+| `POST` | `/api/operator/incidents/{incidentId}/resolve` | El operador resuelve: `{"outcome": "release"\|"refund", "resolution"}`. Ya resuelta, `422`; reembolso de un pago ya transferido, `422` |
 
 Al aceptar la oferta, en una sola transacción:
 
@@ -215,7 +249,22 @@ Respuesta: `status`, `myRole` (`carrier` o `shipper`, el papel de `orgId`), `pri
 `trip` (`id`, `status`, `departureAt`, `vehiclePlate`, `driverName`), `shipment` (totales y
 `notes`), `pickup` y `dropoff` (la parada del viaje con `arrivedAt`/`departedAt`, que marca el
 conductor), `events` (historial de estados) y `proofs` (pruebas de recogida y entrega, ver
-abajo). Pasa a `paid` cuando Stripe confirma el pago del cargador (ver [Pagos](#pagos-con-stripe-connect-e9-1-e9-2)).
+abajo), `cancellation` e `incidents`. Pasa a `paid` cuando Stripe confirma el pago del cargador
+(ver [Pagos](#pagos-con-stripe-connect-e9-1-e9-2)).
+
+**Cancelación (E9-4).** Cualquiera de las dos partes cancela mientras la reserva está `confirmed`
+o `paid`. Se guarda quién, cuándo, el motivo y la penalización (política en
+[pagos.md](pagos.md#cancelación-e9-4)); se quitan del viaje la carga y sus dos paradas (vuelve la
+capacidad), la mercancía vuelve a `open` y la coincidencia pasa a `rejected`. La mercancía se puede
+reservar de nuevo en otro viaje. `cancellation` trae, sin cancelar, `canCancel`, `feeCents` (la
+penalización si la empresa que consulta cancelara ahora) y `freeUntil` (hasta cuándo es gratis
+para el cargador); cancelada, `cancelledAt`, `cancelledBy` (`carrier` o `shipper`), `reason` y
+`feeCents` aplicada.
+
+**Incidencias (E11-4).** `kind`: `delay`, `damage`, `missing`, `no_show` u `other`; `description`
+obligatoria (hasta 2.000). Cada incidencia de `incidents` lleva `openedBy` (`carrier` o
+`shipper`), `blocksPayout`, `createdAt` y, resuelta, `resolvedAt`, `outcome` y `resolution`. No
+cambia el estado de la reserva (la operación sigue); abrirla y resolverla quedan en `events`.
 
 ## Pagos con Stripe Connect (E9-1, E9-2)
 
@@ -230,7 +279,8 @@ webhook `404`. Los errores de Stripe responden `502` con el motivo.
 | `POST` | `/api/organizations/{orgId}/payout-account/dashboard-link` | `{"url"}` del panel Express (exige el alta enviada) |
 | `GET` | `/api/organizations/{orgId}/bookings/{bookingId}/payment` | Pago de la reserva (solo sus dos partes; si no, `404`) |
 | `POST` | `/api/organizations/{orgId}/bookings/{bookingId}/payment/checkout` | `{"url"}` de Stripe Checkout. Solo el cargador (`422` para el transportista), con la reserva sin pagar y la cuenta del transportista activa |
-| `POST` | `/api/operator/bookings/{bookingId}/payment/release` | El operador reintenta la transferencia de una reserva entregada |
+| `POST` | `/api/operator/bookings/{bookingId}/payment/release` | El operador reintenta la transferencia de una reserva entregada (no transfiere con una incidencia abierta) |
+| `POST` | `/api/operator/bookings/{bookingId}/payment/refund` | El operador reintenta el reembolso de una reserva cancelada o con reembolso decidido; si no, `422` |
 | `POST` | `/api/public/stripe/webhook` | Webhook de Stripe (sin JWT; firma `Stripe-Signature`, `400` si no es válida) |
 
 - **Aceptar una oferta** con los pagos activos exige que el transportista tenga la cuenta
@@ -238,13 +288,17 @@ webhook `404`. Los errores de Stripe responden `502` con el motivo.
 - **Pago** (`GET …/payment`): `paymentsEnabled`, `status` (`null` si aún no se ha empezado,
   `pending`, `held`, `released`, `refunded`, `failed`), `amountCents`, `feeCents`,
   `carrierAmountCents` (precio menos comisión), `canPay` (la empresa es el cargador y puede pagar),
-  `heldAt`, `releasedAt` y `failureReason`.
+  `heldAt`, `releasedAt`, `refundedCents`, `refundedAt`, `blockedByIncident` (transferencia
+  retenida por una incidencia abierta) y `failureReason`.
 - **Webhooks** que se procesan, una sola vez por id de evento: `checkout.session.completed` y
   `checkout.session.async_payment_succeeded` (pago `held`, reserva `paid`),
   `checkout.session.async_payment_failed` (`failed`), `checkout.session.expired`,
   `charge.refunded` (`refunded`) y `account.updated` (estado de la cuenta del transportista).
 - **Transferencia**: al pasar la reserva a `delivered`, precio menos comisión a la cuenta del
-  transportista; el pago queda `released`.
+  transportista; el pago queda `released`. Con una incidencia abierta no se transfiere hasta que
+  el operador la resuelve con `release`.
+- **Reembolso**: al cancelar o al resolver una incidencia con `refund`, ver
+  [pagos.md](pagos.md#cancelación-e9-4).
 
 ## Operación: recogida, entrega y seguimiento GPS (E11-1, E11-2, E11-3)
 

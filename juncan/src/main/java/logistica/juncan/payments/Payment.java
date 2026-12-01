@@ -57,6 +57,16 @@ public class Payment {
     @Column(nullable = false, columnDefinition = "payment_status")
     private PaymentStatus status = PaymentStatus.PENDING;
 
+    @Column(name = "stripe_refund_id", unique = true)
+    private String stripeRefundId;
+
+    /** Lo reembolsado al cargador (todo, o el precio menos la penalización por cancelación tardía). */
+    @Column(name = "refunded_cents", nullable = false)
+    private int refundedCents;
+
+    @Column(name = "refunded_at")
+    private OffsetDateTime refundedAt;
+
     @Column(name = "failure_reason")
     private String failureReason;
 
@@ -143,8 +153,38 @@ public class Payment {
         touch();
     }
 
-    void markRefunded() {
+    /** Reembolso hecho por la plataforma (cancelación o incidencia, E9-4 y E11-4). */
+    void markRefunded(String refundId, int cents) {
         this.status = PaymentStatus.REFUNDED;
+        this.stripeRefundId = refundId;
+        this.refundedCents = cents;
+        this.refundedAt = now();
+        this.failureReason = null;
+        touch();
+    }
+
+    /** Reembolso total hecho desde el panel de Stripe (webhook {@code charge.refunded}). */
+    void markRefundedExternally() {
+        if (status == PaymentStatus.REFUNDED) {
+            return;
+        }
+        this.status = PaymentStatus.REFUNDED;
+        this.refundedCents = amountCents;
+        this.refundedAt = now();
+        touch();
+    }
+
+    /**
+     * Se transfirió al transportista la penalización de una cancelación tardía. Si no hubo nada
+     * que reembolsar (penalización del 100 %), el pago queda {@code released}.
+     */
+    void markCompensated(String transferId) {
+        this.stripeTransferId = transferId;
+        this.releasedAt = now();
+        this.failureReason = null;
+        if (status == PaymentStatus.HELD) {
+            this.status = PaymentStatus.RELEASED;
+        }
         touch();
     }
 
@@ -162,6 +202,9 @@ public class Payment {
     public int getAmountCents() { return amountCents; }
     public int getFeeCents() { return feeCents; }
     public PaymentStatus getStatus() { return status; }
+    public String getStripeRefundId() { return stripeRefundId; }
+    public int getRefundedCents() { return refundedCents; }
+    public OffsetDateTime getRefundedAt() { return refundedAt; }
     public String getFailureReason() { return failureReason; }
     public OffsetDateTime getHeldAt() { return heldAt; }
     public OffsetDateTime getReleasedAt() { return releasedAt; }

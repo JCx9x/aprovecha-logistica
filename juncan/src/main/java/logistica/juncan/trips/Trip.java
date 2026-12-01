@@ -109,6 +109,13 @@ public class Trip {
         return load;
     }
 
+    /** Quita una carga y sus dos paradas (reserva cancelada); el borrado lo hace {@code orphanRemoval}. */
+    public void removeLoad(TripLoad load) {
+        loads.remove(load);
+        stops.remove(load.getPickupStop());
+        stops.remove(load.getDropoffStop());
+    }
+
     /** Conductor asignado (miembro de la empresa) o {@code null} para quitarlo. */
     public void assignDriver(UUID driverId) {
         this.driverId = driverId;

@@ -280,7 +280,7 @@ public class BookingService {
                 proofs.findByBookingIdOrderByCreatedAtAsc(b.getId()).stream()
                         .map(p -> new ProofResponse(p.getId(), p.getStage(), p.getReceiverName(), p.getRemarks(),
                                 p.getPhotoPaths().size(), p.getSignaturePath() != null,
-                                GeoPoint.from(p.getLocation()), p.getCreatedAt()))
+                                GeoPoint.from(p.getLocation()), p.getRecordedAt(), p.getCreatedAt()))
                         .toList(),
                 cancellation(b, shipment, viewerOrgId),
                 incidents.findByBookingIdOrderByCreatedAtAsc(b.getId()).stream()

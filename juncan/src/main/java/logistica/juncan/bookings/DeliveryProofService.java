@@ -1,5 +1,7 @@
 package logistica.juncan.bookings;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -29,6 +31,10 @@ import org.springframework.web.multipart.MultipartFile;
  * </ul>
  *
  * En los dos casos se marca la llegada a la parada correspondiente si el conductor no lo hizo.
+ *
+ * <p>La app puede registrar la prueba sin conexión y enviarla al recuperar la cobertura: manda un
+ * {@code clientRequestId} para que un reenvío no la registre dos veces (si ya existe, se devuelve la
+ * reserva tal cual) y {@code recordedAt}, la hora a la que el conductor la registró en el móvil.
  */
 @Service
 @Transactional(readOnly = true)
@@ -38,7 +44,8 @@ public class DeliveryProofService {
     private static final List<String> IMAGE_TYPES = List.of("image/jpeg", "image/png", "image/webp", "image/heic");
 
     /** Datos de texto de la prueba; los ficheros van aparte. */
-    public record ProofForm(String receiverName, String remarks, Double lat, Double lon, boolean trackingConsent) {
+    public record ProofForm(String receiverName, String remarks, Double lat, Double lon, boolean trackingConsent,
+            UUID clientRequestId, OffsetDateTime recordedAt) {
     }
 
     /** Fichero de una prueba listo para descargar. */
@@ -66,6 +73,17 @@ public class DeliveryProofService {
     public BookingResponse record(UUID orgId, UUID bookingId, ProofStage stage, ProofForm form,
             List<MultipartFile> photos, MultipartFile signature) {
         Booking booking = bookings.requireCarrierForUpdate(orgId, bookingId);
+        // Reenvío de una prueba que ya llegó (la app no recibió la respuesta): no se repite nada.
+        // El bloqueo de la reserva ordena dos envíos simultáneos; el índice único es la última red.
+        if (form.clientRequestId() != null) {
+            var existing = proofs.findByBookingIdAndClientRequestId(bookingId, form.clientRequestId());
+            if (existing.isPresent()) {
+                if (existing.get().getStage() != stage) {
+                    throw new BusinessRuleException("Ese identificador ya se usó en otra prueba de esta reserva");
+                }
+                return bookings.get(orgId, bookingId);
+            }
+        }
         BookingStatus target = stage == ProofStage.PICKUP ? BookingStatus.PICKED_UP : BookingStatus.DELIVERED;
         if (!booking.getStatus().canChangeTo(target)) {
             throw new BusinessRuleException(stage == ProofStage.PICKUP
@@ -78,18 +96,20 @@ public class DeliveryProofService {
         String receiverName = blankToNull(form.receiverName());
         validate(stage, images, sign, receiverName);
         GeoPoint location = location(form);
+        OffsetDateTime recordedAt = recordedAt(form.recordedAt());
 
         TripLoad load = trips.findByIds(List.of(booking.getTripId())).getFirst().getLoads().stream()
                 .filter(l -> booking.getId().equals(l.getBookingId())).findFirst()
                 .orElseThrow(() -> new BusinessRuleException("La reserva no tiene carga en el viaje"));
         trips.markBookingStopReached(booking.getTripId(),
-                (stage == ProofStage.PICKUP ? load.getPickupStop() : load.getDropoffStop()).getId());
+                (stage == ProofStage.PICKUP ? load.getPickupStop() : load.getDropoffStop()).getId(), recordedAt);
 
         List<String> photoPaths = new ArrayList<>();
         images.forEach(f -> photoPaths.add(storage.store(bookingId, f)));
         String signaturePath = sign == null ? null : storage.store(bookingId, sign);
         proofs.save(new DeliveryProof(bookingId, stage, receiverName, signaturePath, photoPaths,
-                blankToNull(form.remarks()), location == null ? null : location.toPoint()));
+                blankToNull(form.remarks()), location == null ? null : location.toPoint(), form.clientRequestId(),
+                recordedAt));
 
         if (stage == ProofStage.PICKUP) {
             bookings.changeStatus(booking, target, "Recogida registrada por el conductor");
@@ -152,6 +172,15 @@ public class DeliveryProofService {
             throw new BusinessRuleException("La posición de la prueba no es válida");
         }
         return new GeoPoint(form.lat(), form.lon());
+    }
+
+    /**
+     * Hora de registro: la del móvil si es pasada. Sin ella, o si es futura (reloj del móvil
+     * adelantado), ahora. No se rechaza: una prueba guardada sin conexión no se debe perder por eso.
+     */
+    private static OffsetDateTime recordedAt(OffsetDateTime fromDevice) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        return fromDevice == null || fromDevice.isAfter(now) ? now : fromDevice.withOffsetSameInstant(ZoneOffset.UTC);
     }
 
     private static String blankToNull(String value) {

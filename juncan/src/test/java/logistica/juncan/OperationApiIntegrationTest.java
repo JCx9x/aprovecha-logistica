@@ -253,4 +253,56 @@ class OperationApiIntegrationTest {
                         UUID.randomUUID()).with(jwt()))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void pruebasRegistradasSinConexionSeReenvianSinDuplicarse() throws Exception {
+        startTrip();
+        String pickupId = UUID.randomUUID().toString();
+        Instant pickedUpAt = Instant.now().minus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
+
+        // La app registra la recogida sin cobertura y la envía más tarde con la hora del móvil
+        String picked = mvc.perform(proof(carrier, "pickup").file(photo()).param("clientRequestId", pickupId)
+                        .param("recordedAt", pickedUpAt.toString()).param("trackingConsent", "true").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("picked_up"))
+                .andExpect(jsonPath("$.proofs.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(Instant.parse(JsonPath.read(picked, "$.pickup.arrivedAt"))).isEqualTo(pickedUpAt);
+        assertThat(Instant.parse(JsonPath.read(picked, "$.proofs[0].recordedAt"))).isEqualTo(pickedUpAt);
+        // createdAt lo pone la base de datos: se ve al volver a leer la reserva
+        String reread = mvc.perform(get("/api/organizations/{orgId}/bookings/{id}", shipper, bookingId).with(jwt()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(Instant.parse(JsonPath.read(reread, "$.proofs[0].createdAt"))).isAfter(pickedUpAt);
+
+        // Se cortó la respuesta y la app reenvía la misma prueba: no se duplica nada
+        mvc.perform(proof(carrier, "pickup").file(photo()).param("clientRequestId", pickupId)
+                        .param("recordedAt", pickedUpAt.toString()).param("trackingConsent", "true").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("picked_up"))
+                .andExpect(jsonPath("$.proofs.length()").value(1));
+
+        // La entrega, igual; una hora del móvil adelantada se toma como la del servidor
+        String dropoffId = UUID.randomUUID().toString();
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(proof(carrier, "dropoff").file(signature()).param("receiverName", "Ana Ruiz")
+                            .param("clientRequestId", dropoffId)
+                            .param("recordedAt", Instant.now().plus(1, ChronoUnit.HOURS).toString()).with(jwt()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("delivered"))
+                    .andExpect(jsonPath("$.proofs.length()").value(2));
+        }
+        String booking = mvc.perform(get("/api/organizations/{orgId}/bookings/{id}", shipper, bookingId).with(jwt()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(Instant.parse(JsonPath.read(booking, "$.proofs[1].recordedAt"))).isBefore(Instant.now());
+        assertThat(applicationEvents.stream(BookingStatusChanged.class)
+                .filter(e -> e.bookingId().toString().equals(bookingId)).map(BookingStatusChanged::to))
+                .containsExactly(BookingStatus.PICKED_UP, BookingStatus.DELIVERED);
+
+        // El mismo identificador no vale para otra etapa, y una entrega nueva sin él sigue rechazándose
+        mvc.perform(proof(carrier, "dropoff").file(signature()).param("receiverName", "Ana Ruiz")
+                        .param("clientRequestId", pickupId).with(jwt()))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(proof(carrier, "dropoff").file(signature()).param("receiverName", "Ana Ruiz").with(jwt()))
+                .andExpect(status().isUnprocessableContent());
+    }
 }

@@ -146,6 +146,8 @@ public final class BookingDtos {
     /**
      * Prueba de recogida o entrega (E11-3). Las fotos y la firma se descargan aparte:
      * {@code …/proofs/{id}/photos/{n}} (n desde 0) y {@code …/proofs/{id}/signature}.
+     * {@code recordedAt} es cuándo la registró el conductor y {@code createdAt}, cuándo llegó al
+     * servidor: difieren si se registró sin conexión.
      */
     public record ProofResponse(
             UUID id,
@@ -155,6 +157,7 @@ public final class BookingDtos {
             int photoCount,
             boolean hasSignature,
             GeoPoint location,
+            OffsetDateTime recordedAt,
             OffsetDateTime createdAt) {
     }
 

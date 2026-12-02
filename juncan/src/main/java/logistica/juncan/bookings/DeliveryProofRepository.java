@@ -10,4 +10,6 @@ public interface DeliveryProofRepository extends JpaRepository<DeliveryProof, UU
     List<DeliveryProof> findByBookingIdOrderByCreatedAtAsc(UUID bookingId);
 
     Optional<DeliveryProof> findByIdAndBookingId(UUID id, UUID bookingId);
+
+    Optional<DeliveryProof> findByBookingIdAndClientRequestId(UUID bookingId, UUID clientRequestId);
 }

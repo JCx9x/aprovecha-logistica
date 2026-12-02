@@ -325,6 +325,7 @@ export const booking: Booking = {
       photoCount: 1,
       hasSignature: false,
       location: { lat: 38.7622, lon: -3.3844 },
+      recordedAt: '2026-12-10T08:50:00Z',
       createdAt: '2026-12-10T08:50:00Z',
     },
   ],

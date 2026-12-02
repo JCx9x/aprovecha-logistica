@@ -6,6 +6,7 @@ import CapacityBar from '@/components/CapacityBar.vue'
 import { DEFAULT_PALLET_POSITIONS } from '@/composables/useTrip'
 import { changeTripStatus, createTrip, type CreateTrip } from '@/api/trips'
 import { listVehicles, type Vehicle } from '@/api/vehicles'
+import { driverCandidates, listMembers, memberRoleLabel, type Member } from '@/api/organizations'
 import { useSessionStore } from '@/stores/session'
 import { formatEuros, formatKg, formatKm } from '@/utils/format'
 import { distanceM, findPlace, knownPlaces } from '@/utils/places'
@@ -26,6 +27,7 @@ const form = reactive({
   departure: '',
   flexibilityH: 2,
   vehicleId: '',
+  driverId: '',
   loadedPallets: 0,
   loadedKg: 0,
   stop: '',
@@ -35,6 +37,7 @@ const form = reactive({
 
 const session = useSessionStore()
 const vehicles = ref<Vehicle[]>([])
+const drivers = ref<Member[]>([])
 watch(
   () => session.orgId,
   async () => {
@@ -44,6 +47,11 @@ watch(
         ? (await listVehicles(session.orgId).catch(() => [])).filter((v) => v.active)
         : []
     form.vehicleId = vehicles.value[0]?.id ?? ''
+    drivers.value =
+      session.orgId && session.isCarrier
+        ? driverCandidates(await listMembers(session.orgId).catch(() => []))
+        : []
+    form.driverId = ''
   },
   { immediate: true },
 )
@@ -108,6 +116,7 @@ function buildRequest(): CreateTrip | string {
     departureFlexMin: form.flexibilityH * 60,
     maxDetourKm: form.maxDetourKm,
     maxDetourMin: form.maxDetourMin,
+    ...(form.driverId ? { driverId: form.driverId } : {}),
     stops,
     ownLoads,
   }
@@ -241,6 +250,15 @@ async function publish() {
           >Vehículo
           <select v-model="form.vehicleId">
             <option v-for="v in vehicles" :key="v.id" :value="v.id">{{ v.plate }}</option>
+          </select>
+        </label>
+        <label v-if="drivers.length" class="field"
+          >Conductor
+          <select v-model="form.driverId" data-test="driver">
+            <option value="">Sin asignar (lo eliges después)</option>
+            <option v-for="d in drivers" :key="d.userId" :value="d.userId">
+              {{ d.fullName }} · {{ memberRoleLabel[d.role] }}
+            </option>
           </select>
         </label>
         <div v-if="vehicle" class="vehicle panel">

@@ -551,4 +551,38 @@ describe('pantallas', () => {
     expect(wrapper.find('.publish .success').text()).toContain('2027-01')
     wrapper.unmount()
   })
+
+  it('Detalle del viaje asigna un conductor de la empresa', async () => {
+    const wrapper = await open('/viajes/trip-1')
+    const select = wrapper.find('select[data-test="driver"]')
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'Sin conductor asignado',
+      'Manuel Rodríguez · Conductor',
+      'Marta Ruiz · Propietario',
+    ])
+    await select.setValue('user-2')
+    await flushPromises()
+
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(put?.[0]).toBe('/api/organizations/org-1/trips/trip-1/driver')
+    expect(JSON.parse(put![1]!.body as string)).toEqual({ driverId: 'user-2' })
+    expect(wrapper.text()).toContain('Manuel Rodríguez verá el viaje en su app y le hemos avisado.')
+    wrapper.unmount()
+  })
+
+  it('Publicar viaje puede llevar ya el conductor', async () => {
+    const wrapper = await open('/viajes/nuevo')
+    const inputs = wrapper.findAll('input[list="places"]')
+    await inputs[0]!.setValue('Albacete')
+    await inputs[1]!.setValue('Cádiz')
+    await wrapper.find('input[type="datetime-local"]').setValue('2026-12-10T07:00')
+    await wrapper.find('select[data-test="driver"]').setValue('user-2')
+    for (let i = 0; i < 4; i++) await wrapper.find('.summary-actions .btn-dark').trigger('click')
+    await wrapper.find('.summary-actions .btn-primary').trigger('click')
+    await flushPromises()
+
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(post![1]!.body as string).driverId).toBe('user-2')
+    wrapper.unmount()
+  })
 })

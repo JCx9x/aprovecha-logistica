@@ -146,5 +146,60 @@ class MeAndDriverApiIntegrationTest {
         // En borrador no aparece en «Mi viaje»
         mvc.perform(get("/api/me/trips").with(owner()))
                 .andExpect(jsonPath("$.length()").value(0));
+        // Quien se asigna a sí mismo no recibe aviso
+        mvc.perform(get("/api/me/notifications").with(owner()))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void asignarConductorLeAvisaYSoloMientrasElViajeNoHaTerminado() throws Exception {
+        // Un conductor se une a la empresa con una invitación
+        String inviteUrl = JsonPath.read(mvc.perform(post("/api/organizations/{orgId}/driver-invitations", orgId)
+                        .with(owner()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.inviteUrl");
+        String driverSub = "conductor-" + UUID.randomUUID();
+        JwtRequestPostProcessor driver = jwt().jwt(j -> j.subject(driverSub)
+                .claim("email", driverSub + "@example.com").claim("name", "Pedro Gil"));
+        mvc.perform(post("/api/invitations/{token}/accept", inviteUrl.substring(inviteUrl.lastIndexOf('/') + 1))
+                        .with(driver))
+                .andExpect(status().is2xxSuccessful());
+        String driverId = JsonPath.read(mvc.perform(get("/api/me").with(driver))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        String tripId = TestData.trip(mvc, owner(), orgId, TripApiIntegrationTest.viajeAlbaceteCadiz(vehicleId), true);
+        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(owner())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"driverId\":\"%s\"}".formatted(driverId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.driverId").value(driverId));
+
+        // El listado de viajes lleva el conductor y el conductor ve el viaje en «Mi viaje»
+        mvc.perform(get("/api/organizations/{orgId}/trips", orgId).with(owner()))
+                .andExpect(jsonPath("$[0].driverId").value(driverId));
+        mvc.perform(get("/api/me/trips").with(driver))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(tripId));
+
+        // Le llega un aviso; volver a asignarle el mismo viaje no lo repite
+        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(owner())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"driverId\":\"%s\"}".formatted(driverId)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/me/notifications").with(driver))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].kind").value("trip_assigned"))
+                .andExpect(jsonPath("$[0].title").value("Te han asignado un viaje"))
+                .andExpect(jsonPath("$[0].body").value(org.hamcrest.Matchers.startsWith(
+                        "Transportes Ruiz SL te ha asignado el viaje Albacete")))
+                .andExpect(jsonPath("$[0].link").value("/viajes/" + tripId));
+
+        // Con el viaje cancelado ya no se cambia el conductor
+        mvc.perform(post("/api/organizations/{orgId}/trips/{id}/cancel", orgId, tripId).with(owner()))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/organizations/{orgId}/trips/{id}/driver", orgId, tripId).with(owner())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"driverId\":null}"))
+                .andExpect(status().isUnprocessableContent());
     }
 }

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useTrip } from '@/composables/useTrip'
+import { listMembers, type Member } from '@/api/organizations'
 import { tripStatusLabel } from '@/api/trips'
 import { useSessionStore } from '@/stores/session'
 import { formatKm } from '@/utils/format'
@@ -9,6 +11,17 @@ import { formatDateTime } from '@/utils/trip'
 
 const session = useSessionStore()
 const { trips, loading, error } = useTrip()
+
+const members = ref<Member[]>([])
+watch(
+  () => session.orgId,
+  async (orgId) => {
+    members.value = orgId ? await listMembers(orgId).catch(() => []) : []
+  },
+  { immediate: true },
+)
+const names = computed(() => new Map(members.value.map((m) => [m.userId, m.fullName])))
+const driverName = (id: string | null) => (id ? (names.value.get(id) ?? 'Asignado') : null)
 </script>
 
 <template>
@@ -36,6 +49,7 @@ const { trips, loading, error } = useTrip()
           <tr>
             <th>Ruta</th>
             <th>Salida</th>
+            <th>Conductor</th>
             <th>Paradas</th>
             <th class="num">Distancia</th>
             <th>Estado</th>
@@ -49,6 +63,10 @@ const { trips, loading, error } = useTrip()
               </RouterLink>
             </td>
             <td>{{ formatDateTime(t.departureAt) }}</td>
+            <td>
+              <span v-if="t.driverId">{{ driverName(t.driverId) }}</span>
+              <span v-else class="muted">Sin asignar</span>
+            </td>
             <td>{{ t.stopCount }}</td>
             <td class="num">{{ t.routeLengthM != null ? formatKm(t.routeLengthM) : '-' }}</td>
             <td>

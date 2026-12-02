@@ -10,7 +10,7 @@ import type { AppNotification } from '../api/notifications'
 import type { LegalStatus, PublishLegalDocument, PublishedLegalDocument } from '../api/legal'
 import type { Match, PriceEstimate } from '../api/matches'
 import type { Offer } from '../api/offers'
-import type { Organization } from '../api/organizations'
+import type { Member, Organization } from '../api/organizations'
 import type { BookingPayment, PayoutAccount } from '../api/payments'
 import type { PlatformSetting, PlatformSettings, SettingKey } from '../api/settings'
 import type { Shipment, ShipmentSummary } from '../api/shipments'
@@ -136,6 +136,7 @@ export const tripSummary: TripSummary = {
   id: trip.id,
   status: trip.status,
   vehicleId: vehicle.id,
+  driverId: null,
   departureAt: trip.departureAt,
   originAddress: 'Albacete',
   destinationAddress: 'Cádiz',
@@ -476,11 +477,18 @@ export const legalDocuments: PublishedLegalDocument[] = legalStatus.documents.ma
   acceptances: 3,
 }))
 
+/** Personas de la empresa: la propietaria y un conductor invitado. */
+export const members: Member[] = [
+  { userId: 'user-1', fullName: 'Marta Ruiz', email: 'marta@example.com', role: 'owner' },
+  { userId: 'user-2', fullName: 'Manuel Rodríguez', email: 'manuel@example.com', role: 'driver' },
+]
+
 const api = `/api/organizations/${ORG}`
 const routes: Record<string, unknown> = {
   '/actuator/health': { status: 'UP' },
   '/api/organizations': [organization],
   [`${api}/vehicles`]: [vehicle],
+  [`${api}/members`]: members,
   [`${api}/trips`]: [tripSummary],
   [`${api}/trips/${trip.id}`]: trip,
   [`${api}/trips/${trip.id}/matches`]: [match],
@@ -537,6 +545,10 @@ export function installFakeApi(overrides: Record<string, unknown> = {}) {
               : s,
           ),
         })
+      }
+      if (init?.method === 'PUT' && path.endsWith('/driver')) {
+        const { driverId } = JSON.parse(init.body as string) as { driverId: string | null }
+        return json(200, { ...trip, driverId })
       }
       if (init?.method === 'POST') {
         if (path === '/api/legal/acceptances') return json(200, legalStatus)

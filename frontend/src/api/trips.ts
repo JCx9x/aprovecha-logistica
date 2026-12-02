@@ -14,6 +14,7 @@ export interface TripSummary {
   id: string
   status: TripStatus
   vehicleId: string
+  driverId: string | null
   departureAt: string
   originAddress: string | null
   destinationAddress: string | null
@@ -79,6 +80,8 @@ export interface CreateTrip {
   maxDetourKm?: number
   maxDetourMin?: number
   priceFloorCents?: number
+  /** Conductor (miembro de la empresa); se le avisa al asignarlo. */
+  driverId?: string
   stops: { location: GeoPoint; address: string; windowStart?: string; windowEnd?: string }[]
   ownLoads?: {
     pickupStopIndex: number
@@ -111,3 +114,10 @@ export type TripTransition = 'publish' | 'start' | 'complete' | 'cancel'
 
 export const changeTripStatus = (orgId: string, tripId: string, action: TripTransition) =>
   request<Trip>(`${base(orgId)}/${tripId}/${action}`, { method: 'POST' })
+
+/** Asigna el conductor del viaje o lo quita con `null`; al conductor nuevo le llega un aviso. */
+export const assignTripDriver = (orgId: string, tripId: string, driverId: string | null) =>
+  request<Trip>(`${base(orgId)}/${tripId}/driver`, {
+    method: 'PUT',
+    body: JSON.stringify({ driverId }),
+  })

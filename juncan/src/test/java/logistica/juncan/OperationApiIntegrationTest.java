@@ -269,7 +269,10 @@ class OperationApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(Instant.parse(JsonPath.read(picked, "$.pickup.arrivedAt"))).isEqualTo(pickedUpAt);
         assertThat(Instant.parse(JsonPath.read(picked, "$.proofs[0].recordedAt"))).isEqualTo(pickedUpAt);
-        assertThat(Instant.parse(JsonPath.read(picked, "$.proofs[0].createdAt"))).isAfter(pickedUpAt);
+        // createdAt lo pone la base de datos: se ve al volver a leer la reserva
+        String reread = mvc.perform(get("/api/organizations/{orgId}/bookings/{id}", shipper, bookingId).with(jwt()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(Instant.parse(JsonPath.read(reread, "$.proofs[0].createdAt"))).isAfter(pickedUpAt);
 
         // Se cortó la respuesta y la app reenvía la misma prueba: no se duplica nada
         mvc.perform(proof(carrier, "pickup").file(photo()).param("clientRequestId", pickupId)

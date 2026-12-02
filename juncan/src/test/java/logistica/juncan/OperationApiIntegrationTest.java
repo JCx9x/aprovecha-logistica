@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -12,11 +13,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.bookings.BookingStatus;
 import logistica.juncan.bookings.BookingStatusChanged;
+import logistica.juncan.bookings.TrackingPurgeScheduler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -32,6 +37,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Operación de una reserva: recogida y entrega con prueba (E11-3) y seguimiento GPS (E11-1, E11-2). */
 @SpringBootTest
@@ -51,6 +57,14 @@ class OperationApiIntegrationTest {
 
     @Autowired
     ApplicationEvents applicationEvents;
+
+    @Autowired
+    TrackingPurgeScheduler purgeScheduler;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    static final RequestPostProcessor OPERATOR = jwt().jwt(j -> j.claim("cognito:groups", List.of("operators")));
 
     String carrier;
     String shipper;
@@ -252,6 +266,71 @@ class OperationApiIntegrationTest {
         mvc.perform(get("/api/organizations/{orgId}/bookings/{id}/proofs/{proof}/signature", carrier, bookingId,
                         UUID.randomUUID()).with(jwt()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void lasPosicionesSeBorranPasadoElPlazoYLaPruebaDeEntregaSeQueda() throws Exception {
+        startTrip();
+        mvc.perform(proof(carrier, "pickup").file(photo()).param("lat", "37.8882").param("lon", "-4.7794")
+                        .param("trackingConsent", "true").with(jwt()))
+                .andExpect(status().isOk());
+        pings(carrier, Instant.now().plusSeconds(1).truncatedTo(ChronoUnit.SECONDS))
+                .andExpect(jsonPath("$.accepted").value(2));
+        mvc.perform(proof(carrier, "dropoff").file(signature()).param("receiverName", "Ana Ruiz")
+                        .param("lat", "37.3891").param("lon", "-5.9845").with(jwt()))
+                .andExpect(status().isOk());
+        UUID session = jdbc.queryForObject("select id from tracking_sessions where booking_id = ?", UUID.class,
+                UUID.fromString(bookingId));
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+
+        // Con el plazo por defecto (30 días) no se borra nada antes de tiempo
+        purgeScheduler.purgeDue(now.plusDays(3));
+        assertThat(pingCount(session)).isEqualTo(2);
+        assertThat(purgedAt(session)).isNull();
+
+        // El operador acorta el plazo a 2 días: vale también para las sesiones ya cerradas
+        mvc.perform(put("/api/operator/settings").with(OPERATOR).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"values\":{\"trackingRetentionDays\":2}}")).andExpect(status().isOk());
+        try {
+            purgeScheduler.purgeDue(now.plusDays(1));
+            assertThat(pingCount(session)).isEqualTo(2);
+            purgeScheduler.purgeDue(now.plusDays(3));
+            assertThat(pingCount(session)).isZero();
+            assertThat(purgedAt(session)).isNotNull();
+        } finally {
+            mvc.perform(put("/api/operator/settings").with(OPERATOR).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"values\":{\"trackingRetentionDays\":null}}")).andExpect(status().isOk());
+        }
+
+        // La sesión queda como registro y las pruebas de recogida y entrega, con su ubicación, siguen
+        mvc.perform(get("/api/organizations/{orgId}/bookings/{id}/tracking", shipper, bookingId).with(jwt()))
+                .andExpect(jsonPath("$.state").value("ended"))
+                .andExpect(jsonPath("$.lastPosition").doesNotExist());
+        mvc.perform(get("/api/organizations/{orgId}/bookings/{id}", shipper, bookingId).with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.proofs.length()").value(2))
+                .andExpect(jsonPath("$.proofs[0].location.lat").value(37.8882))
+                .andExpect(jsonPath("$.proofs[1].location.lat").value(37.3891))
+                .andExpect(jsonPath("$.proofs[1].receiverName").value("Ana Ruiz"));
+    }
+
+    @Test
+    void elPlazoDeConservacionTieneUnRango() throws Exception {
+        mvc.perform(put("/api/operator/settings").with(OPERATOR).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"values\":{\"trackingRetentionDays\":0}}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(put("/api/operator/settings").with(OPERATOR).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"values\":{\"trackingRetentionDays\":1.5}}"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    private int pingCount(UUID session) {
+        return jdbc.queryForObject("select count(*) from location_pings where session_id = ?", Integer.class, session);
+    }
+
+    private OffsetDateTime purgedAt(UUID session) {
+        return jdbc.queryForObject("select purged_at from tracking_sessions where id = ?", OffsetDateTime.class,
+                session);
     }
 
     @Test

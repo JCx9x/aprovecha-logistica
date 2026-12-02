@@ -83,7 +83,8 @@ plural y `snake_case`.
 - **Reserva**: en el MVP, 1 envío = 1 reserva activa (`bookings.shipment_id` único entre las no
   canceladas).
 - **GPS**: `location_pings` está particionada por mes; solo se registra dentro de una
-  `tracking_session` con consentimiento y fecha de purga.
+  `tracking_session` con consentimiento y fecha de purga. Una tarea programada borra las
+  posiciones al pasar el plazo y anota `tracking_sessions.purged_at` (V11).
 
 ## Rutas
 

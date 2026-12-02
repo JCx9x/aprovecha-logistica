@@ -21,7 +21,9 @@ public enum Setting {
     PRICING_MARGIN_PERCENT("El margen del transportista", "pricingMarginPercent",
             "juncan.pricing.margin-percent", "10", "0", "100", true),
     PRICING_MINIMUM_CENTS("El precio mínimo", "pricingMinimumCents",
-            "juncan.pricing.minimum-cents", "5000", "0", "1000000", false);
+            "juncan.pricing.minimum-cents", "5000", "0", "1000000", false),
+    TRACKING_RETENTION_DAYS("El plazo de conservación de las posiciones GPS", "trackingRetentionDays",
+            "juncan.tracking.retention-days", "30", "1", "365", false);
 
     private final String label;
     private final String key;

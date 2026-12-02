@@ -432,6 +432,7 @@ export const platformSettings: PlatformSettings = {
     setting('pricingCostPerKmCents', 179, 1, 10000),
     setting('pricingMarginPercent', 10, 0, 100, true),
     setting('pricingMinimumCents', 5000, 0, 1000000),
+    setting('trackingRetentionDays', 30, 1, 365),
   ],
 }
 

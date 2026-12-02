@@ -123,6 +123,8 @@ export interface BookingProof {
   photoCount: number
   hasSignature: boolean
   location: GeoPoint | null
+  /** Cuándo la registró el conductor; si fue sin conexión, antes de `createdAt` (llegada al servidor). */
+  recordedAt: string
   createdAt: string
 }
 
@@ -164,6 +166,10 @@ export interface ProofInput {
   location?: GeoPoint | null
   /** Solo en la recogida: el conductor acepta compartir su ubicación hasta la entrega. */
   trackingConsent?: boolean
+  /** Identificador de la prueba en el móvil: si se reenvía, el servidor no la registra dos veces. */
+  clientRequestId?: string
+  /** Cuándo se registró en el móvil (ISO 8601), si se envía más tarde por falta de cobertura. */
+  recordedAt?: string
 }
 
 export const bookingStatusLabel: Record<BookingStatus, string> = {
@@ -200,6 +206,8 @@ function proofForm(input: ProofInput): FormData {
     body.append('lon', String(input.location.lon))
   }
   if (input.trackingConsent) body.append('trackingConsent', 'true')
+  if (input.clientRequestId) body.append('clientRequestId', input.clientRequestId)
+  if (input.recordedAt) body.append('recordedAt', input.recordedAt)
   return body
 }
 

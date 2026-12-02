@@ -135,6 +135,16 @@ El token se recibe en `src/native/push.ts` y se guarda en el backend con
   (`components/SignaturePad.vue`, PNG). En la recogida, una casilla sin marcar por defecto pide
   el consentimiento para compartir la ubicación hasta la entrega. La prueba se envía a la API
   con la posición del momento (`currentPosition()`, opcional).
+- Sin cobertura (`src/offline/`): toda prueba pasa por una cola guardada en IndexedDB
+  (`proof-outbox.ts`, con las fotos y la firma como `Blob`) y se intenta enviar en el acto. Si no
+  hay red, se queda guardada y «Entrega» la enseña en «Pendiente de enviar»; la parada se da por
+  hecha en el móvil para seguir con la siguiente. `proof-sync.ts` reintenta al volver la conexión
+  (`online`), al volver la app a primer plano y cada minuto mientras quede algo, en el orden en que
+  se registraron. Cada prueba lleva un `clientRequestId` y su `recordedAt`, así que un reenvío no
+  la duplica. Se reintenta sin respuesta, con `401` (tras volver a entrar), `408`, `429` y `5xx`;
+  otro `4xx` la marca como no aceptada, se enseña con el motivo y el conductor la descarta. Si la
+  app se abre sin cobertura, se enseña el último viaje cargado (`offline-trip.ts`) y la empresa
+  recordada no se olvida.
 - Seguimiento: la app pregunta sus sesiones activas (`GET …/tracking/sessions`) y solo con alguna
   arranca el GPS. Las posiciones se acumulan en `ping-uploader.ts` y se mandan cada 10 o cada
   30 s; sin cobertura se guardan (hasta 500) y se reintentan. Si la API responde que ya no hay
@@ -147,8 +157,6 @@ El token se recibe en `src/native/push.ts` y se guarda en el backend con
   haya bucket (hoy van por la API).
 - Login con Cognito en la app (INF-3) y viaje asignado al conductor (`driverId`, E1-5).
 - Marcar llegada y salida de cada parada: falta el endpoint.
-- Pruebas de recogida y entrega sin cobertura: hoy las posiciones se reintentan, pero la prueba
-  necesita conexión al confirmarla (falta guardarla en el móvil y enviarla después, E11-3).
 - Iconos, pantalla de arranque y firma para las tiendas.
 
 ## Iconos de la app

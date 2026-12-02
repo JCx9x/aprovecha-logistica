@@ -13,7 +13,8 @@ import java.util.UUID;
 /**
  * Ventana de seguimiento GPS de una reserva (E11-1): empieza con el consentimiento del conductor
  * al recoger y termina en la entrega o cuando él la detiene. Las posiciones van en
- * {@code location_pings} y se pueden borrar a partir de {@code purge_after}.
+ * {@code location_pings} y se borran a partir de {@code purge_after} o antes si el operador acorta
+ * el plazo ({@link TrackingService#purgeExpired}); la sesión se queda con {@code purged_at}.
  */
 @Entity
 @Table(name = "tracking_sessions")
@@ -44,6 +45,10 @@ public class TrackingSession {
     @Column(name = "purge_after", nullable = false)
     private OffsetDateTime purgeAfter;
 
+    /** Cuándo se borraron sus posiciones; solo lo escribe la purga. */
+    @Column(name = "purged_at", insertable = false, updatable = false)
+    private OffsetDateTime purgedAt;
+
     protected TrackingSession() {
     }
 
@@ -73,4 +78,5 @@ public class TrackingSession {
     public OffsetDateTime getStartedAt() { return startedAt; }
     public OffsetDateTime getEndedAt() { return endedAt; }
     public OffsetDateTime getPurgeAfter() { return purgeAfter; }
+    public OffsetDateTime getPurgedAt() { return purgedAt; }
 }

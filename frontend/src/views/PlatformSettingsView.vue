@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * Ajustes de la plataforma para el operador: comisión, cancelación, retraso del pago al
- * transportista y parámetros del precio recomendado. Se guardan en el servidor y valen al momento;
- * "Por defecto" vuelve al valor de la configuración del despliegue.
+ * transportista, parámetros del precio recomendado y conservación de las posiciones GPS. Se
+ * guardan en el servidor y valen al momento; "Por defecto" vuelve al valor de la configuración
+ * del despliegue.
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import OperatorNav from '@/components/OperatorNav.vue'
@@ -60,6 +61,11 @@ const fields: Record<SettingKey, FieldInfo> = {
     unit: '€',
     euros: true,
   },
+  trackingRetentionDays: {
+    label: 'Conservación de las posiciones GPS',
+    help: 'Días que se guardan las posiciones tras la entrega; luego se borran solas. La prueba de entrega no se borra. Acortarlo vale también para los seguimientos ya cerrados.',
+    unit: 'días',
+  },
 }
 
 const groups: { title: string; keys: SettingKey[] }[] = [
@@ -69,6 +75,7 @@ const groups: { title: string; keys: SettingKey[] }[] = [
     title: 'Precio recomendado',
     keys: ['pricingCostPerKmCents', 'pricingMarginPercent', 'pricingMinimumCents'],
   },
+  { title: 'Privacidad', keys: ['trackingRetentionDays'] },
 ]
 
 const settings = ref<Record<string, PlatformSetting>>({})

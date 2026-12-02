@@ -326,6 +326,7 @@ export const booking: Booking = {
       photoCount: 1,
       hasSignature: false,
       location: { lat: 38.7622, lon: -3.3844 },
+      recordedAt: '2026-12-10T08:50:00Z',
       createdAt: '2026-12-10T08:50:00Z',
     },
   ],
@@ -432,6 +433,7 @@ export const platformSettings: PlatformSettings = {
     setting('pricingCostPerKmCents', 179, 1, 10000),
     setting('pricingMarginPercent', 10, 0, 100, true),
     setting('pricingMinimumCents', 5000, 0, 1000000),
+    setting('trackingRetentionDays', 30, 1, 365),
   ],
 }
 

@@ -45,7 +45,8 @@ export const useSessionStore = defineStore('session', () => {
       error.value = e instanceof Error ? e.message : String(e)
       organizations.value = []
     }
-    if (!org.value) select(organizations.value[0]?.id ?? null)
+    // Sin respuesta (p. ej. la app del conductor sin cobertura) se conserva la empresa recordada
+    if (!error.value && !org.value) select(organizations.value[0]?.id ?? null)
   }
 
   /** Carga las empresas una sola vez; las vistas la esperan antes de pedir sus datos. */

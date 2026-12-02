@@ -327,7 +327,8 @@ se admite desde `confirmed` o `paid` (no espera al pago); `in_transit`, `closed`
 **Recogida y entrega.** Solo las registra el transportista (el cargador recibe `403`) con el
 viaje `in_progress` (si no, `422`). Campos multipart: `photos` (0 a 6 imágenes JPEG, PNG, WebP o
 HEIC, de hasta 10 MB), `signature` (imagen), `receiverName`, `remarks`, `lat` y `lon` (posición
-del móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
+del móvil, opcional), `clientRequestId` (UUID generado en el móvil, opcional), `recordedAt`
+(ISO 8601, cuándo se registró en el móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
 
 - Recogida: exige al menos una foto. Pasa la reserva a `picked_up` y, con `trackingConsent`, abre
   el seguimiento.
@@ -336,8 +337,13 @@ del móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
 - En los dos casos se marca la llegada a la parada `pickup`/`dropoff` de la reserva si el
   conductor no lo había hecho, se guarda el evento en `events` y la prueba en `proofs`: `id`,
   `stage` (`pickup` o `dropoff`), `receiverName`, `remarks`, `photoCount`, `hasSignature`,
-  `location` y `createdAt`. Responde la reserva actualizada. Repetir la recogida o la entrega,
-  `422`.
+  `location`, `recordedAt` y `createdAt`. Responde la reserva actualizada. Repetir la recogida o
+  la entrega, `422`.
+- **Sin conexión** (la app guarda la prueba y la envía al recuperar la cobertura): si llega un
+  `clientRequestId` que ya tiene una prueba de la misma etapa en esa reserva, no se registra nada
+  y se responde `200` con la reserva tal cual (el reenvío es idempotente); con otra etapa, `422`.
+  `recordedAt` es la hora de la prueba y de la llegada a la parada; sin ella, o si es futura
+  (reloj del móvil adelantado), se toma la del servidor. `createdAt` es cuándo llegó.
 
 Las dos partes descargan fotos y firma con las rutas de la tabla (`Cache-Control: no-store`).
 
@@ -354,6 +360,11 @@ guarda en todas las sesiones activas del usuario en esa empresa (un camión con 
 bordo informa a los dos cargadores); se ignoran las anteriores al inicio de la sesión, las de
 más de 5 minutos en el futuro y las repetidas. Responde `{"sessions", "accepted"}`; sin ninguna
 sesión activa, `422`, y la app deja de enviar.
+
+**Borrado de posiciones (E11-6).** Una tarea programada borra las posiciones de cada sesión
+cerrada cuando pasan los días del ajuste `trackingRetentionDays` desde su fin (ver
+[ajustes](#ajustes-de-la-plataforma)). La sesión sigue (`GET …/tracking` responde `ended`) y las
+pruebas de recogida y entrega, con su ubicación, firma y fotos, no se borran.
 
 ## Backoffice del operador (E5-1, E5-2, E12-1)
 
@@ -429,6 +440,7 @@ las instancias. Sin ser operador, `403`.
 | `pricingCostPerKmCents` | Coste por km del precio recomendado, céntimos | 179 (`PRICING_COST_PER_KM_CENTS`) | 1–10000 |
 | `pricingMarginPercent` | Margen del transportista en el precio recomendado, % | 10 (`PRICING_MARGIN_PERCENT`) | 0–100, 2 decimales |
 | `pricingMinimumCents` | Precio recomendado mínimo, céntimos | 5000 (`PRICING_MINIMUM_CENTS`) | 0–1000000 |
+| `trackingRetentionDays` | Días que se conservan las posiciones GPS tras cerrar el seguimiento; acortarlo vale también para las sesiones ya cerradas | 30 (`TRACKING_RETENTION_DAYS`) | 1–365 |
 
 Un cambio en el precio cambia la huella de la fórmula: el siguiente `price-estimate` de cada
 coincidencia se recalcula. El factor de carretera, la carga y descarga por parada y la velocidad
@@ -444,7 +456,7 @@ y el operador. La web y la app llevan entonces a la pantalla de aceptación.
 
 Los textos los publica el operador sin desplegar: cada publicación es una versión nueva (no se
 editan) y la vigente de cada tipo es la última publicada, así que publicar obliga a todos a
-aceptarla otra vez. La migración `V10` crea textos **provisionales** (`borrador-2026-11`) hasta que
+aceptarla otra vez. La migración `V12` crea textos **provisionales** (`borrador-2026-11`) hasta que
 llegue la validación legal. La exigencia se desactiva con `LEGAL_REQUIRE_ACCEPTANCE=false`
 (`juncan.legal.require-acceptance`; los tests lo hacen salvo `LegalApiIntegrationTest`).
 

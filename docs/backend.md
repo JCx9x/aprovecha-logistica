@@ -88,8 +88,13 @@ Cada módulo sigue el mismo patrón (ejemplo con vehículos):
   sirven por la API a las dos partes; no hay URL públicas.
 - **Posiciones GPS**: `location_pings` está particionada, así que se escribe con `JdbcTemplate`
   (`insert … on conflict do nothing`) y no con una entidad JPA. Solo se guardan dentro de una
-  `tracking_sessions` activa; `juncan.tracking.retention-days` fija `purge_after` (falta la tarea
-  que purga, E11-6).
+  `tracking_sessions` activa. Al cerrar la sesión, `purge_after` = fin + el ajuste
+  `trackingRetentionDays` (propiedad `juncan.tracking.retention-days`). `TrackingPurgeScheduler`
+  (cada `juncan.tracking.purge-interval`, 1 h por defecto) llama a `TrackingService.purgeExpired`,
+  que borra las posiciones de las sesiones cerradas cuyo `purge_after` ha pasado o cuyo fin es
+  anterior al plazo vigente (si el operador lo acorta, vale también para lo ya cerrado) y marca la
+  sesión con `purged_at`; la sesión se queda como registro del consentimiento (E11-6). Es una sola
+  sentencia con `for update skip locked`, así que varias instancias no chocan.
 - **Eventos entre módulos**: un módulo publica un `record` (`OfferEvent`, `BookingStatusChanged`,
   `PaymentReleased`, `ChatMessagePosted`) dentro de su transacción y los demás lo escuchan con
   `@TransactionalEventListener(AFTER_COMMIT)`. Lo que escriba un escuchador va en una

@@ -39,7 +39,7 @@ Son 27 tablas en seis módulos, que coinciden con los de la diapositiva de prepa
 | Motor de precios | `offers` | Ronda de negociación: importe, quién la hace, caducidad, estado | N por coincidencia |
 | Operaciones | `bookings` | Contrato aceptado: precio pactado, comisión, condiciones, estado de la operación | 1:1 oferta aceptada, 1:1 carga del viaje |
 | Operaciones | `booking_events` | Historial de estados con fecha, autor y posición | N por reserva |
-| Operaciones | `delivery_proofs` | Prueba de entrega o recogida: fotos, firma, nombre de quien recibe, observaciones | N por reserva |
+| Operaciones | `delivery_proofs` | Prueba de entrega o recogida: fotos, firma, nombre de quien recibe, observaciones, hora de registro en el móvil e identificador para no duplicarla al sincronizar sin cobertura | N por reserva |
 | Operaciones | `incidents` | Incidencia: tipo, descripción, adjuntos, resolución; puede bloquear la liberación del pago | N por reserva |
 | Integraciones | `payments` | Cobro al cargador y transferencia al transportista en Stripe: ids, importes, comisión, estado y cuándo toca transferir (`release_after`, la entrega más el retraso configurado) | 1..N por reserva |
 | Integraciones | `tracking_sessions` | Ventana de seguimiento autorizada: inicio, fin, consentimiento del conductor | 1 por reserva activa (o por viaje con reservas) |
@@ -135,6 +135,6 @@ Distancias en metros, pesos en kg, volúmenes en m³, importes en céntimos (`in
 - ~~Servicio Java `TripCapacityService` que regenera `trip_legs`~~: hecho al crear el viaje (E3-2, E6-2), con el ejemplo Albacete–Córdoba–Sevilla–Cádiz como test. También al confirmar una reserva (E9).
 - ~~Caso de uso `confirmBooking(offerId)`~~: hecho (`BookingService.confirm`, al aceptar una oferta). El pago se crea cuando el cargador abre Stripe Checkout (E9-2, ver [pagos.md](../pagos.md)).
 - Autorización en Spring Security: cada empresa ve sus filas; la contraparte ve viaje y mercancía solo a través de `matches` y `bookings`; las posiciones GPS solo las ve el cargador con una reserva activa en esa sesión.
-- Tarea programada que purga `location_pings` según `purge_after`.
+- ~~Tarea programada que purga `location_pings` según `purge_after`~~: hecho (E11-6), con el plazo como ajuste del operador.
 - **Pago retenido:** una autorización de tarjeta en Stripe caduca a los pocos días, así que no sirve para retener hasta la entrega. El modelo asume *separate charges and transfers*: se cobra al confirmar y se transfiere al transportista al cerrar la entrega. Quien custodia ese dinero entretanto es una pregunta para el abogado (ver [decisiones-abiertas.md](decisiones-abiertas.md)).
 

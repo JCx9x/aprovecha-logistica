@@ -14,9 +14,10 @@ import logistica.juncan.bookings.BookingDtos.PingsResult;
 import logistica.juncan.bookings.BookingDtos.PositionResponse;
 import logistica.juncan.bookings.BookingDtos.TrackingResponse;
 import logistica.juncan.organizations.CurrentUserService;
+import logistica.juncan.settings.Setting;
+import logistica.juncan.settings.SettingsService;
 import logistica.juncan.shared.BusinessRuleException;
 import logistica.juncan.shared.GeoPoint;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,18 +40,18 @@ public class TrackingService {
     private final BookingRepository bookingRepository;
     private final CurrentUserService currentUser;
     private final JdbcTemplate jdbc;
-    private final Duration retention;
+    private final SettingsService settings;
     private final Clock clock = Clock.systemUTC();
 
     public TrackingService(BookingService bookings, TrackingSessionRepository sessions,
             BookingRepository bookingRepository, CurrentUserService currentUser, JdbcTemplate jdbc,
-            @Value("${juncan.tracking.retention-days:30}") int retentionDays) {
+            SettingsService settings) {
         this.bookings = bookings;
         this.sessions = sessions;
         this.bookingRepository = bookingRepository;
         this.currentUser = currentUser;
         this.jdbc = jdbc;
-        this.retention = Duration.ofDays(retentionDays);
+        this.settings = settings;
     }
 
     /** El conductor activa el seguimiento de una reserva con la mercancía a bordo. */
@@ -71,7 +72,7 @@ public class TrackingService {
     void startFor(Booking booking) {
         if (sessions.findByBookingIdAndEndedAtIsNull(booking.getId()).isEmpty()) {
             sessions.save(new TrackingSession(booking.getTripId(), booking.getId(), currentUser.currentUserId(),
-                    now(), retention));
+                    now(), retention()));
         }
     }
 
@@ -86,6 +87,7 @@ public class TrackingService {
     /** Cierra las sesiones activas de la reserva (al entregar o al detenerlo el conductor). */
     void endFor(Booking booking) {
         OffsetDateTime now = now();
+        Duration retention = retention();
         sessions.findByBookingIdAndEndedAtIsNull(booking.getId()).forEach(s -> s.end(now, retention));
     }
 
@@ -151,6 +153,32 @@ public class TrackingService {
                         rs.getObject("recorded_at", OffsetDateTime.class), rs.getBigDecimal("speed_kmh"),
                         rs.getBigDecimal("accuracy_m"))
                 : null, sessionId);
+    }
+
+    /**
+     * Borra las posiciones de las sesiones cerradas cuyo plazo de conservación ha pasado a fecha
+     * de {@code now}: el que se fijó al cerrarlas ({@code purge_after}) o, si el operador lo ha
+     * acortado después, el actual contado desde el cierre. Las sesiones (consentimiento, inicio y
+     * fin) se quedan como registro, marcadas con {@code purged_at}. La prueba de entrega no se
+     * toca: guarda su propia ubicación en {@code delivery_proofs}. Devuelve cuántas sesiones purgó.
+     */
+    @Transactional
+    public int purgeExpired(OffsetDateTime now) {
+        // Una sola sentencia: con varias instancias, la que llega segunda salta las filas bloqueadas
+        return jdbc.update("""
+                with due as (
+                  select id from tracking_sessions
+                  where purged_at is null and ended_at is not null and (purge_after <= ? or ended_at <= ?)
+                  for update skip locked
+                ), pings as (
+                  delete from location_pings where session_id in (select id from due)
+                )
+                update tracking_sessions set purged_at = ? where id in (select id from due)
+                """, now, now.minus(retention()), now);
+    }
+
+    private Duration retention() {
+        return Duration.ofDays(settings.integer(Setting.TRACKING_RETENTION_DAYS));
     }
 
     private OffsetDateTime now() {

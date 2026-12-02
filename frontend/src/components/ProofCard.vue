@@ -3,11 +3,18 @@
  * Prueba de recogida o entrega (E11-3): fotos, firma, quien recibe y observaciones. Las imágenes
  * van protegidas por el token, así que se descargan con la API y se muestran como `blob:`.
  */
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { getProofFile, type BookingProof } from '../api/bookings'
 import { formatDateTime } from '../utils/trip'
 
 const props = defineProps<{ orgId: string; bookingId: string; proof: BookingProof }>()
+
+/** Se registró sin cobertura y llegó más tarde (más de 5 minutos después). */
+const sentLater = computed(
+  () =>
+    !!props.proof.recordedAt &&
+    Date.parse(props.proof.createdAt) - Date.parse(props.proof.recordedAt) > 5 * 60_000,
+)
 
 const photos = ref<string[]>([])
 const signature = ref<string | null>(null)
@@ -49,7 +56,10 @@ onBeforeUnmount(release)
   <article class="proof">
     <p class="strong">
       {{ proof.stage === 'pickup' ? 'Recogida' : 'Entrega' }}
-      <span class="small muted">· {{ formatDateTime(proof.createdAt) }}</span>
+      <span class="small muted">· {{ formatDateTime(proof.recordedAt ?? proof.createdAt) }}</span>
+    </p>
+    <p v-if="sentLater" class="small muted">
+      Registrada sin conexión; llegó a JunCan el {{ formatDateTime(proof.createdAt) }}.
     </p>
     <p v-if="proof.receiverName" class="small">
       Recibe: <strong>{{ proof.receiverName }}</strong>

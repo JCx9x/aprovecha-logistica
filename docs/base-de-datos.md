@@ -47,7 +47,12 @@ La migración `V8__ajustes_y_retraso_del_pago.sql` crea `platform_settings` (cla
 `payments.release_after` (cuándo toca transferir al transportista tras la entrega) con un índice
 parcial para la tarea programada.
 
-La migración `V10__condiciones_legales.sql` (ver [api.md](api.md#condiciones-legales)) crea
+La migración `V10__pruebas_de_entrega_sin_conexion.sql` añade a `delivery_proofs`
+`client_request_id` (identificador que genera la app; índice único parcial con `booking_id`,
+para que un reenvío de una prueba guardada sin cobertura no la registre dos veces) y
+`recorded_at` (cuándo la registró el conductor; las filas anteriores toman `created_at`).
+
+La migración `V12__condiciones_legales.sql` (ver [api.md](api.md#condiciones-legales)) crea
 `legal_documents` (versiones de las condiciones de uso y la política de privacidad, únicas por
 `kind` y `version`; la vigente es la última publicada) con los textos provisionales, y
 `legal_acceptances` (persona, versión, fecha, IP y navegador; sin borrado en cascada).
@@ -83,7 +88,8 @@ plural y `snake_case`.
 - **Reserva**: en el MVP, 1 envío = 1 reserva activa (`bookings.shipment_id` único entre las no
   canceladas).
 - **GPS**: `location_pings` está particionada por mes; solo se registra dentro de una
-  `tracking_session` con consentimiento y fecha de purga.
+  `tracking_session` con consentimiento y fecha de purga. Una tarea programada borra las
+  posiciones al pasar el plazo y anota `tracking_sessions.purged_at` (V11).
 
 ## Rutas
 

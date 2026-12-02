@@ -33,7 +33,7 @@ class SettingsApiIntegrationTest {
     static final String ALL_DEFAULTS = """
             {"values":{"bookingFeePercent":null,"cancellationFreeHours":null,"cancellationLateFeePercent":null,
              "payoutDelayHours":null,"pricingCostPerKmCents":null,"pricingMarginPercent":null,
-             "pricingMinimumCents":null}}""";
+             "pricingMinimumCents":null,"trackingRetentionDays":null}}""";
 
     @Autowired
     MockMvc mvc;
@@ -63,7 +63,8 @@ class SettingsApiIntegrationTest {
     void sinCambiosValenLasPropiedadesYElOperadorLosCambia() throws Exception {
         mvc.perform(get("/api/operator/settings").with(OPERATOR))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.settings.length()").value(7))
+                .andExpect(jsonPath("$.settings.length()").value(8))
+                .andExpect(jsonPath("$.settings[?(@.key == 'trackingRetentionDays')].value").value(30))
                 .andExpect(jsonPath("$.settings[?(@.key == 'bookingFeePercent')].value").value(5))
                 .andExpect(jsonPath("$.settings[?(@.key == 'payoutDelayHours')].value").value(24))
                 .andExpect(jsonPath("$.settings[?(@.key == 'pricingCostPerKmCents')].value").value(179))

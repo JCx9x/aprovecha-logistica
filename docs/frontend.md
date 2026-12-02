@@ -140,7 +140,8 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   proyección equirrectangular hasta tener mapas, E6-1) y, con un viaje y una mercancía elegidos,
   «Crear coincidencia» (naranja). «Métricas del piloto» (E12-1) muestra los indicadores en
   tarjetas. «Ajustes» (`views/PlatformSettingsView.vue`, `api/settings.ts`) edita la comisión, la
-  cancelación, el retraso del pago y el coste por km, margen y mínimo del precio; los importes se
+  cancelación, el retraso del pago, el coste por km, margen y mínimo del precio y los días que se
+  conservan las posiciones GPS («Privacidad»); los importes se
   editan en euros y se envían en céntimos, y cada campo cambiado puede volver a su valor por
   defecto. «Guardar cambios» es la acción principal (naranja).
 

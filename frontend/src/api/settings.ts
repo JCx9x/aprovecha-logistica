@@ -9,6 +9,7 @@ export type SettingKey =
   | 'pricingCostPerKmCents'
   | 'pricingMarginPercent'
   | 'pricingMinimumCents'
+  | 'trackingRetentionDays'
 
 /**
  * Un ajuste: el valor vigente, el de la configuración del servidor (`defaultValue`), el rango y

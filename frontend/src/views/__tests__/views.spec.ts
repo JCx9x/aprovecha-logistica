@@ -286,6 +286,9 @@ describe('pantallas', () => {
     expect(save.attributes('disabled')).toBeDefined()
     const minimum = wrapper.find('[data-key="pricingMinimumCents"] input')
     expect((minimum.element as HTMLInputElement).value).toBe('50')
+    const retention = wrapper.find('[data-key="trackingRetentionDays"]')
+    expect((retention.find('input').element as HTMLInputElement).value).toBe('30')
+    expect(retention.text()).toContain('Entre 1 y 365 días')
 
     await wrapper.find('[data-key="pricingMarginPercent"] input').setValue('12,5')
     await minimum.setValue('60')

@@ -351,6 +351,11 @@ bordo informa a los dos cargadores); se ignoran las anteriores al inicio de la s
 más de 5 minutos en el futuro y las repetidas. Responde `{"sessions", "accepted"}`; sin ninguna
 sesión activa, `422`, y la app deja de enviar.
 
+**Borrado de posiciones (E11-6).** Una tarea programada borra las posiciones de cada sesión
+cerrada cuando pasan los días del ajuste `trackingRetentionDays` desde su fin (ver
+[ajustes](#ajustes-de-la-plataforma)). La sesión sigue (`GET …/tracking` responde `ended`) y las
+pruebas de recogida y entrega, con su ubicación, firma y fotos, no se borran.
+
 ## Backoffice del operador (E5-1, E5-2, E12-1)
 
 Solo para el grupo `operators` (ver [autenticacion.md](autenticacion.md)); si no, `403`. Filtros
@@ -425,6 +430,7 @@ las instancias. Sin ser operador, `403`.
 | `pricingCostPerKmCents` | Coste por km del precio recomendado, céntimos | 179 (`PRICING_COST_PER_KM_CENTS`) | 1–10000 |
 | `pricingMarginPercent` | Margen del transportista en el precio recomendado, % | 10 (`PRICING_MARGIN_PERCENT`) | 0–100, 2 decimales |
 | `pricingMinimumCents` | Precio recomendado mínimo, céntimos | 5000 (`PRICING_MINIMUM_CENTS`) | 0–1000000 |
+| `trackingRetentionDays` | Días que se conservan las posiciones GPS tras cerrar el seguimiento; acortarlo vale también para las sesiones ya cerradas | 30 (`TRACKING_RETENTION_DAYS`) | 1–365 |
 
 Un cambio en el precio cambia la huella de la fórmula: el siguiente `price-estimate` de cada
 coincidencia se recalcula. El factor de carretera, la carga y descarga por parada y la velocidad

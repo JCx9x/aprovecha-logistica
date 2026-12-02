@@ -91,7 +91,7 @@ con rol `driver`. La invitación de gestores queda fuera de este alcance.
 | E11-3 | Como conductor, quiero marcar recogida y entrega con fotos, firma y observaciones | Must | `delivery_proofs` con ubicación; funciona sin cobertura y sincroniza después |
 | E11-4 | Como usuario, quiero abrir una incidencia que bloquee el pago hasta resolverla | Must | Incidencia abierta retiene la transferencia; el operador la resuelve |
 | E11-5 | Como usuario, quiero valorar a la otra parte tras la entrega | Should | Valoración 1–5 visible en el perfil de empresa |
-| E11-6 | Como sistema, quiero borrar las posiciones GPS al cumplir el plazo de retención | Must | Tarea programada; plazo fijado con el abogado |
+| E11-6 | Como sistema, quiero borrar las posiciones GPS al cumplir el plazo de retención | Must | Tarea programada; plazo fijado con el abogado (ajuste del backoffice, 30 días por defecto) |
 | E12-1 | Como socios, queremos medir el piloto: viajes publicados, coincidencias, tasa de cierre, precio medio y tiempo hasta casar | Must | Panel en el backoffice con datos del corredor piloto |
 | E12-2 | Como socios, queremos recoger opinión de cada operación | Should | Encuesta corta tras la entrega |
 

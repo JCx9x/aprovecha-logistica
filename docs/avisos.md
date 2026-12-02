@@ -46,12 +46,13 @@ sus preferencias (`notification_settings`; sin fila, todo activado).
 | Incidencia resuelta por el operador | Las dos partes | `incident_resolved` | Sí |
 | Coincidencia manual del operador (E5-2) | Las dos partes | `match_proposed` | Sí |
 | Mensaje del chat | La otra parte | `chat_message` | No (solo bandeja y push) |
+| Viaje asignado (al publicarlo o con `PUT …/driver`) | El conductor asignado, salvo si se asigna a sí mismo | `trip_assigned` | Sí |
 
 - **Destinatarios**: los miembros de la empresa salvo los conductores (los avisos son de
-  gestión). Nunca se avisa a la empresa que hizo el cambio (salvo lo que decide el operador).
+  gestión). La excepción es `trip_assigned`, que va solo al conductor (`Notifier.notifyUser`). Nunca se avisa a la empresa que hizo el cambio (salvo lo que decide el operador).
 - **Cómo se generan**: los módulos publican eventos (`OfferEvent`, `ManualMatchCreated`,
   `BookingStatusChanged`, `IncidentOpened`, `IncidentResolved`, `PaymentReleased`,
-  `ChatMessagePosted`) y `notifications.NotificationEventListener` los
+  `ChatMessagePosted`, `TripDriverAssigned`) y `notifications.NotificationEventListener` los
   escucha tras confirmarse la transacción. `Notifier` guarda los avisos en una transacción nueva
   y `NotificationDispatcher` los envía en segundo plano (`@Async`). Si un envío falla se registra
   en el log y no se reintenta: el aviso sigue en la bandeja (`email_sent_at`/`push_sent_at`
@@ -111,12 +112,13 @@ en iOS. Queda pendiente con la cuenta de Apple Developer.
   cuenta los avisos sin leer (consulta cada minuto), los lista, lleva a su pantalla y permite
   desactivar el email o el push.
 - **App del conductor**: registra el token push al abrir «Mi viaje» (`src/native/push.ts`). Los
-  conductores todavía no reciben avisos de gestión; sí los propietarios que usan la app (p. ej.
-  autónomos).
+  conductores no reciben avisos de gestión, solo el de viaje asignado; los propietarios que usan
+  la app (p. ej. autónomos) reciben todos.
 
 ## Pendiente
 
-- Avisos de coincidencias automáticas nuevas (E7-3) y de viaje asignado al conductor.
+- Avisos de coincidencias automáticas nuevas (E7-3).
+- Al tocar el aviso de viaje asignado, abrir «Mi viaje» en la app (hoy el enlace es el de la web).
 - Panel de administración para activar o desactivar tipos de aviso por empresa.
 - Al cerrar sesión en la app, dar de baja el token (`POST /api/me/push-devices/unregister`).
 - Adjuntos en el chat (`messages.attachment_path`) y web push en el navegador.

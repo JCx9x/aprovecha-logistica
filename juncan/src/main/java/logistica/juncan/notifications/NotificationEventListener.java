@@ -2,6 +2,8 @@ package logistica.juncan.notifications;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -18,6 +20,7 @@ import logistica.juncan.organizations.OrganizationService;
 import logistica.juncan.payments.PaymentReleased;
 import logistica.juncan.shipments.Shipment;
 import logistica.juncan.shipments.ShipmentService;
+import logistica.juncan.trips.TripDriverAssigned;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -27,7 +30,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * Convierte los eventos de negocio en avisos para la otra parte (E10-2): ofertas y
  * contraofertas, reserva confirmada o cancelada, pago recibido, recogida, entrega, transferencia
- * al transportista, incidencias, coincidencias manuales del operador y mensajes del chat. Se ejecuta tras confirmarse cada cambio; si algo falla al
+ * al transportista, incidencias, coincidencias manuales del operador, mensajes del chat y, al
+ * conductor, la asignación de un viaje. Se ejecuta tras confirmarse cada cambio; si algo falla al
  * avisar, se registra y la operación sigue hecha.
  */
 @Component
@@ -35,6 +39,10 @@ class NotificationEventListener {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationEventListener.class);
     private static final int CHAT_PREVIEW = 140;
+    /** Hora peninsular: el MVP es España y los avisos no conocen la zona de cada persona. */
+    private static final DateTimeFormatter DEPARTURE = DateTimeFormatter
+            .ofPattern("EEEE d 'de' MMMM 'a las' HH:mm", Locale.forLanguageTag("es-ES"))
+            .withZone(ZoneId.of("Europe/Madrid"));
 
     private final Notifier notifier;
     private final OrganizationService organizations;
@@ -169,6 +177,18 @@ class NotificationEventListener {
                     matchLink(e.recipientOrgId(), e.carrierOrgId(), e.message().matchId(), e.tripId(),
                             e.shipmentId()));
         });
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void onTripDriverAssigned(TripDriverAssigned e) {
+        if (e.driverId().equals(e.assignedBy())) {
+            return; // quien se asigna a sí mismo ya lo sabe
+        }
+        safely("asignación del viaje " + e.tripId(), () -> notifier.notifyUser(e.driverId(), e.orgId(),
+                NotificationKind.TRIP_ASSIGNED, "Te han asignado un viaje",
+                "%s te ha asignado el viaje %s, con salida el %s.".formatted(name(e.orgId()),
+                        route(e.originAddress(), e.destinationAddress()), DEPARTURE.format(e.departureAt())),
+                "/viajes/" + e.tripId()));
     }
 
     /** La web abre una coincidencia desde el viaje (transportista) o desde la mercancía (cargador). */

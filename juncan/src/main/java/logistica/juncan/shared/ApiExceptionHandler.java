@@ -25,6 +25,14 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
     }
 
+    /** Condiciones legales sin aceptar: la web y la app llevan a la pantalla de aceptación. */
+    @ExceptionHandler(LegalAcceptanceRequiredException.class)
+    ProblemDetail legalAcceptanceRequired(LegalAcceptanceRequiredException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage());
+        problem.setProperty("code", "legal_acceptance_required");
+        return problem;
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail conflict(DataIntegrityViolationException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,

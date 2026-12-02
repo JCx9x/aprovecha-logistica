@@ -44,6 +44,7 @@ Son 27 tablas en seis módulos, que coinciden con los de la diapositiva de prepa
 | Integraciones | `payments` | Cobro al cargador y transferencia al transportista en Stripe: ids, importes, comisión, estado y cuándo toca transferir (`release_after`, la entrega más el retraso configurado) | 1..N por reserva |
 | Integraciones | `tracking_sessions` | Ventana de seguimiento autorizada: inicio, fin, consentimiento del conductor | 1 por reserva activa (o por viaje con reservas) |
 | Integraciones | `location_pings` | Posición GPS (`POINT`), velocidad, precisión, hora; tabla particionada con retención | N por sesión |
+| Configuración | `legal_documents` y `legal_acceptances` | Versiones de las condiciones de uso y la política de privacidad (la vigente es la última publicada) y su aceptación expresa: persona, versión, fecha, IP y navegador | N versiones por tipo; 1 aceptación por persona y versión |
 | Configuración | `platform_settings` | Ajustes que cambia el operador (comisión, cancelación, retraso del pago, parámetros del precio): clave, valor, quién y cuándo | 1 por ajuste cambiado |
 | Comunicación | `conversations` y `messages` | Chat ligado a una coincidencia o reserva; mensajes con adjuntos y leído | 1 conversación por coincidencia; N mensajes |
 | Transversal | `notifications`, `reviews`, `audit_log` | Avisos push y email, valoración mutua tras la entrega, registro de acciones sensibles | — |

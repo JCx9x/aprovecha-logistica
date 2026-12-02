@@ -9,6 +9,7 @@ import { RouterLink } from 'vue-router'
     <RouterLink to="/operador/metricas">Métricas del piloto</RouterLink>
     <RouterLink to="/operador/verificacion">Revisión de empresas</RouterLink>
     <RouterLink to="/operador/ajustes">Ajustes</RouterLink>
+    <RouterLink to="/operador/condiciones">Condiciones legales</RouterLink>
   </nav>
 </template>
 

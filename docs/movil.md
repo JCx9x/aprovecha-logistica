@@ -27,6 +27,10 @@ enlaces `juncan://auth/callback` y `juncan://invite/<token>`. Los tokens se guar
 Configura las variables `VITE_AUTH_*` documentadas en [autenticacion.md](autenticacion.md). Sin
 configuración, se conserva el modo abierto local y se muestra un aviso.
 
+Tras el login, si faltan por aceptar las condiciones legales vigentes, el guardia del router
+lleva a `/condiciones` (`views/LegalView.vue`, con el componente `LegalAcceptance` de la web y sin
+barra inferior); lo mismo si la API responde `428`. Ver [api.md](api.md#condiciones-legales).
+
 ## Estructura
 
 ```

@@ -47,6 +47,11 @@ La migración `V8__ajustes_y_retraso_del_pago.sql` crea `platform_settings` (cla
 `payments.release_after` (cuándo toca transferir al transportista tras la entrega) con un índice
 parcial para la tarea programada.
 
+La migración `V10__condiciones_legales.sql` (ver [api.md](api.md#condiciones-legales)) crea
+`legal_documents` (versiones de las condiciones de uso y la política de privacidad, únicas por
+`kind` y `version`; la vigente es la última publicada) con los textos provisionales, y
+`legal_acceptances` (persona, versión, fecha, IP y navegador; sin borrado en cascada).
+
 ## Unidades y tipos
 
 | Magnitud | Tipo | Unidad |

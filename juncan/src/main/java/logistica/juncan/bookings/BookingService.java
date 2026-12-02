@@ -16,6 +16,7 @@ import logistica.juncan.bookings.BookingDtos.CancellationResponse;
 import logistica.juncan.bookings.BookingDtos.PartyResponse;
 import logistica.juncan.bookings.BookingDtos.ProofResponse;
 import logistica.juncan.fleet.VehicleService;
+import logistica.juncan.legal.LegalService;
 import logistica.juncan.organizations.CurrentUserService;
 import logistica.juncan.organizations.OrganizationService;
 import logistica.juncan.organizations.User;
@@ -33,7 +34,6 @@ import logistica.juncan.trips.TripService;
 import logistica.juncan.trips.TripStop;
 import logistica.juncan.trips.TripService.BookedPlace;
 import logistica.juncan.trips.TripService.BookingLoad;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -44,12 +44,12 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code confirmBooking} del modelo de datos) y solo la ven sus dos empresas: para cualquier
  * otra no existe ({@code 404}).
  *
- * <p>La reserva guarda la versión de condiciones configurada ({@code juncan.bookings.terms-version})
+ * <p>La reserva guarda la versión vigente de las condiciones de uso ({@link LegalService}, que
+ * todas las personas han aceptado de forma expresa antes de usar la API)
  * y la comisión de la plataforma, un porcentaje del precio pactado a cargo del transportista
  * (ajuste del operador {@code bookingFeePercent}, 5 % por defecto). El cobro con Stripe vive en el
  * módulo {@code payments}, que pasa la reserva a {@code paid} con {@link #markPaid} y escucha
- * {@link BookingStatusChanged} para transferir al transportista tras la entrega. La aceptación
- * expresa de las condiciones (E9-3) va aparte.
+ * {@link BookingStatusChanged} para transferir al transportista tras la entrega.
  */
 @Service
 @Transactional(readOnly = true)
@@ -72,13 +72,13 @@ public class BookingService {
     private final CurrentUserService currentUser;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher publisher;
-    private final String termsVersion;
+    private final LegalService legal;
 
     public BookingService(BookingRepository bookings, BookingEventRepository events, DeliveryProofRepository proofs,
             IncidentRepository incidents, SettingsService settings, TripService trips,
             ShipmentService shipments, OrganizationService organizations, VehicleService vehicles,
             CurrentUserService currentUser, EntityManager entityManager, ApplicationEventPublisher publisher,
-            @Value("${juncan.bookings.terms-version:borrador}") String termsVersion) {
+            LegalService legal) {
         this.bookings = bookings;
         this.events = events;
         this.proofs = proofs;
@@ -91,7 +91,7 @@ public class BookingService {
         this.currentUser = currentUser;
         this.entityManager = entityManager;
         this.publisher = publisher;
-        this.termsVersion = termsVersion;
+        this.legal = legal;
     }
 
     /**
@@ -105,7 +105,8 @@ public class BookingService {
         Shipment shipment = shipments.markBooked(c.shipmentId());
         int fee = platformFeeCents(c.priceCents());
         Booking booking = bookings.saveAndFlush(new Booking(c.matchId(), c.offerId(), c.tripId(), c.shipmentId(),
-                c.carrierOrgId(), c.shipperOrgId(), c.priceCents(), fee, termsVersion));
+                c.carrierOrgId(), c.shipperOrgId(), c.priceCents(), fee,
+                legal.currentVersion(LegalService.TERMS)));
         events.save(new BookingEvent(booking.getId(), null, BookingStatus.CONFIRMED, currentUser.currentUserId(),
                 "Oferta aceptada"));
 

@@ -77,7 +77,7 @@ con rol `driver`. La invitación de gestores queda fuera de este alcance.
 | E8-3 | Como cargador, quiero ver el precio de referencia de un dedicado solo si hay datos fiables | Could | Se oculta si no hay datos; nunca se inventa un descuento |
 | E9-1 | Como transportista, quiero conectar mi cuenta bancaria para cobrar | Must | Onboarding Stripe Connect Express; no se acepta oferta sin cuenta activa |
 | E9-2 | Como cargador, quiero pagar al aceptar y que el transportista cobre al entregar | Must | Cobro al confirmar; transferencia al cerrar la entrega; comisión descontada; webhooks idempotentes |
-| E9-3 | Como usuario, quiero aceptar las condiciones de la operación de forma expresa | Must | `bookings.terms_version` guardada con fecha y usuario |
+| E9-3 | Como usuario, quiero aceptar las condiciones de la operación de forma expresa | Must | `bookings.terms_version` guardada con fecha y usuario. Hecho como aceptación expresa por persona de las condiciones de uso y la privacidad vigentes (`legal_acceptances`); falta el contrato por operación de E0-4 |
 | E9-4 | Como usuario, quiero cancelar una reserva con reglas claras | Should | Política de cancelación aplicada al reembolso |
 | E10-1 | Como usuario, quiero chatear con la otra parte desde la coincidencia | Must | WebSocket (STOMP) en Spring; mensajes ligados a `conversations`; el teléfono se muestra solo tras reservar |
 | E10-2 | Como usuario, quiero recibir avisos de cada cambio de estado | Must | Push (FCM) y email (SES) para oferta, reserva, recogida, entrega e incidencia |

@@ -7,7 +7,18 @@ export interface ApiAuthProvider {
   onUnauthorized: () => void
 }
 let configuredAuth: ApiAuthProvider | null = null
-export function configureApiAuth(provider: ApiAuthProvider) { configuredAuth = provider }
+export function configureApiAuth(provider: ApiAuthProvider) {
+  configuredAuth = provider
+}
+
+let legalAcceptanceHandler: (() => void) | null = null
+/**
+ * Qué hacer cuando la API responde 428 porque faltan por aceptar las condiciones legales vigentes
+ * (lo registra el router de la web y el de la app para llevar a la pantalla de aceptación).
+ */
+export function onLegalAcceptanceRequired(handler: () => void) {
+  legalAcceptanceHandler = handler
+}
 
 export class ApiError extends Error {
   constructor(
@@ -64,6 +75,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     auth.onUnauthorized()
     throw new ApiError(401, 'Tu sesión ha caducado; vuelve a iniciar sesión')
   }
+  if (response.status === 428) legalAcceptanceHandler?.()
   if (!response.ok) {
     let detail = `Error ${response.status}`
     try {

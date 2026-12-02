@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppIcon, { type IconName } from '@/components/AppIcon.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
@@ -10,21 +10,33 @@ import { authEnabled, currentUser, isLoggedIn, logout } from '@/auth/oidc'
 
 const session = useSessionStore()
 const route = useRoute()
+const router = useRouter()
 // Login y vuelta del proveedor de identidad: sin navegación ni llamadas a la API.
 const isPublic = computed(() => Boolean(route.meta.public))
+// Además, la aceptación de las condiciones legales: sin navegación hasta aceptarlas.
+const isBare = computed(() => isPublic.value || Boolean(route.meta.bare))
 const user = computed(() => (authEnabled && !isPublic.value ? currentUser() : null))
 const isOperator = ref(false)
-onMounted(() => {
-  if (!authEnabled || isLoggedIn()) session.ensureLoaded()
-  if (!isPublic.value && (!authEnabled || isLoggedIn())) {
-    void getCurrentUser()
-      .then((me) => {
-        isOperator.value = me.operator
-      })
-      .catch(() => {
-        isOperator.value = false
-      })
-  }
+let started = false
+
+// La empresa y el rol se piden al llegar a la primera pantalla con navegación (la API responde
+// 428 mientras falten condiciones por aceptar).
+function start() {
+  if (started || isBare.value || (authEnabled && !isLoggedIn())) return
+  started = true
+  session.ensureLoaded()
+  void getCurrentUser()
+    .then((me) => {
+      isOperator.value = me.operator
+    })
+    .catch(() => {
+      isOperator.value = false
+    })
+}
+onMounted(async () => {
+  await router.isReady()
+  start()
+  watch(isBare, start)
 })
 
 // En móvil la navegación pasa a una barra inferior con icono y etiqueta corta
@@ -44,7 +56,7 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
       <RouterLink to="/" class="brand">
         <BrandLogo :size="36" />
       </RouterLink>
-      <nav v-if="!isPublic" class="main-nav" aria-label="Principal">
+      <nav v-if="!isBare" class="main-nav" aria-label="Principal">
         <RouterLink v-for="link in links" :key="link.to" :to="link.to">
           <AppIcon class="nav-icon" :name="link.icon" :size="22" />
           <span class="nav-label">{{ link.label }}</span>
@@ -61,8 +73,8 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
           <span class="nav-short">Incid.</span>
         </RouterLink>
       </nav>
-      <NotificationBell v-if="!isPublic && (!authEnabled || isLoggedIn())" />
-      <div v-if="!isPublic" class="company">
+      <NotificationBell v-if="!isBare && (!authEnabled || isLoggedIn())" />
+      <div v-if="!isBare" class="company">
         <select
           v-if="session.organizations.length > 1"
           class="company-select"
@@ -100,6 +112,9 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
   <footer class="footer">
     <div class="footer-inner">
       <span><span class="status-dot" aria-hidden="true" /> e-CMR electrónico integrado</span>
+      <RouterLink v-if="!isBare" to="/condiciones" class="legal-link"
+        >Condiciones legales</RouterLink
+      >
       <span v-if="session.error" class="muted">Sin conexión con la API: {{ session.error }}</span>
     </div>
   </footer>
@@ -226,6 +241,9 @@ const links: { to: string; label: string; short: string; icon: IconName }[] = [
   padding-top: 16px;
   padding-bottom: 16px;
   font-weight: 600;
+}
+.legal-link {
+  color: var(--color-text-muted);
 }
 .status-dot {
   display: inline-block;

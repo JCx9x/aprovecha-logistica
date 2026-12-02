@@ -52,6 +52,11 @@ La migración `V10__pruebas_de_entrega_sin_conexion.sql` añade a `delivery_proo
 para que un reenvío de una prueba guardada sin cobertura no la registre dos veces) y
 `recorded_at` (cuándo la registró el conductor; las filas anteriores toman `created_at`).
 
+La migración `V12__condiciones_legales.sql` (ver [api.md](api.md#condiciones-legales)) crea
+`legal_documents` (versiones de las condiciones de uso y la política de privacidad, únicas por
+`kind` y `version`; la vigente es la última publicada) con los textos provisionales, y
+`legal_acceptances` (persona, versión, fecha, IP y navegador; sin borrado en cascada).
+
 ## Unidades y tipos
 
 | Magnitud | Tipo | Unidad |

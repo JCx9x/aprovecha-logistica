@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import App from '@/App.vue'
 import router from '@/router'
-import { booking, installFakeApi, payment } from '@/__tests__/fake-api'
+import { booking, installFakeApi, payment, pendingLegalStatus } from '@/__tests__/fake-api'
 import { redirectTo } from '@/api/payments'
 
 // Las páginas de Stripe no se abren en los tests
@@ -488,6 +488,70 @@ describe('pantallas', () => {
       { location: { lat: 36.5271, lon: -6.2886 }, address: 'cadiz' },
     ])
     expect(router.currentRoute.value.path).toBe('/viajes/trip-1')
+    wrapper.unmount()
+  })
+
+  it('Con condiciones sin aceptar lleva a aceptarlas y vuelve a la pantalla pedida', async () => {
+    fetchMock = installFakeApi({ '/api/legal/status': pendingLegalStatus })
+    const wrapper = await open('/viajes')
+    expect(router.currentRoute.value.name).toBe('legal')
+    expect(wrapper.find('h1').text()).toBe('Condiciones legales')
+    expect(wrapper.find('.main-nav').exists()).toBe(false)
+    expect(wrapper.findAll('.legal-doc')).toHaveLength(2)
+    expect(wrapper.text()).toContain('Versión borrador-2026-11')
+    // Ninguna llamada a la API de la plataforma antes de aceptar
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/organizations'))).toBe(
+      false,
+    )
+
+    const accept = wrapper.find('.btn-primary')
+    expect(accept.attributes('disabled')).toBeDefined()
+    const boxes = wrapper.findAll('input[type="checkbox"]')
+    await boxes[0]!.setValue(true)
+    expect(accept.attributes('disabled')).toBeDefined()
+    await boxes[1]!.setValue(true)
+    expect(accept.attributes('disabled')).toBeUndefined()
+    await accept.trigger('click')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/legal/acceptances'])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toEqual({
+      documentIds: ['legal-terms-1', 'legal-privacy-1'],
+    })
+    expect(router.currentRoute.value.path).toBe('/viajes')
+    wrapper.unmount()
+  })
+
+  it('Con todo aceptado, /condiciones muestra las versiones y cuándo se aceptaron', async () => {
+    const wrapper = await open('/condiciones')
+    expect(wrapper.findAll('.legal-doc')).toHaveLength(2)
+    expect(wrapper.text()).toContain('Aceptada el')
+    expect(wrapper.find('.btn-primary').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('Condiciones legales: el operador publica una versión nueva tras confirmar', async () => {
+    const wrapper = await open('/operador/condiciones')
+    expect(wrapper.find('h1').text()).toBe('Condiciones legales')
+    expect(wrapper.findAll('.btn-primary')).toHaveLength(1)
+    await wrapper.find('.table .btn-link').trigger('click')
+    await wrapper.find('input[placeholder="p. ej. 2027-01"]').setValue('2027-01')
+    const publish = wrapper.find('.actions .btn-primary')
+    await publish.trigger('click')
+    expect(publish.text()).toContain('Confirmar')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    await publish.trigger('click')
+    await flushPromises()
+
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/operator/legal/documents'])
+    expect(JSON.parse(posts[0]![1]!.body as string)).toMatchObject({
+      kind: 'terms',
+      version: '2027-01',
+      title: 'Condiciones generales de uso',
+    })
+    expect(wrapper.find('.publish .success').text()).toContain('2027-01')
     wrapper.unmount()
   })
 

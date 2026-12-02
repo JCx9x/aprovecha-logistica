@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import { authEnabled, isLoggedIn } from '../auth/oidc'
+import { onLegalAcceptanceRequired } from '../api/client'
+import { useLegalStore } from '../stores/legal'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -64,6 +66,17 @@ const router = createRouter({
       component: () => import('../views/PlatformSettingsView.vue'),
     },
     {
+      path: '/operador/condiciones',
+      name: 'legal-documents',
+      component: () => import('../views/LegalDocumentsView.vue'),
+    },
+    {
+      path: '/condiciones',
+      name: 'legal',
+      component: () => import('../views/LegalAcceptanceView.vue'),
+      meta: { bare: true },
+    },
+    {
       path: '/operador/incidencias',
       name: 'incident-review',
       component: () => import('../views/IncidentReviewView.vue'),
@@ -83,10 +96,24 @@ const router = createRouter({
   ],
 })
 
-// Con el login activo, todas las pantallas salvo las públicas exigen sesión.
-router.beforeEach((to) => {
-  if (authEnabled && !to.meta.public && !isLoggedIn()) {
+// Con el login activo, todas las pantallas salvo las públicas exigen sesión. Después, quien tenga
+// condiciones legales vigentes sin aceptar va a /condiciones (una consulta por sesión).
+router.beforeEach(async (to) => {
+  if (to.meta.public) return
+  if (authEnabled && !isLoggedIn()) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (to.name !== 'legal' && (await useLegalStore().isPending())) {
+    return { name: 'legal', query: { redirect: to.fullPath } }
+  }
+})
+
+// Si la API responde 428 (p. ej. el operador acaba de publicar otra versión), a aceptarla.
+onLegalAcceptanceRequired(() => {
+  useLegalStore().reset()
+  const current = router.currentRoute.value
+  if (current.name !== 'legal' && !current.meta.public) {
+    void router.push({ name: 'legal', query: { redirect: current.fullPath } })
   }
 })
 

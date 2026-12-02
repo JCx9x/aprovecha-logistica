@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppIcon, { type IconName } from '@web/components/AppIcon.vue'
 import BrandLogo from '@web/components/BrandLogo.vue'
 import { useSessionStore } from '@web/stores/session'
 import { authEnabled, isLoggedIn, logout } from './auth/oidc'
 
 const session = useSessionStore()
+const route = useRoute()
 if (!authEnabled || isLoggedIn.value) session.ensureLoaded()
 
 // Navegación inferior de la app del conductor (maquetas en docs/diseno/movil/).
@@ -28,7 +29,7 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
   <main class="container">
     <RouterView />
   </main>
-  <nav class="tabbar" aria-label="Principal">
+  <nav v-if="!route.meta.bare" class="tabbar" aria-label="Principal">
     <RouterLink v-for="tab in tabs" :key="tab.to" :to="tab.to">
       <AppIcon :name="tab.icon" :size="24" />
       <span>{{ tab.label }}</span>

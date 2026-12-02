@@ -3,7 +3,13 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import App from '@/App.vue'
 import router from '@/router'
-import { booking, installFakeApi, organization, trip } from '@web/__tests__/fake-api'
+import {
+  booking,
+  installFakeApi,
+  organization,
+  pendingLegalStatus,
+  trip,
+} from '@web/__tests__/fake-api'
 
 // Pantallas de la app del conductor (maquetas en docs/diseno/movil/) con la API (falsa).
 const screens: [string, string][] = [
@@ -85,6 +91,20 @@ describe('pantallas del conductor', () => {
     expect(wrapper.find('.proof .btn-primary').text()).toContain('Confirmar entrega')
     // La mercancía va a bordo: se puede compartir la ubicación
     expect(wrapper.text()).toContain('Compartir mi ubicación hasta la entrega')
+    wrapper.unmount()
+  })
+
+  it('con condiciones sin aceptar, el conductor las acepta antes de ver su viaje', async () => {
+    fetchMock = installFakeApi({ '/api/legal/status': pendingLegalStatus })
+    const wrapper = await open('/entrega')
+    expect(router.currentRoute.value.name).toBe('legal')
+    expect(wrapper.find('.tabbar').exists()).toBe(false)
+    for (const box of wrapper.findAll('input[type="checkbox"]')) await box.setValue(true)
+    await wrapper.find('.btn-primary').trigger('click')
+    await flushPromises()
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/legal/acceptances'])
+    expect(router.currentRoute.value.path).toBe('/entrega')
     wrapper.unmount()
   })
 

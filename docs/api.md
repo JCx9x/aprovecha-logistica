@@ -13,7 +13,8 @@ Referencia rápida de los endpoints implementados. Convenciones (rutas, errores,
   (`?status=published`).
 - **Errores**: RFC 9457 (`application/problem+json`). `400` validación, `401` sin token o token
   inválido, `403` no eres miembro de la empresa de la ruta, `404` no existe o es de otra empresa, `409` duplicado o referencia inválida, `422` regla de negocio incumplida (el
-  motivo va en `detail`).
+  motivo va en `detail`), `428` faltan por aceptar las condiciones legales vigentes
+  (`"code": "legal_acceptance_required"`, ver [Condiciones legales](#condiciones-legales)).
 
 ## Usuario actual
 
@@ -239,7 +240,8 @@ Al aceptar la oferta, en una sola transacción:
 2. Se guarda la reserva en `confirmed` con el importe de la oferta (`priceCents`), la comisión
    (`platformFeeCents`, porcentaje de `BOOKING_FEE_PERCENT`, 5 por defecto, a cargo del
    transportista) y la versión de
-   condiciones (`termsVersion`, de `BOOKING_TERMS_VERSION`), y su primer evento.
+   condiciones de uso vigente (`termsVersion`, que las dos partes han aceptado: ver
+   [Condiciones legales](#condiciones-legales)), y su primer evento.
 3. Se bloquea el viaje (`SELECT … FOR UPDATE`) y se insertan dos paradas, `pickup` y `dropoff`,
    con la dirección y las ventanas de la mercancía, en el tramo donde cae cada una sobre la ruta
    (como en el matching). Si las dos caen en el mismo tramo, van a un tercio y dos tercios de su
@@ -443,6 +445,29 @@ las instancias. Sin ser operador, `403`.
 Un cambio en el precio cambia la huella de la fórmula: el siguiente `price-estimate` de cada
 coincidencia se recalcula. El factor de carretera, la carga y descarga por parada y la velocidad
 media siguen siendo solo propiedades.
+
+## Condiciones legales
+
+Cada persona acepta de forma expresa la versión vigente de las **condiciones generales de uso**
+(`terms`) y de la **política de privacidad** (`privacy`). Se guarda quién, qué versión exacta,
+cuándo, la IP y el navegador (`legal_acceptances`). Mientras falte alguna, el resto de la API
+responde `428` (`config/LegalAcceptanceInterceptor`); quedan fuera `GET /api/me`, `/api/legal/**`
+y el operador. La web y la app llevan entonces a la pantalla de aceptación.
+
+Los textos los publica el operador sin desplegar: cada publicación es una versión nueva (no se
+editan) y la vigente de cada tipo es la última publicada, así que publicar obliga a todos a
+aceptarla otra vez. La migración `V12` crea textos **provisionales** (`borrador-2026-11`) hasta que
+llegue la validación legal. La exigencia se desactiva con `LEGAL_REQUIRE_ACCEPTANCE=false`
+(`juncan.legal.require-acceptance`; los tests lo hacen salvo `LegalApiIntegrationTest`).
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| `GET` | `/api/legal/status` | `{"pending", "documents": [{id, kind, version, title, body, publishedAt, acceptedAt}]}`: versión vigente de cada tipo (primero `terms`) y cuándo la aceptó la persona (`null` si no) |
+| `POST` | `/api/legal/acceptances` | `{"documentIds": ["…"]}`: acepta esas versiones y devuelve el estado. `400` lista vacía; `422` si alguna no es la vigente (se acaba de publicar otra). Aceptar dos veces conserva la primera fecha |
+| `GET` | `/api/operator/legal/documents` | Operador: todas las versiones, de la más reciente a la más antigua, con `current` y el número de `acceptances` |
+| `POST` | `/api/operator/legal/documents` | Operador: `{"kind": "terms" \| "privacy", "version", "title", "body"}` publica una versión, vigente al momento → `201`. `400` validación; `422` versión repetida; sin ser operador, `403` |
+
+`body` es texto plano: los párrafos se separan con una línea en blanco.
 
 ## Invitaciones de conductores (E2-3)
 

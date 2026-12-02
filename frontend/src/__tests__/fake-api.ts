@@ -7,6 +7,7 @@ import { vi } from 'vitest'
 import type { Booking, BookingTracking } from '../api/bookings'
 import type { Conversation } from '../api/chat'
 import type { AppNotification } from '../api/notifications'
+import type { LegalStatus, PublishLegalDocument, PublishedLegalDocument } from '../api/legal'
 import type { Match, PriceEstimate } from '../api/matches'
 import type { Offer } from '../api/offers'
 import type { Member, Organization } from '../api/organizations'
@@ -436,6 +437,48 @@ export const platformSettings: PlatformSettings = {
   ],
 }
 
+/** Condiciones legales vigentes, ya aceptadas (los tests de aceptación las sustituyen). */
+export const legalStatus: LegalStatus = {
+  pending: false,
+  documents: [
+    {
+      id: 'legal-terms-1',
+      kind: 'terms',
+      version: 'borrador-2026-11',
+      title: 'Condiciones generales de uso',
+      body: 'TEXTO PROVISIONAL.\n\n1. Objeto. JunCan pone en contacto a transportistas y cargadores.',
+      publishedAt: '2026-11-01T00:00:00Z',
+      acceptedAt: '2026-11-20T09:00:00Z',
+    },
+    {
+      id: 'legal-privacy-1',
+      kind: 'privacy',
+      version: 'borrador-2026-11',
+      title: 'Política de privacidad',
+      body: 'TEXTO PROVISIONAL.\n\n1. Responsable.',
+      publishedAt: '2026-11-01T00:00:00Z',
+      acceptedAt: '2026-11-20T09:00:00Z',
+    },
+  ],
+}
+
+/** El mismo estado con las dos versiones sin aceptar. */
+export const pendingLegalStatus: LegalStatus = {
+  pending: true,
+  documents: legalStatus.documents.map((d) => ({ ...d, acceptedAt: null })),
+}
+
+export const legalDocuments: PublishedLegalDocument[] = legalStatus.documents.map((d) => ({
+  id: d.id,
+  kind: d.kind,
+  version: d.version,
+  title: d.title,
+  body: d.body,
+  publishedAt: d.publishedAt,
+  current: true,
+  acceptances: 3,
+}))
+
 /** Personas de la empresa: la propietaria y un conductor invitado. */
 export const members: Member[] = [
   { userId: 'user-1', fullName: 'Marta Ruiz', email: 'marta@example.com', role: 'owner' },
@@ -468,6 +511,8 @@ const routes: Record<string, unknown> = {
   '/api/me/notifications/unread-count': { count: 1 },
   '/api/me/notification-settings': { emailEnabled: true, pushEnabled: true },
   '/api/operator/settings': platformSettings,
+  '/api/legal/status': legalStatus,
+  '/api/operator/legal/documents': legalDocuments,
 }
 
 const json = (status: number, body: unknown) => ({
@@ -508,6 +553,17 @@ export function installFakeApi(overrides: Record<string, unknown> = {}) {
         return json(200, { ...trip, driverId })
       }
       if (init?.method === 'POST') {
+        if (path === '/api/legal/acceptances') return json(200, legalStatus)
+        if (path === '/api/operator/legal/documents') {
+          const body = JSON.parse(String(init.body)) as PublishLegalDocument
+          return json(201, {
+            ...body,
+            id: 'legal-new',
+            publishedAt: '2026-12-02T09:00:00Z',
+            current: true,
+            acceptances: 0,
+          })
+        }
         if (path.endsWith('/matches/search')) return json(200, [match])
         if (path.endsWith('/payment/checkout') || path.includes('/payout-account/')) {
           return json(200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' })

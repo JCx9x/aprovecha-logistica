@@ -119,6 +119,16 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   y las partes; se resuelven con una explicación y «Se paga al transportista» o «Se reembolsa al
   cargador».
 
+- **Condiciones legales** (`/condiciones`, `components/LegalAcceptance.vue`, `stores/legal.ts`,
+  `api/legal.ts`): el guardia del router consulta una vez por sesión `GET /api/legal/status` y,
+  si falta aceptar alguna versión, lleva aquí (sin navegación, `meta.bare`) y vuelve a la pantalla
+  pedida al aceptar. Cada documento tiene su texto, su versión y su casilla; «Aceptar y continuar»
+  (naranja) se activa con todas marcadas. Si la API responde `428` a mitad de sesión (el operador
+  publicó otra versión), `api/client.ts` avisa al router y se vuelve a pedir. Con todo aceptado,
+  la pantalla (enlace en el pie) muestra las versiones y cuándo se aceptaron. El operador publica
+  versiones en `/operador/condiciones` (`views/LegalDocumentsView.vue`): parte del texto vigente,
+  y «Publicar versión» pide una segunda pulsación porque obliga a todos a aceptarla.
+
 - **Chat** (`components/ChatPanel.vue`, `api/chat.ts`, E10-1): en «Coincidencia» (sustituye al
   aviso de «disponible tras la reserva») y en «Operación en curso». Lee la conversación, envía por
   REST y recibe en tiempo real con `@stomp/stompjs` en `/ws` (Vite lo reenvía con `ws: true`); sin
@@ -136,7 +146,7 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   Detalle en [pagos.md](pagos.md).
 
 - **Backoffice** (`/operador/backoffice`, `/operador/metricas`, `/operador/verificacion` y
-  `/operador/ajustes`, solo
+  `/operador/ajustes` y `/operador/condiciones`, solo
   operadores; `api/backoffice.ts`): pestañas comunes en `components/OperatorNav.vue` y un único
   enlace «Backoffice» en la navegación. «Viajes y mercancías abiertos» (E5-1, E5-2) filtra por
   corredor y fechas, muestra listas y un mapa esquemático (`components/OperatorMap.vue`, SVG en

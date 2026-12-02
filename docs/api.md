@@ -59,7 +59,7 @@ la empresa; los endpoints bajo `/api/operator` requieren el grupo de Cognito `op
 | `GET` | `/api/organizations/{orgId}/trips[?status=]` | Resumen de los viajes de la empresa |
 | `POST` | `/api/organizations/{orgId}/trips` | Alta de viaje en `draft` con paradas y cargas propias |
 | `GET` | `/api/organizations/{orgId}/trips/{tripId}` | Detalle con paradas, cargas y tramos |
-| `PUT` | `/api/organizations/{orgId}/trips/{tripId}/driver` | Asigna conductor `{"driverId": "…"}` o lo quita con `null`; tiene que ser miembro de la empresa (`422`) |
+| `PUT` | `/api/organizations/{orgId}/trips/{tripId}/driver` | Asigna conductor `{"driverId": "…"}` o lo quita con `null`; tiene que ser miembro de la empresa y no `shipper_user`, y el viaje no puede estar completado ni cancelado (`422`). El conductor nuevo recibe el aviso `trip_assigned` |
 | `POST` | `/api/organizations/{orgId}/trips/{tripId}/stops/{stopId}/arrive` | Marca `arrivedAt` de la parada (viaje `in_progress`) |
 | `POST` | `/api/organizations/{orgId}/trips/{tripId}/stops/{stopId}/depart` | Marca `departedAt` (exige la llegada) |
 | `POST` | `/api/organizations/{orgId}/trips/{tripId}/publish` | `draft → published` |
@@ -93,7 +93,9 @@ Alta de viaje:
 - `ownLoads` referencia paradas por su posición en `stops` (0 = origen). Opcional.
 - La respuesta incluye `legs`: capacidad libre de cada tramo (`freePositions`, `freeWeightKg`,
   `freeVolumeM3`). Si una carga no cabe en algún tramo, `422`.
-- `driverId` es opcional y tiene que ser miembro de la empresa.
+- `driverId` es opcional y tiene que ser miembro de la empresa (no `shipper_user`); si se
+  indica, el conductor recibe el aviso `trip_assigned`. El resumen de `GET …/trips` también
+  lleva `driverId`.
 - Llegada y salida de paradas: con la hora del servidor, una sola vez cada una y en orden
   (llegada antes que salida); si no, `422`. Parada de otro viaje, `404`.
 - `routeLengthM` sale de la ruta provisional (ver [base-de-datos.md](base-de-datos.md#rutas)).
@@ -323,7 +325,8 @@ se admite desde `confirmed` o `paid` (no espera al pago); `in_transit`, `closed`
 **Recogida y entrega.** Solo las registra el transportista (el cargador recibe `403`) con el
 viaje `in_progress` (si no, `422`). Campos multipart: `photos` (0 a 6 imágenes JPEG, PNG, WebP o
 HEIC, de hasta 10 MB), `signature` (imagen), `receiverName`, `remarks`, `lat` y `lon` (posición
-del móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
+del móvil, opcional), `clientRequestId` (UUID generado en el móvil, opcional), `recordedAt`
+(ISO 8601, cuándo se registró en el móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
 
 - Recogida: exige al menos una foto. Pasa la reserva a `picked_up` y, con `trackingConsent`, abre
   el seguimiento.
@@ -332,8 +335,13 @@ del móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
 - En los dos casos se marca la llegada a la parada `pickup`/`dropoff` de la reserva si el
   conductor no lo había hecho, se guarda el evento en `events` y la prueba en `proofs`: `id`,
   `stage` (`pickup` o `dropoff`), `receiverName`, `remarks`, `photoCount`, `hasSignature`,
-  `location` y `createdAt`. Responde la reserva actualizada. Repetir la recogida o la entrega,
-  `422`.
+  `location`, `recordedAt` y `createdAt`. Responde la reserva actualizada. Repetir la recogida o
+  la entrega, `422`.
+- **Sin conexión** (la app guarda la prueba y la envía al recuperar la cobertura): si llega un
+  `clientRequestId` que ya tiene una prueba de la misma etapa en esa reserva, no se registra nada
+  y se responde `200` con la reserva tal cual (el reenvío es idempotente); con otra etapa, `422`.
+  `recordedAt` es la hora de la prueba y de la llegada a la parada; sin ella, o si es futura
+  (reloj del móvil adelantado), se toma la del servidor. `createdAt` es cuándo llegó.
 
 Las dos partes descargan fotos y firma con las rutas de la tabla (`Cache-Control: no-store`).
 

@@ -78,6 +78,9 @@ sus mercancías). Cuando exista `GET /api/me`, `stores/session.ts` es el único 
   proveedor de mapas), los campos de lugar ofrecen las localidades de `utils/places.ts` y aceptan
   coordenadas «lat, lon». La dirección que se guarda es el texto escrito.
 - **Publicar viaje**: alta (`POST …/trips`) y `publish`; si se marca «En curso», también `start`.
+  El conductor (opcional) sale de `GET …/members` (primero los de rol `driver`, ver
+  `driverCandidates`) y viaja como `driverId`; en el detalle del viaje se cambia con
+  `PUT …/trips/{id}/driver`.
   Los palés y kg ya cargados son una carga propia de origen a destino con el volumen
   proporcional a las posiciones del vehículo. La flexibilidad en horas va a `departureFlexMin`.
 - **Publicar mercancía**: una línea de palés; alta, `publish` y búsqueda de coincidencias, y lleva

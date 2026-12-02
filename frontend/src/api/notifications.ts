@@ -13,6 +13,7 @@ export type NotificationKind =
   | 'incident_opened'
   | 'incident_resolved'
   | 'match_proposed'
+  | 'trip_assigned'
   | 'chat_message'
 
 export interface AppNotification {

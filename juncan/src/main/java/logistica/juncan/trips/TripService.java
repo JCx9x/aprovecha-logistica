@@ -12,6 +12,7 @@ import java.util.UUID;
 import logistica.juncan.fleet.Vehicle;
 import logistica.juncan.fleet.VehicleService;
 import logistica.juncan.organizations.CurrentUserService;
+import logistica.juncan.organizations.MemberRole;
 import logistica.juncan.organizations.OrgKind;
 import logistica.juncan.organizations.Organization;
 import logistica.juncan.organizations.OrganizationService;
@@ -25,6 +26,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.linearref.LengthIndexedLine;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,11 +54,13 @@ public class TripService {
     private final VehicleService vehicles;
     private final EntityManager entityManager;
     private final CurrentUserService currentUser;
+    private final ApplicationEventPublisher publisher;
 
     public TripService(TripRepository trips, TripLegRepository legs, TripCapacityService capacity,
             OrganizationService organizations, VehicleService vehicles, EntityManager entityManager,
-            CurrentUserService currentUser) {
+            CurrentUserService currentUser, ApplicationEventPublisher publisher) {
         this.currentUser = currentUser;
+        this.publisher = publisher;
         this.trips = trips;
         this.legs = legs;
         this.capacity = capacity;
@@ -142,6 +146,9 @@ public class TripService {
         List<TripLeg> tripLegs = capacity.regenerate(trip, vehicle);
         trips.updateRouteLength(trip.getId());
         entityManager.refresh(trip);
+        if (trip.getDriverId() != null) {
+            publishAssigned(trip);
+        }
         return new TripDetails(trip, tripLegs);
     }
 
@@ -152,14 +159,34 @@ public class TripService {
         return new TripDetails(trip, legs.findByTripIdOrderByIdx(tripId));
     }
 
+    /**
+     * Asigna el conductor del viaje (miembro de la empresa) o lo quita con {@code null}. Solo
+     * mientras el viaje no haya terminado; al conductor nuevo le llega un aviso.
+     */
     @Transactional
     public TripDetails assignDriver(UUID orgId, UUID tripId, UUID driverId) {
         Trip trip = load(orgId, tripId);
+        if (trip.getStatus() == TripStatus.COMPLETED || trip.getStatus() == TripStatus.CANCELLED) {
+            throw new BusinessRuleException("No se puede cambiar el conductor de un viaje %s"
+                    .formatted(trip.getStatus() == TripStatus.COMPLETED ? "completado" : "cancelado"));
+        }
         if (driverId != null) {
             requireMember(orgId, driverId);
         }
+        boolean changed = driverId != null && !driverId.equals(trip.getDriverId());
         trip.assignDriver(driverId);
+        if (changed) {
+            publishAssigned(trip);
+        }
         return new TripDetails(trip, legs.findByTripIdOrderByIdx(tripId));
+    }
+
+    private void publishAssigned(Trip trip) {
+        List<TripStop> stops = trip.getStops();
+        publisher.publishEvent(new TripDriverAssigned(trip.getId(), trip.getOrgId(), trip.getDriverId(),
+                currentUser.currentUserId(), trip.getDepartureAt(),
+                stops.isEmpty() ? null : stops.getFirst().getAddress(),
+                stops.isEmpty() ? null : stops.getLast().getAddress()));
     }
 
     /** Viajes publicados o en curso asignados al usuario actual («Mi viaje»). */
@@ -192,17 +219,18 @@ public class TripService {
 
     /**
      * Recogida o entrega de una reserva registrada con su prueba (E11-3): el viaje tiene que estar
-     * en curso y, si el conductor no había marcado la llegada a esa parada, se marca ahora.
+     * en curso y, si el conductor no había marcado la llegada a esa parada, se marca con la hora a
+     * la que registró la prueba ({@code arrivedAt}; puede ser anterior si la registró sin conexión).
      */
     @Transactional
-    public void markBookingStopReached(UUID tripId, UUID stopId) {
+    public void markBookingStopReached(UUID tripId, UUID stopId, OffsetDateTime arrivedAt) {
         Trip trip = trips.findById(tripId).orElseThrow(() -> new NotFoundException("Viaje", tripId));
         if (trip.getStatus() != TripStatus.IN_PROGRESS) {
             throw new BusinessRuleException("Inicia el viaje antes de registrar la recogida o la entrega");
         }
         trip.getStops().stream().filter(s -> s.getId().equals(stopId)).findFirst()
                 .filter(s -> s.getArrivedAt() == null)
-                .ifPresent(s -> s.arrive(OffsetDateTime.now(ZoneOffset.UTC)));
+                .ifPresent(s -> s.arrive(arrivedAt));
     }
 
     /**
@@ -309,8 +337,11 @@ public class TripService {
         return a.getSeq().add(b.getSeq()).divide(BigDecimal.valueOf(2), MathContext.DECIMAL64);
     }
 
+    /** El conductor tiene que ser de la empresa y no un usuario cargador (rol {@code shipper_user}). */
     private void requireMember(UUID orgId, UUID userId) {
-        if (!organizations.isMember(orgId, userId)) {
+        boolean canDrive = organizations.members(orgId).stream()
+                .anyMatch(m -> m.user().getId().equals(userId) && m.role() != MemberRole.SHIPPER_USER);
+        if (!canDrive) {
             throw new BusinessRuleException("El conductor tiene que pertenecer a la empresa");
         }
     }

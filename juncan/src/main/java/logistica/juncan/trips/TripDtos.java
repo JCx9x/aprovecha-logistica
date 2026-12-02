@@ -59,6 +59,7 @@ public final class TripDtos {
             UUID id,
             TripStatus status,
             UUID vehicleId,
+            UUID driverId,
             OffsetDateTime departureAt,
             String originAddress,
             String destinationAddress,
@@ -67,7 +68,8 @@ public final class TripDtos {
 
         static TripSummaryResponse from(Trip t) {
             List<TripStop> stops = t.getStops();
-            return new TripSummaryResponse(t.getId(), t.getStatus(), t.getVehicleId(), t.getDepartureAt(),
+            return new TripSummaryResponse(t.getId(), t.getStatus(), t.getVehicleId(), t.getDriverId(),
+                    t.getDepartureAt(),
                     stops.isEmpty() ? null : stops.getFirst().getAddress(),
                     stops.isEmpty() ? null : stops.getLast().getAddress(), stops.size(), t.getRouteLengthM());
         }

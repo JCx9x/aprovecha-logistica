@@ -44,6 +44,10 @@ El backlog sigue las seis fases de la presentación con un cambio: el **piloto m
 E2-3 queda implementada para conductores: el propietario o gestor genera enlaces de un solo uso,
 con email opcional y caducidad; al aceptarlos desde JunCan Conductor, el usuario pasa a ser miembro
 con rol `driver`. La invitación de gestores queda fuera de este alcance.
+
+Cada viaje tiene un conductor: se elige al publicarlo o desde el detalle del viaje (mientras no
+esté completado ni cancelado), el conductor lo ve en «Mi viaje» y recibe el aviso
+`trip_assigned` por la bandeja, email y push.
 | E3-1 | Como transportista, quiero dar de alta mis tráileres con medidas, carga útil y posiciones | Must | Valores por defecto de lona 13,60 m editables |
 | E3-2 | Como transportista, quiero publicar un viaje previsto o en curso con paradas propias y carga que ya llevo | Must | Se crean `trips`, `trip_stops` y `trip_loads` (propias); `trip_legs` refleja la capacidad libre |
 | E3-3 | Como transportista, quiero guardar rutas habituales y republicarlas | Should | Publicar desde una ruta guardada en menos de 30 segundos |

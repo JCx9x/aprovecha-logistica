@@ -39,7 +39,7 @@ Son 27 tablas en seis módulos, que coinciden con los de la diapositiva de prepa
 | Motor de precios | `offers` | Ronda de negociación: importe, quién la hace, caducidad, estado | N por coincidencia |
 | Operaciones | `bookings` | Contrato aceptado: precio pactado, comisión, condiciones, estado de la operación | 1:1 oferta aceptada, 1:1 carga del viaje |
 | Operaciones | `booking_events` | Historial de estados con fecha, autor y posición | N por reserva |
-| Operaciones | `delivery_proofs` | Prueba de entrega o recogida: fotos, firma, nombre de quien recibe, observaciones | N por reserva |
+| Operaciones | `delivery_proofs` | Prueba de entrega o recogida: fotos, firma, nombre de quien recibe, observaciones, hora de registro en el móvil e identificador para no duplicarla al sincronizar sin cobertura | N por reserva |
 | Operaciones | `incidents` | Incidencia: tipo, descripción, adjuntos, resolución; puede bloquear la liberación del pago | N por reserva |
 | Integraciones | `payments` | Cobro al cargador y transferencia al transportista en Stripe: ids, importes, comisión, estado y cuándo toca transferir (`release_after`, la entrega más el retraso configurado) | 1..N por reserva |
 | Integraciones | `tracking_sessions` | Ventana de seguimiento autorizada: inicio, fin, consentimiento del conductor | 1 por reserva activa (o por viaje con reservas) |

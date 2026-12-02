@@ -7,8 +7,6 @@ import { tripStatusLabel } from '@web/api/trips'
 import {
   getBooking,
   listMyTrackingSessions,
-  recordDropoff,
-  recordPickup,
   sendTrackingPings,
   startBookingTracking,
   stopBookingTracking,
@@ -20,6 +18,8 @@ import { formatTime, nextStop } from '@web/utils/trip'
 import { stopActivity } from '@/stop-activity'
 import { PingUploader } from '@/ping-uploader'
 import SignaturePad from '@/components/SignaturePad.vue'
+import { lastKnownTrip, rememberTrip, withQueuedProofs } from '@/offline/offline-trip'
+import { newProofId, proofOutbox, queuedProofs, startProofSync } from '@/offline/proof-sync'
 
 import { photoBlob, takeDeliveryNotePhoto } from '@/native/camera'
 import type { LocationPing } from '@/native/location-ping'
@@ -31,7 +31,35 @@ import {
 } from '@/native/tracking'
 
 const session = useSessionStore()
-const { trip, loading, error, reload } = useTrip()
+const { trip: loadedTrip, loading, error, reload } = useTrip()
+
+// --- Sin cobertura (E11-3): si no se puede cargar el viaje se enseña el último conocido, y las
+// paradas con una prueba guardada en el móvil se dan por hechas hasta que se envíe.
+const offline = computed(() => !loadedTrip.value && !!(error.value || session.error))
+const lastTrip = computed(() =>
+  offline.value && session.orgId ? lastKnownTrip(session.orgId) : null,
+)
+watch(loading, (now) => {
+  if (!now && session.orgId && !error.value && !session.error)
+    rememberTrip(session.orgId, loadedTrip.value)
+})
+const trip = computed(() => {
+  const t = loadedTrip.value ?? lastTrip.value
+  return t ? withQueuedProofs(t, queuedProofs.value) : null
+})
+const pendingProofs = computed(() => queuedProofs.value.filter((p) => p.state === 'pending'))
+const rejectedProofs = computed(() => queuedProofs.value.filter((p) => p.state === 'rejected'))
+// Al enviarse lo pendiente, el viaje y la reserva del servidor ya lo reflejan
+watch(
+  () => pendingProofs.value.length,
+  async (now, before) => {
+    if (now < before) {
+      await reload()
+      await refreshSessions()
+    }
+  },
+)
+
 const next = computed(() => (trip.value ? nextStop(trip.value) : undefined))
 const steps = computed(() => {
   const t = trip.value
@@ -105,32 +133,65 @@ function resetForm() {
   signaturePad.value?.clear()
 }
 
+/** Lo mismo que exige la API, para no guardar sin cobertura una prueba que luego rechazará. */
+function missing(stage: 'pickup' | 'dropoff', signature: Blob | null): string | null {
+  if (stage === 'pickup')
+    return photos.value.length ? null : 'Haz al menos una foto del albarán o de la carga.'
+  if (!receiverName.value.trim()) return 'Escribe el nombre de quien recibe.'
+  return signature ? null : 'Falta la firma del receptor.'
+}
+
+/**
+ * La prueba se guarda en el móvil y se envía en el acto; sin cobertura se queda guardada y se
+ * envía sola al recuperarla (ver offline/proof-outbox.ts).
+ */
 async function confirmOperation() {
   const op = operation.value
   const orgId = session.orgId
-  if (!op || !orgId) return
+  const t = trip.value
+  const stop = next.value
+  if (!op || !orgId || !t || !stop) return
   submitting.value = true
   submitError.value = null
   notice.value = null
   try {
-    const input = {
+    const signature = op.stage === 'dropoff' ? ((await signaturePad.value?.toBlob()) ?? null) : null
+    const problem = missing(op.stage, signature)
+    if (problem) {
+      submitError.value = problem
+      return
+    }
+    const result = await proofOutbox.add({
+      id: newProofId(),
+      orgId,
+      bookingId: op.bookingId,
+      tripId: t.id,
+      stopId: stop.id,
+      stage: op.stage,
+      recordedAt: new Date().toISOString(),
       photos: await Promise.all(photos.value.map(photoBlob)),
-      signature: (await signaturePad.value?.toBlob()) ?? null,
+      signature,
       receiverName: receiverName.value.trim(),
       remarks: remarks.value.trim(),
       location: await currentPosition(),
-      trackingConsent: trackingConsent.value,
+      trackingConsent: op.stage === 'pickup' && trackingConsent.value,
+    })
+    if (result.kind === 'rejected') {
+      submitError.value = result.message
+      return
     }
-    if (op.stage === 'pickup') {
-      await recordPickup(orgId, op.bookingId, input)
-      notice.value = 'Recogida registrada. El cargador ya puede ver las fotos.'
-    } else {
-      await recordDropoff(orgId, op.bookingId, input)
-      notice.value = 'Entrega registrada con la firma del receptor.'
-    }
+    const what = op.stage === 'pickup' ? 'La recogida' : 'La entrega'
+    notice.value =
+      result.kind === 'queued'
+        ? `Sin cobertura. ${what} queda guardada en el móvil y se enviará sola al recuperar la conexión.`
+        : op.stage === 'pickup'
+          ? 'Recogida registrada. El cargador ya puede ver las fotos.'
+          : 'Entrega registrada con la firma del receptor.'
     resetForm()
-    await reload()
-    await refreshSessions()
+    if (result.kind === 'sent') {
+      await reload()
+      await refreshSessions()
+    }
   } catch (error) {
     submitError.value = error instanceof Error ? error.message : 'No se pudo registrar.'
   } finally {
@@ -210,7 +271,14 @@ async function toggleTracking() {
   }
 }
 
+function discardProof(id: string) {
+  void proofOutbox.discard(id)
+}
+
+const proofTime = (iso: string) => formatTime(iso)
+
 onMounted(async () => {
+  void startProofSync()
   await session.ensureLoaded()
   await refreshSessions()
 })
@@ -244,6 +312,9 @@ function notAvailable(what: string) {
     <p v-if="trip && next" class="muted small">{{ stopActivity(trip, next) }}</p>
     <p v-else-if="loading" class="muted small">Cargando…</p>
     <p v-else-if="error" class="error small" role="alert">{{ error }}</p>
+    <p v-if="offline && trip" class="small offline" role="status">
+      Sin conexión: estás viendo el último viaje cargado.
+    </p>
     <p v-else class="muted small">No hay ningún viaje en ruta o publicado.</p>
   </section>
 
@@ -355,6 +426,30 @@ function notAvailable(what: string) {
     <p v-if="submitError" class="error" role="alert">{{ submitError }}</p>
   </section>
   <p v-if="notice" class="small notice" role="status">{{ notice }}</p>
+
+  <section v-if="queuedProofs.length" class="card stack-sm outbox">
+    <h2>Pendiente de enviar</h2>
+    <p v-if="pendingProofs.length" class="small muted">
+      Se guardan en el móvil y se envían solas cuando vuelva la cobertura. No cierres la sesión.
+    </p>
+    <ul>
+      <li v-for="p in pendingProofs" :key="p.id">
+        <AppIcon name="clock" :size="16" />
+        <span class="small">
+          {{ p.stage === 'pickup' ? 'Recogida' : 'Entrega' }} registrada a las
+          {{ proofTime(p.recordedAt) }} h
+        </span>
+      </li>
+      <li v-for="p in rejectedProofs" :key="p.id" class="rejected">
+        <AppIcon name="alert" :size="16" />
+        <span class="small">
+          {{ p.stage === 'pickup' ? 'Recogida' : 'Entrega' }} de las {{ proofTime(p.recordedAt) }} h
+          no aceptada: {{ p.error }}
+        </span>
+        <button type="button" class="link small" @click="discardProof(p.id)">Descartar</button>
+      </li>
+    </ul>
+  </section>
 
   <!-- TODO: enlace tel: cuando exista el teléfono de asistencia. -->
   <div class="help card">
@@ -510,6 +605,28 @@ h2 {
   width: 20px;
   height: 20px;
   margin-top: 2px;
+}
+.offline {
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--color-surface-alt);
+}
+.outbox ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.outbox li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-primary);
+}
+.outbox li.rejected {
+  color: var(--color-error);
 }
 .notice {
   padding: 10px 12px;

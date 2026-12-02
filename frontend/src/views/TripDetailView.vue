@@ -5,7 +5,13 @@ import AppIcon from '@/components/AppIcon.vue'
 import TrailerGrid from '@/components/TrailerGrid.vue'
 import { DEFAULT_PALLET_POSITIONS, useTrip } from '@/composables/useTrip'
 import { listTripMatches, type Match } from '@/api/matches'
-import { changeTripStatus, tripStatusLabel, type TripTransition } from '@/api/trips'
+import { driverCandidates, listMembers, memberRoleLabel, type Member } from '@/api/organizations'
+import {
+  assignTripDriver,
+  changeTripStatus,
+  tripStatusLabel,
+  type TripTransition,
+} from '@/api/trips'
 import { useSessionStore } from '@/stores/session'
 import { formatEuros, formatKg, formatKm, formatM3 } from '@/utils/format'
 import { toOpportunity } from '@/utils/opportunity'
@@ -20,6 +26,46 @@ watch(trip, async (t) => {
   matches.value =
     t && session.orgId ? await listTripMatches(session.orgId, t.id).catch(() => []) : []
 })
+
+// Conductor del viaje: cualquier persona de la empresa, primero los conductores.
+const members = ref<Member[]>([])
+watch(
+  () => session.orgId,
+  async (orgId) => {
+    members.value = orgId ? await listMembers(orgId).catch(() => []) : []
+  },
+  { immediate: true },
+)
+const candidates = computed(() => driverCandidates(members.value))
+const driverName = computed(() => {
+  const id = trip.value?.driverId
+  if (!id) return null
+  return members.value.find((m) => m.userId === id)?.fullName ?? 'Conductor asignado'
+})
+const canChangeDriver = computed(
+  () => !!trip.value && trip.value.status !== 'completed' && trip.value.status !== 'cancelled',
+)
+const driverError = ref('')
+const driverNotice = ref('')
+const savingDriver = ref(false)
+async function changeDriver(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  driverError.value = ''
+  driverNotice.value = ''
+  if (!session.orgId || !trip.value) return
+  savingDriver.value = true
+  try {
+    trip.value = await assignTripDriver(session.orgId, trip.value.id, value || null)
+    driverNotice.value = value
+      ? `${driverName.value} verá el viaje en su app y le hemos avisado.`
+      : 'El viaje se ha quedado sin conductor.'
+  } catch (e) {
+    driverError.value = e instanceof Error ? e.message : String(e)
+    ;(event.target as HTMLSelectElement).value = trip.value.driverId ?? ''
+  } finally {
+    savingDriver.value = false
+  }
+}
 
 const total = computed(() => vehicle.value?.palletPositions ?? DEFAULT_PALLET_POSITIONS)
 const legs = computed(() => (trip.value ? legViews(trip.value) : []))
@@ -302,8 +348,31 @@ async function transition(action: TripTransition) {
         <section class="card">
           <p class="eyebrow">Vehículo y conductor</p>
           <p class="strong">{{ vehicle?.plate ?? 'Vehículo sin datos' }}</p>
-          <p class="muted small">
-            {{ trip.driverId ? 'Conductor asignado' : 'Sin conductor asignado' }}
+          <label v-if="canChangeDriver" class="field small"
+            >Conductor
+            <select
+              :value="trip.driverId ?? ''"
+              :disabled="savingDriver"
+              data-test="driver"
+              @change="changeDriver"
+            >
+              <option value="">Sin conductor asignado</option>
+              <option v-for="m in candidates" :key="m.userId" :value="m.userId">
+                {{ m.fullName }} · {{ memberRoleLabel[m.role] }}
+              </option>
+            </select>
+          </label>
+          <p v-else class="muted small">
+            {{ driverName ? `Conductor: ${driverName}` : 'Sin conductor asignado' }}
+          </p>
+          <p v-if="driverNotice" class="muted small" role="status">{{ driverNotice }}</p>
+          <p v-if="driverError" class="error small" role="alert">{{ driverError }}</p>
+          <p
+            v-if="canChangeDriver && !candidates.some((m) => m.role === 'driver')"
+            class="muted small"
+          >
+            Para asignar a otra persona, invita a tus conductores desde
+            <RouterLink to="/empresas">Empresas y vehículos</RouterLink>.
           </p>
           <dl v-if="vehicle" class="telemetry small">
             <dt>Carga útil</dt>

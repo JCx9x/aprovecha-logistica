@@ -16,6 +16,7 @@ public enum NotificationKind {
     INCIDENT_OPENED("incident_opened", true),
     INCIDENT_RESOLVED("incident_resolved", true),
     MATCH_PROPOSED("match_proposed", true),
+    TRIP_ASSIGNED("trip_assigned", true),
     CHAT_MESSAGE("chat_message", false);
 
     private final String value;

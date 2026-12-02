@@ -31,6 +31,36 @@ export interface CurrentUser {
   operator: boolean
 }
 
+export type MemberRole = 'owner' | 'dispatcher' | 'driver' | 'shipper_user'
+
+/** Persona de la empresa (`GET …/members`). */
+export interface Member {
+  userId: string
+  fullName: string
+  email: string
+  role: MemberRole
+}
+
+export const memberRoleLabel: Record<MemberRole, string> = {
+  owner: 'Propietario',
+  dispatcher: 'Gestor',
+  driver: 'Conductor',
+  shipper_user: 'Cargador',
+}
+
+/**
+ * Quién puede conducir un viaje: primero los conductores y después el resto de la empresa
+ * (el propietario de una empresa pequeña también conduce). Los usuarios cargadores no.
+ */
+export const driverCandidates = (members: Member[]) =>
+  members
+    .filter((m) => m.role !== 'shipper_user')
+    .sort(
+      (a, b) =>
+        Number(b.role === 'driver') - Number(a.role === 'driver') ||
+        a.fullName.localeCompare(b.fullName, 'es'),
+    )
+
 export const orgKindLabel: Record<OrgKind, string> = {
   carrier: 'Transportista',
   shipper: 'Cargador',
@@ -41,6 +71,9 @@ export const listOrganizations = () => request<Organization[]>('/api/organizatio
 
 export const createOrganization = (data: CreateOrganization) =>
   request<Organization>('/api/organizations', { method: 'POST', body: JSON.stringify(data) })
+
+export const listMembers = (orgId: string) =>
+  request<Member[]>(`/api/organizations/${orgId}/members`)
 
 export const getCurrentUser = () => request<CurrentUser>('/api/me')
 

@@ -13,7 +13,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Avisa a una empresa de algo que ha pasado (E10-2): guarda un aviso en la bandeja de cada
  * persona que la gestiona y, en segundo plano, lo manda por email y push según sus preferencias
  * ({@link NotificationDispatcher}). Los conductores no reciben estos avisos: son de gestión
- * (ofertas, cobros); los suyos llegarán con la asignación de viajes.
+ * (ofertas, cobros). Al conductor se le avisa en persona ({@link #notifyUser}) cuando le
+ * asignan un viaje.
  *
  * <p>Se llama desde los escuchadores de eventos, después de confirmarse el cambio, así que guarda
  * en una transacción nueva y nunca deshace la operación que lo provocó.
@@ -42,6 +43,14 @@ public class Notifier {
                 .toList());
         if (ids != null && !ids.isEmpty()) {
             dispatcher.deliver(ids);
+        }
+    }
+
+    /** Aviso a una persona concreta (p. ej. el conductor al que asignan un viaje). */
+    public void notifyUser(UUID userId, UUID orgId, NotificationKind kind, String title, String body, String link) {
+        Long id = newTransaction.execute(status -> store.insert(userId, orgId, kind, title, body, link));
+        if (id != null) {
+            dispatcher.deliver(List.of(id));
         }
     }
 }

@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import App from '@/App.vue'
 import router from '@/router'
-import { booking, installFakeApi, trip } from '@web/__tests__/fake-api'
+import { booking, installFakeApi, organization, trip } from '@web/__tests__/fake-api'
 
 // Pantallas de la app del conductor (maquetas en docs/diseno/movil/) con la API (falsa).
 const screens: [string, string][] = [
@@ -85,6 +85,21 @@ describe('pantallas del conductor', () => {
     expect(wrapper.find('.proof .btn-primary').text()).toContain('Confirmar entrega')
     // La mercancía va a bordo: se puede compartir la ubicación
     expect(wrapper.text()).toContain('Compartir mi ubicación hasta la entrega')
+    wrapper.unmount()
+  })
+
+  it('sin cobertura enseña el último viaje cargado', async () => {
+    // Primera vez con cobertura: se recuerda el viaje
+    const first = await open('/entrega')
+    first.unmount()
+    // La app se vuelve a abrir sin cobertura
+    pinia = createPinia()
+    setActivePinia(pinia)
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    const wrapper = await open('/entrega')
+    expect(localStorage.getItem('juncan.orgId')).toBe(organization.id)
+    expect(wrapper.find('h1').text()).toContain('Córdoba')
+    expect(wrapper.text()).toContain('Sin conexión: estás viendo el último viaje cargado.')
     wrapper.unmount()
   })
 })

@@ -52,6 +52,14 @@ public class DeliveryProof {
     @Column(columnDefinition = "geography(Point,4326)")
     private Point location;
 
+    /** Identificador que pone la app para que un reenvío no registre la prueba dos veces. */
+    @Column(name = "client_request_id")
+    private UUID clientRequestId;
+
+    /** Cuándo la registró el conductor (sin conexión, antes de que llegue al servidor). */
+    @Column(name = "recorded_at", nullable = false)
+    private OffsetDateTime recordedAt;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -59,7 +67,8 @@ public class DeliveryProof {
     }
 
     DeliveryProof(UUID bookingId, ProofStage stage, String receiverName, String signaturePath,
-            List<String> photoPaths, String remarks, Point location) {
+            List<String> photoPaths, String remarks, Point location, UUID clientRequestId,
+            OffsetDateTime recordedAt) {
         this.bookingId = bookingId;
         this.stage = stage;
         this.receiverName = receiverName;
@@ -67,6 +76,8 @@ public class DeliveryProof {
         this.photoPaths = new ArrayList<>(photoPaths);
         this.remarks = remarks;
         this.location = location;
+        this.clientRequestId = clientRequestId;
+        this.recordedAt = recordedAt;
     }
 
     public UUID getId() { return id; }
@@ -77,5 +88,7 @@ public class DeliveryProof {
     public List<String> getPhotoPaths() { return List.copyOf(photoPaths); }
     public String getRemarks() { return remarks; }
     public Point getLocation() { return location; }
+    public UUID getClientRequestId() { return clientRequestId; }
+    public OffsetDateTime getRecordedAt() { return recordedAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
 }

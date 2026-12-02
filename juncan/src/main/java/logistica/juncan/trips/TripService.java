@@ -192,17 +192,18 @@ public class TripService {
 
     /**
      * Recogida o entrega de una reserva registrada con su prueba (E11-3): el viaje tiene que estar
-     * en curso y, si el conductor no había marcado la llegada a esa parada, se marca ahora.
+     * en curso y, si el conductor no había marcado la llegada a esa parada, se marca con la hora a
+     * la que registró la prueba ({@code arrivedAt}; puede ser anterior si la registró sin conexión).
      */
     @Transactional
-    public void markBookingStopReached(UUID tripId, UUID stopId) {
+    public void markBookingStopReached(UUID tripId, UUID stopId, OffsetDateTime arrivedAt) {
         Trip trip = trips.findById(tripId).orElseThrow(() -> new NotFoundException("Viaje", tripId));
         if (trip.getStatus() != TripStatus.IN_PROGRESS) {
             throw new BusinessRuleException("Inicia el viaje antes de registrar la recogida o la entrega");
         }
         trip.getStops().stream().filter(s -> s.getId().equals(stopId)).findFirst()
                 .filter(s -> s.getArrivedAt() == null)
-                .ifPresent(s -> s.arrive(OffsetDateTime.now(ZoneOffset.UTC)));
+                .ifPresent(s -> s.arrive(arrivedAt));
     }
 
     /**

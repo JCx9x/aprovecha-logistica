@@ -47,6 +47,11 @@ La migración `V8__ajustes_y_retraso_del_pago.sql` crea `platform_settings` (cla
 `payments.release_after` (cuándo toca transferir al transportista tras la entrega) con un índice
 parcial para la tarea programada.
 
+La migración `V10__pruebas_de_entrega_sin_conexion.sql` añade a `delivery_proofs`
+`client_request_id` (identificador que genera la app; índice único parcial con `booking_id`,
+para que un reenvío de una prueba guardada sin cobertura no la registre dos veces) y
+`recorded_at` (cuándo la registró el conductor; las filas anteriores toman `created_at`).
+
 ## Unidades y tipos
 
 | Magnitud | Tipo | Unidad |

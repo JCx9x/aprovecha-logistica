@@ -1,6 +1,7 @@
 package logistica.juncan.bookings;
 
 import jakarta.validation.Valid;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import logistica.juncan.bookings.BookingDtos.BookingResponse;
@@ -11,6 +12,8 @@ import logistica.juncan.bookings.BookingDtos.StartTrackingRequest;
 import logistica.juncan.bookings.BookingDtos.TrackingResponse;
 import logistica.juncan.bookings.DeliveryProofService.ProofFile;
 import logistica.juncan.bookings.DeliveryProofService.ProofForm;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -72,27 +75,36 @@ public class BookingController {
         return incidents.open(orgId, bookingId, request);
     }
 
-    /** Recogida con fotos (multipart); {@code trackingConsent=true} activa el seguimiento GPS. */
+    /**
+     * Recogida con fotos (multipart); {@code trackingConsent=true} activa el seguimiento GPS. Con
+     * {@code clientRequestId} un reenvío no la registra dos veces; {@code recordedAt} (ISO 8601) es
+     * cuándo se registró en el móvil si se envía más tarde por falta de cobertura.
+     */
     @PostMapping(path = "/{bookingId}/pickup", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public BookingResponse pickup(@PathVariable UUID orgId, @PathVariable UUID bookingId,
             @RequestParam(required = false) List<MultipartFile> photos,
             @RequestParam(required = false) MultipartFile signature,
             @RequestParam(required = false) String receiverName, @RequestParam(required = false) String remarks,
             @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lon,
-            @RequestParam(defaultValue = "false") boolean trackingConsent) {
+            @RequestParam(defaultValue = "false") boolean trackingConsent,
+            @RequestParam(required = false) UUID clientRequestId,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime recordedAt) {
         return proofs.record(orgId, bookingId, ProofStage.PICKUP,
-                new ProofForm(receiverName, remarks, lat, lon, trackingConsent), photos, signature);
+                new ProofForm(receiverName, remarks, lat, lon, trackingConsent, clientRequestId, recordedAt),
+                photos, signature);
     }
 
-    /** Entrega con firma y nombre de quien recibe (multipart); cierra el seguimiento. */
+    /** Entrega con firma y nombre de quien recibe (multipart); cierra el seguimiento. Igual que la recogida. */
     @PostMapping(path = "/{bookingId}/dropoff", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public BookingResponse dropoff(@PathVariable UUID orgId, @PathVariable UUID bookingId,
             @RequestParam(required = false) List<MultipartFile> photos,
             @RequestParam(required = false) MultipartFile signature,
             @RequestParam(required = false) String receiverName, @RequestParam(required = false) String remarks,
-            @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lon) {
+            @RequestParam(required = false) Double lat, @RequestParam(required = false) Double lon,
+            @RequestParam(required = false) UUID clientRequestId,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE_TIME) OffsetDateTime recordedAt) {
         return proofs.record(orgId, bookingId, ProofStage.DROPOFF,
-                new ProofForm(receiverName, remarks, lat, lon, false), photos, signature);
+                new ProofForm(receiverName, remarks, lat, lon, false, clientRequestId, recordedAt), photos, signature);
     }
 
     @GetMapping("/{bookingId}/proofs/{proofId}/photos/{index}")

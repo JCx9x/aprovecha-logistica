@@ -323,7 +323,8 @@ se admite desde `confirmed` o `paid` (no espera al pago); `in_transit`, `closed`
 **Recogida y entrega.** Solo las registra el transportista (el cargador recibe `403`) con el
 viaje `in_progress` (si no, `422`). Campos multipart: `photos` (0 a 6 imágenes JPEG, PNG, WebP o
 HEIC, de hasta 10 MB), `signature` (imagen), `receiverName`, `remarks`, `lat` y `lon` (posición
-del móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
+del móvil, opcional), `clientRequestId` (UUID generado en el móvil, opcional), `recordedAt`
+(ISO 8601, cuándo se registró en el móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
 
 - Recogida: exige al menos una foto. Pasa la reserva a `picked_up` y, con `trackingConsent`, abre
   el seguimiento.
@@ -332,8 +333,13 @@ del móvil, opcional) y, solo en la recogida, `trackingConsent=true`.
 - En los dos casos se marca la llegada a la parada `pickup`/`dropoff` de la reserva si el
   conductor no lo había hecho, se guarda el evento en `events` y la prueba en `proofs`: `id`,
   `stage` (`pickup` o `dropoff`), `receiverName`, `remarks`, `photoCount`, `hasSignature`,
-  `location` y `createdAt`. Responde la reserva actualizada. Repetir la recogida o la entrega,
-  `422`.
+  `location`, `recordedAt` y `createdAt`. Responde la reserva actualizada. Repetir la recogida o
+  la entrega, `422`.
+- **Sin conexión** (la app guarda la prueba y la envía al recuperar la cobertura): si llega un
+  `clientRequestId` que ya tiene una prueba de la misma etapa en esa reserva, no se registra nada
+  y se responde `200` con la reserva tal cual (el reenvío es idempotente); con otra etapa, `422`.
+  `recordedAt` es la hora de la prueba y de la llegada a la parada; sin ella, o si es futura
+  (reloj del móvil adelantado), se toma la del servidor. `createdAt` es cuándo llegó.
 
 Las dos partes descargan fotos y firma con las rutas de la tabla (`Cache-Control: no-store`).
 

@@ -79,7 +79,7 @@ plural y `snake_case`.
   canceladas).
 - **GPS**: `location_pings` está particionada por mes; solo se registra dentro de una
   `tracking_session` con consentimiento y fecha de purga. Una tarea programada borra las
-  posiciones al pasar el plazo y anota `tracking_sessions.purged_at` (V10).
+  posiciones al pasar el plazo y anota `tracking_sessions.purged_at` (V11).
 
 ## Rutas
 
